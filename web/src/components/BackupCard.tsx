@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
 import { DatabaseBackup, Download, Trash2, Upload } from 'lucide-react'
 import { downloadAdminFile, useBackups, useCreateBackup, useDeleteBackup, useRestoreBackup } from '../api/hooks'
-import { Alert, Button, Card, ConfirmDialog, DataTable, type DataTableColumn, Empty, ErrorText, IconButton, SkeletonRows } from './ui'
+import { Alert, Button, Card, ConfirmDialog, DataTable, type DataTableColumn, Empty, ErrorText, IconButton, SkeletonRows, TimeText } from './ui'
 import type { BackupInfo } from '../api/types'
 import { notify } from './Toaster'
-import { fmtBytes, fmtTime } from '../lib/format'
+import { fmtBytes } from '../lib/format'
 import { t, tf } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
 
@@ -56,7 +56,7 @@ export default function BackupCard() {
         sortKey: (item) => item.time,
         cell: (item) => (
           <>
-            <div className="text-xs">{fmtTime(item.time)}</div>
+            <div className="text-xs"><TimeText iso={item.time} /></div>
             <div className="font-mono text-[11px] text-subtle">{item.name}</div>
           </>
         ),

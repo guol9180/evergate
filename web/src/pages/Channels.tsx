@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { AlertTriangle, ChevronDown, ChevronRight, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, CircleDollarSign, KeyRound, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useBatchAddKeys, useChannel, useChannels, useDeleteChannel, useDeleteKey, usePreviewChannelModels, useSaveChannel, useSyncChannelCatalog, useTestChannel, useToggleChannel, useUpdateKey, useUpsertPriceOverride, useUsagePrices } from '../api/hooks'
-import { Alert, Badge, Button, Card, ConfirmDialog, ContentSwap, DataTable, DataTableColumnToggle, type DataTableColumn, Dialog, Empty, ErrorText, Field, IconButton, Input, LoadError, NumberField, NumberFormField, PageHeader, Select, SettingRow, SkeletonRows, Spinner, StatusBadge, Switch, Textarea, Tooltip } from '../components/ui'
+import { Alert, Badge, Button, Card, ConfirmDialog, ContentSwap, DataTable, DataTableColumnToggle, type DataTableColumn, Dialog, Empty, ErrorText, Field, IconButton, Input, LoadError, NumberField, NumberFormField, PageHeader, Select, SettingRow, SkeletonRows, Spinner, StatusBadge, Switch, Textarea, TimeText, Tooltip } from '../components/ui'
 import { notify } from '../components/Toaster'
 import ModelPicker from '../components/ModelPicker'
 import type { Channel, ChannelCatalogDiff, ChannelDetail, ChannelTimeouts, EffectivePrice, TestResult } from '../api/types'
@@ -130,7 +130,7 @@ export default function Channels() {
         sortKey: (c) => c.last_probe_at ?? '',
         cell: (c) => (
           <div className="text-xs text-muted-foreground">
-            {c.last_probe_at ? `${fmtTime(c.last_probe_at)} · ${fmtMs(c.last_probe_latency_ms)}` : t('common.notProbed')}
+            {c.last_probe_at ? <><TimeText iso={c.last_probe_at} /> · {fmtMs(c.last_probe_latency_ms)}</> : t('common.notProbed')}
             {c.last_probe_error && <div className="truncate text-xs text-subtle" title={c.last_probe_error} data-upstream="true">{c.last_probe_error}</div>}
           </div>
         ),
@@ -363,7 +363,11 @@ function KeysPanel({ channelId, onDeleteKey }: { channelId: number; onDeleteKey:
   return (
     <Card className="eg-expand-in">
       <h3 className="mb-3 text-sm font-semibold">{tf('channels.keys.title', { name: detail.data.channel.name })}</h3>
-      <DataTable columns={columns} rows={detail.data.keys} rowKey={(k) => k.id} minWidth={700} className="lg:min-w-0" />
+      {detail.data.keys.length === 0 ? (
+        <Empty icon={<KeyRound size={20} />} title={t('channels.keys.emptyTitle')} hint={t('channels.keys.emptyHint')} />
+      ) : (
+        <DataTable columns={columns} rows={detail.data.keys} rowKey={(k) => k.id} minWidth={700} className="lg:min-w-0" />
+      )}
       <div className="mt-4 rounded-lg border border-dashed border-line-strong p-3">
         <div className="mb-2 text-xs font-medium text-muted-foreground">{t('channels.import.title')}</div>
         <Textarea rows={3} value={keysText} onChange={(e) => setKeysText(e.target.value)} placeholder={'sk-xxxxxxx\nsk-yyyyyyy'} />
@@ -754,23 +758,24 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
                 preview.reset()
               }}
               trigger={
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  loading={preview.isPending}
-                  disabled={!channel || channel.key_count === 0}
-                  title={!channel ? t('channels.form.fetchUnavailable') : channel.key_count === 0 ? t('channels.form.fetchNeedKey') : undefined}
-                  onClick={() => {
-                    if (!channel) return
-                    setShowModelPicker(false)
-                    preview.reset()
-                    preview.mutate(channel.id, { onSuccess: () => setShowModelPicker(true) })
-                  }}
-                >
-                  <RefreshCw size={13} />
-                  {t('channels.form.fetch')}
-                </Button>
+                <Tooltip side="bottom" content={!channel ? t('channels.form.fetchUnavailable') : channel.key_count === 0 ? t('channels.form.fetchNeedKey') : undefined}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    loading={preview.isPending}
+                    disabled={!channel || channel.key_count === 0}
+                    onClick={() => {
+                      if (!channel) return
+                      setShowModelPicker(false)
+                      preview.reset()
+                      preview.mutate(channel.id, { onSuccess: () => setShowModelPicker(true) })
+                    }}
+                  >
+                    <RefreshCw size={13} />
+                    {t('channels.form.fetch')}
+                  </Button>
+                </Tooltip>
               }
               title={tf('channels.form.pickerTitle', { name: channel?.name ?? '' })}
               options={(preview.data?.items ?? []).map((item) => ({
@@ -831,7 +836,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             ) : priceRows.length > 0 ? (
               <PriceTable prices={priceRows} />
             ) : (
-              <div className="rounded-lg border border-dashed border-line-strong px-3 py-2 text-xs text-subtle">{t('channels.form.pricesEmpty')}</div>
+              <Empty compact icon={<CircleDollarSign size={20} />} title={t('channels.form.pricesEmpty')} />
             )}
           </div>
         )}

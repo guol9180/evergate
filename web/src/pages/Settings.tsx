@@ -4,16 +4,15 @@ import { z } from 'zod'
 import { Save } from 'lucide-react'
 import { useSystemSettings, useUpdateSystemSettings } from '../api/hooks'
 import { usePageTitle } from '../lib/usePageTitle'
-import { t, tf } from '../lib/i18n'
+import { t } from '../lib/i18n'
 import type { SystemSettings, SystemSettingsValues } from '../api/types'
-import { Alert, Badge, Button, Card, Disclosure, NumberFormField, PageHeader, SettingRow, Spinner } from '../components/ui'
+import { Alert, Badge, Button, Card, Disclosure, NumberFormField, PageHeader, SettingRow, Spinner, TimeText } from '../components/ui'
 import { notify } from '../components/Toaster'
 import ModelFallbackCard from '../components/ModelFallbackCard'
 import ConfigTransferCard from '../components/ConfigTransferCard'
 import AuditLogCard from '../components/AuditLogCard'
 import AlertCard from '../components/AlertCard'
 import BackupCard from '../components/BackupCard'
-import { fmtTime } from '../lib/format'
 import { errorMessage } from '../lib/errors'
 
 // 数值字段直接以 number 编辑；范围与后端 settings.Validate 对齐，输入框本身也会夹取到范围。
@@ -76,7 +75,7 @@ export default function Settings() {
         actions={
           <div className="text-left text-xs text-muted-foreground sm:text-right">
             <div>{t('settings.source')} <Badge tone="brand">{current?.source === 'database' ? t('settings.source.database') : 'evergate.yml'}</Badge></div>
-            <div className="mt-1 break-words">{tf('settings.initialized', { init: fmtTime(current?.initialized_at), updated: fmtTime(current?.updated_at) })}</div>
+            <div className="mt-1 break-words">{t('settings.initializedPrefix')}<TimeText iso={current?.initialized_at} />{t('settings.initializedSeparator')}<TimeText iso={current?.updated_at} /></div>
           </div>
         }
       />

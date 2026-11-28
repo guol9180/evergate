@@ -18,7 +18,7 @@ import {
 } from '../api/hooks'
 import type { ModelPrice, UsageDailyPoint, UsageDimensionRow } from '../api/types'
 import { bucketByLocalDay, localDateKey } from '../lib/usage'
-import { Alert, Badge, Button, Card, DataTable, DateRangePicker, Empty, Field, IconButton, Input, NumberFormField, PageHeader, SegmentedControl, Select, Spinner } from '../components/ui'
+import { Alert, Badge, Button, Card, DataTable, DateRangePicker, Empty, Field, IconButton, Input, NumberFormField, PageHeader, SegmentedControl, Select, Spinner, Tooltip } from '../components/ui'
 import { notify } from '../components/Toaster'
 import { TREND_METRICS, TrendChart, type TrendMetric } from '../components/TrendChart'
 import PriceTable, { fmtPriceMicros } from '../components/PriceTable'
@@ -221,7 +221,7 @@ function TopCard({ title, rows, latency }: { title: string; rows: UsageDimension
               header: t('table.cost'),
               className: 'text-xs',
               sortKey: (row) => row.cost_micros,
-              cell: (row) => (row.priced_requests === 0 ? <span className="text-subtle" title={t('usage.topCostHint')}>—</span> : fmtMoney(row.cost_micros)),
+              cell: (row) => (row.priced_requests === 0 ? <Tooltip content={t('usage.topCostHint')}><span className="text-subtle">—</span></Tooltip> : fmtMoney(row.cost_micros)),
             },
           ]}
           rows={rows}
@@ -375,7 +375,7 @@ function PriceCard() {
         <div className="text-xs font-medium text-muted-foreground">{t('usage.price.byPreset')}</div>
         <p className="mt-1 text-[11px] text-subtle">{t('usage.price.byPresetHint')}</p>
         {presetChannels.length === 0 ? (
-          <p className="mt-2 text-xs text-subtle">{t('usage.price.byPresetNone')}</p>
+          <Empty compact icon={<CircleDollarSign size={20} />} title={t('usage.price.byPresetNone')} />
         ) : (
           <>
             <div className="mt-2 flex flex-wrap items-end gap-2">

@@ -89,9 +89,20 @@ function TooltipWrap({
 }) {
   const hasRootProvider = useContext(TooltipRootContext)
   if (!content) return <>{children}</>
+  // 禁用的表单控件不派发指针事件：外包一层可聚焦的 span，禁用原因仍能悬停 / 聚焦读到
+  const disabled =
+    React.isValidElement(children) &&
+    Boolean((children.props as { disabled?: boolean }).disabled)
+  const trigger = disabled ? (
+    <span className="inline-flex" tabIndex={0}>
+      {children}
+    </span>
+  ) : (
+    children
+  )
   const tree = (
     <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
       <TooltipContent side={side} sideOffset={6} className={cn("eg-tooltip", className)}>
         {content}
       </TooltipContent>

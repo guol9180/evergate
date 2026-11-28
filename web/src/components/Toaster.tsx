@@ -29,11 +29,12 @@ export function Toaster() {
   return (
     <Sonner
       theme={theme}
-      position="top-right"
+      // 页头操作按钮在内容区右上角：Toast 居中并压到页头下方，任何宽度都不会盖住「新建 / 刷新 / 导出」
+      position="top-center"
       richColors
       closeButton
       gap={8}
-      offset={16}
+      offset={{ top: 80, left: 16, right: 16 }}
       icons={{
         success: <CircleCheck size={16} />,
         info: <Info size={16} />,

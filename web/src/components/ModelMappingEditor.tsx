@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { Button, DataTable, FieldError, IconButton, Input, Textarea } from './ui'
+import { Button, DataTable, FieldError, IconButton, Input, Textarea, Tooltip } from './ui'
 import { t, tf } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
 
@@ -130,7 +130,9 @@ export default function ModelMappingEditor({ value, onChange }: { value: Mapping
                   className: 'text-right',
                   cell: (row, i) =>
                     i === rows.length - 1 && !row.from && !row.to ? (
-                      <span className="inline-block whitespace-nowrap text-xs text-subtle" title={t('mapping.addRowTitle')}>{t('mapping.addRow')}</span>
+                      <Tooltip side="top" content={t('mapping.addRowTitle')}>
+                        <span className="inline-block whitespace-nowrap text-xs text-subtle">{t('mapping.addRow')}</span>
+                      </Tooltip>
                     ) : (
                       <IconButton danger onClick={() => removeRow(i)} label={tf('mapping.deleteRowAria', { n: i + 1 })}>
                         <Trash2 size={13} aria-hidden="true" />

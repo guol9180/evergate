@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { defaultFilter, useCommandState } from 'cmdk'
+import { Boxes, SearchX } from 'lucide-react'
 import { cn } from 'cn'
-import { Badge, Button, Checkbox, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, ErrorText, Popover, PopoverAnchor, PopoverContent, SegmentedControl, Spinner } from './ui'
+import { Badge, Button, Checkbox, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Empty, ErrorText, Popover, PopoverAnchor, PopoverContent, SegmentedControl, Spinner } from './ui'
 import { t, tf } from '../lib/i18n'
 import { priceHint } from './PriceTable'
 
@@ -15,7 +16,7 @@ export interface ModelPickerOption {
 
 interface ModelPickerProps {
   title: string
-  /** 弹层锚点：触发按钮（弹层对齐到它下方） */
+  /** 弹层锚点里的触发按钮（弹层对齐到它下方）；外面可以再包 Tooltip 等组合件 */
   trigger: ReactNode
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -92,13 +93,15 @@ export default function ModelPicker({
     ) : error ? (
       <div className="px-3 py-2"><ErrorText>{error}</ErrorText></div>
     ) : items.length === 0 ? (
-      <div className="py-8 text-center text-sm text-subtle">{t('picker.emptyUpstream')}</div>
+      <Empty compact icon={<Boxes size={20} />} title={t('picker.emptyUpstream')} />
     ) : (
       <Command label={title} loop className="mt-2 bg-transparent">
         <CommandInput placeholder={t('picker.search')} aria-label={tf('picker.searchAria', { title })} />
         <SelectBar items={items} selected={selected} onToggleMany={toggleMany} />
         <CommandList className="max-h-64">
-          <CommandEmpty className="py-8 text-subtle">{t('picker.noMatch')}</CommandEmpty>
+          <CommandEmpty>
+            <Empty compact icon={<SearchX size={20} />} title={t('picker.noMatch')} />
+          </CommandEmpty>
           <CommandGroup>
             {items.map((item) => {
               const checked = selected.has(item.publicModel)
@@ -132,7 +135,10 @@ export default function ModelPicker({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverAnchor asChild>{trigger}</PopoverAnchor>
+      {/* 锚点用自己的 span：trigger 可以是 Tooltip 这类不转发 ref 的组合件，锚点定位不受影响 */}
+      <PopoverAnchor asChild>
+        <span className="inline-flex">{trigger}</span>
+      </PopoverAnchor>
       <PopoverContent align="end" sideOffset={6} collisionPadding={8} className="z-[60] w-[min(560px,var(--radix-popover-content-available-width))] max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto p-0">
         <div className="flex flex-wrap items-start justify-between gap-2 px-3 pt-3">
           <div>

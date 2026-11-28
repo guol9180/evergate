@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, AlertTriangle, ArrowRight, Download, KeyRound, Plug, Timer, TowerControl, Waypoints, Zap } from 'lucide-react'
 import { useChannels, useLogsStats, useTokens, useUpdateStatus } from '../api/hooks'
-import { Alert, Button, Card, ContentSwap, DataTable, Empty, LoadError, PageHeader, PageSkeleton, StatusBadge } from '../components/ui'
+import { Alert, Button, Card, ContentSwap, DataTable, Empty, LoadError, PageHeader, PageSkeleton, StatusBadge, TimeText } from '../components/ui'
 import { UpdateDialog } from '../components/UpdateDialog'
-import { channelStateTone, fmtInt, fmtMs, fmtTime, stateLabel, statusRank } from '../lib/format'
+import { channelStateTone, fmtInt, fmtMs, stateLabel, statusRank } from '../lib/format'
 import { currentBasePath } from '../lib/runtime'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
@@ -233,7 +233,7 @@ export default function Dashboard() {
                 header: t('table.lastProbe'),
                 className: 'hidden text-xs text-muted-foreground min-[1280px]:table-cell',
                 sortKey: (c) => c.last_probe_at ?? '',
-                cell: (c) => (c.last_probe_at ? `${fmtTime(c.last_probe_at)} · ${fmtMs(c.last_probe_latency_ms)}` : t('common.notProbed')),
+                cell: (c) => (c.last_probe_at ? <><TimeText iso={c.last_probe_at} /> · {fmtMs(c.last_probe_latency_ms)}</> : t('common.notProbed')),
               },
               {
                 id: 'error',
@@ -245,7 +245,7 @@ export default function Dashboard() {
                   </div>
                 ),
               },
-              { id: 'updated', header: t('table.updatedAt'), className: 'hidden text-xs text-subtle min-[1280px]:table-cell', sortKey: (c) => c.updated_at, cell: (c) => fmtTime(c.updated_at) },
+              { id: 'updated', header: t('table.updatedAt'), className: 'hidden text-xs text-subtle min-[1280px]:table-cell', sortKey: (c) => c.updated_at, cell: (c) => <TimeText iso={c.updated_at} /> },
             ]}
             rows={abnormal}
             rowKey={(c) => c.id}

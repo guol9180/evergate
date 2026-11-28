@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { ScrollText } from 'lucide-react'
 import { useAuditLogs } from '../api/hooks'
 import type { AuditLog } from '../api/types'
-import { Card, ContentSwap, DataTable, type DataTableColumn, Empty, Field, LoadError, Pagination, Select, SkeletonRows } from './ui'
-import { fmtTime } from '../lib/format'
+import { Card, ContentSwap, DataTable, type DataTableColumn, Empty, Field, LoadError, Pagination, Select, SkeletonRows, TimeText } from './ui'
 import { t, type MessageKey } from '../lib/i18n'
 
 // 动作名 → 文案键；未知动作原样显示，保证新增审计动作不会显示为空白。
@@ -49,7 +48,7 @@ export default function AuditLogCard() {
   const [action, setAction] = useState('')
   const logs = useAuditLogs(page, pageSize, action || undefined)
   const columns: DataTableColumn<AuditLog>[] = [
-      { id: 'time', header: t('table.time'), className: 'whitespace-nowrap text-xs text-muted-foreground', sortKey: (log) => log.created_at, cell: (log) => fmtTime(log.created_at) },
+      { id: 'time', header: t('table.time'), className: 'whitespace-nowrap text-xs text-muted-foreground', sortKey: (log) => log.created_at, cell: (log) => <TimeText iso={log.created_at} /> },
       { id: 'user', header: t('table.user'), className: 'text-xs', sortKey: (log) => log.username, cell: (log) => log.username || '—' },
       { id: 'action', header: t('table.action'), className: 'whitespace-nowrap text-xs font-medium', sortKey: (log) => log.action, cell: (log) => (ACTION_KEYS[log.action] ? t(ACTION_KEYS[log.action]) : log.action) },
       { id: 'target', header: t('table.target'), className: 'text-xs text-muted-foreground', cell: (log) => log.target || '—' },

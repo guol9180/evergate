@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { GitBranch, Plus, Save, Trash2 } from 'lucide-react'
 import { useModelFallbacks, useSaveModelFallbacks } from '../api/hooks'
 import type { ModelFallback } from '../api/types'
-import { Button, Card, ErrorText, Field, IconButton, Input, NumberFormField, Spinner, Textarea } from './ui'
+import { Button, Card, Empty, ErrorText, Field, IconButton, Input, NumberFormField, Spinner, Textarea } from './ui'
 import { notify } from './Toaster'
 import { errorMessage } from '../lib/errors'
 import { t, tf } from '../lib/i18n'
@@ -66,9 +66,7 @@ export default function ModelFallbackCard() {
       </div>
 
       {fields.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-line-strong px-3 py-6 text-center text-xs text-muted-foreground">
-          {t('fallback.empty')}
-        </div>
+        <Empty icon={<GitBranch size={20} />} title={t('fallback.empty')} action={<Button type="button" size="sm" variant="outline" onClick={() => append({ model: '', budgetThreshold: 0, fallbacks: '' })}><Plus size={14} /> {t('fallback.add')}</Button>} />
       ) : (
         <div className="space-y-[var(--eg-control-gap)]">
           {fields.map((field, index) => (

@@ -5,10 +5,10 @@ import { z } from 'zod'
 import { KeyRound, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useCreateToken, useDeleteToken, useModelCatalog, useTokens, useUpdateToken, type TokenGovernanceInput } from '../api/hooks'
 import type { Token } from '../api/types'
-import { Alert, Badge, Button, Card, ConfirmDialog, ContentSwap, CopyButton, DataTable, type DataTableColumn, DatePicker, Dialog, Empty, Field, IconButton, Input, LoadError, NumberFormField, PageHeader, SettingRow, SkeletonRows, StatusBadge, Switch, Textarea } from '../components/ui'
+import { Alert, Badge, Button, Card, ConfirmDialog, ContentSwap, CopyButton, DataTable, type DataTableColumn, DatePicker, Dialog, Empty, Field, IconButton, Input, LoadError, NumberFormField, PageHeader, SettingRow, SkeletonRows, StatusBadge, Switch, Textarea, TimeText } from '../components/ui'
 import { notify } from '../components/Toaster'
 import ModelPicker from '../components/ModelPicker'
-import { fmtInt, fmtTime, tokenStatusLabel, tokenStatusTone } from '../lib/format'
+import { fmtInt, tokenStatusLabel, tokenStatusTone } from '../lib/format'
 import { applyModelSelection } from '../lib/modelSelection'
 import { clientEnvSnippet, modelListSnippets } from '../lib/clipboard'
 import { currentBasePath } from '../lib/runtime'
@@ -124,8 +124,8 @@ export default function Tokens() {
         hideable: true,
         cell: (tok) => <div className="truncate" title={(tok.allowed_ips || []).join(', ')}>{(tok.allowed_ips || []).join(', ') || t('tokens.allIPs')}</div>,
       },
-      { id: 'expires', header: t('table.expiresAt'), className: 'text-xs', cell: (tok) => fmtTime(tok.expired_at), sortKey: (tok) => tok.expired_at ?? '' },
-      { id: 'created', header: t('table.createdAt'), className: 'hidden text-xs text-subtle min-[1400px]:table-cell', cell: (tok) => fmtTime(tok.created_at), sortKey: (tok) => tok.created_at },
+      { id: 'expires', header: t('table.expiresAt'), className: 'text-xs', cell: (tok) => <TimeText iso={tok.expired_at} />, sortKey: (tok) => tok.expired_at ?? '' },
+      { id: 'created', header: t('table.createdAt'), className: 'hidden text-xs text-subtle min-[1400px]:table-cell', cell: (tok) => <TimeText iso={tok.created_at} />, sortKey: (tok) => tok.created_at },
       {
         id: 'enabled',
         header: t('table.enabled'),

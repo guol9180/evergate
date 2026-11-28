@@ -16,6 +16,7 @@ import type { Tone } from '../lib/tone'
 import { t, tf } from '../lib/i18n'
 import { copyText } from '../lib/clipboard'
 import { errorMessage } from '../lib/errors'
+import { fmtDateTimeFull, fmtTime } from '../lib/format'
 import { cn } from '../lib/utils'
 import { Button, type ButtonProps } from './ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion'
@@ -677,9 +678,9 @@ export function Progress({ value, tone = 'brand', className }: { value: number; 
  * filtered=true 表示"有数据但被筛选条件排空"，用中性色容器，调用方应提供清除筛选的主行动；
  * 初始为空用品牌色容器，主行动指向创建/接入。
  */
-export function Empty({ icon, title, hint, action, filtered = false, className = '' }: { icon?: ReactNode; title: string; hint?: ReactNode; action?: ReactNode; filtered?: boolean; className?: string }) {
+export function Empty({ icon, title, hint, action, filtered = false, compact = false, className = '' }: { icon?: ReactNode; title: string; hint?: ReactNode; action?: ReactNode; filtered?: boolean; compact?: boolean; className?: string }) {
   return (
-    <div className={`flex flex-col items-center justify-center gap-2 px-4 py-14 text-center ${className}`}>
+    <div className={`flex flex-col items-center justify-center gap-2 px-4 text-center ${compact ? 'py-6' : 'py-14'} ${className}`}>
       <div className={`mb-1 flex h-12 w-12 items-center justify-center rounded-full ${filtered ? 'bg-surface-strong text-muted-foreground' : 'bg-brand-subtle text-brand-text'} [&>svg]:h-5 [&>svg]:w-5`}>
         {icon ?? <Inbox aria-hidden="true" />}
       </div>
@@ -688,6 +689,11 @@ export function Empty({ icon, title, hint, action, filtered = false, className =
       {action && <div className="mt-2">{action}</div>}
     </div>
   )
+}
+
+/** 列表里的时间：今天只显时刻、同年显月日、跨年带年份（fmtTime），title 给完整本地时间。各页时间列统一走这里。 */
+export function TimeText({ iso, className = '' }: { iso: string | null | undefined; className?: string }) {
+  return <span className={className} title={fmtDateTimeFull(iso)}>{fmtTime(iso)}</span>
 }
 
 /**

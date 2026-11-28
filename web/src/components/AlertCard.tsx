@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { BellRing, Send } from 'lucide-react'
 import { useAlerts, useSaveAlerts, useTestAlert } from '../api/hooks'
 import type { AlertRecord, AlertSetting } from '../api/types'
-import { Alert, Badge, Button, Card, Checkbox, DataTable, type DataTableColumn, Field, Input, Select, SettingRow, SkeletonRows } from './ui'
+import { Alert, Badge, Button, Card, Checkbox, DataTable, type DataTableColumn, Empty, Field, Input, Select, SettingRow, SkeletonRows, TimeText } from './ui'
 import { notify } from './Toaster'
-import { fmtTime } from '../lib/format'
 import { t, type MessageKey } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
 
@@ -35,7 +34,7 @@ export default function AlertCard() {
   const events = alerts.data?.events ?? []
   const records = alerts.data?.records ?? []
   const columns: DataTableColumn<AlertRecord>[] = [
-    { id: 'time', header: t('alerts.record.time'), className: 'whitespace-nowrap text-xs text-subtle', sortKey: (record) => record.created_at, cell: (record) => fmtTime(record.created_at) },
+    { id: 'time', header: t('alerts.record.time'), className: 'whitespace-nowrap text-xs text-subtle', sortKey: (record) => record.created_at, cell: (record) => <TimeText iso={record.created_at} /> },
     { id: 'event', header: t('alerts.record.event'), className: 'text-xs', sortKey: (record) => record.event, cell: (record) => eventLabel(record.event) },
     {
       id: 'result',
@@ -128,7 +127,7 @@ export default function AlertCard() {
         <div>
           <div className="mb-2 text-sm font-medium text-foreground-soft">{t('alerts.recent')}</div>
           {records.length === 0 ? (
-            <p className="text-xs text-subtle">{t('alerts.recentEmpty')}</p>
+            <Empty compact icon={<BellRing size={20} />} title={t('alerts.recentEmpty')} />
           ) : (
             <DataTable columns={columns} rows={records} rowKey={(record) => record.id} minWidth={520} />
           )}

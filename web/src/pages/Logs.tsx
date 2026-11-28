@@ -4,13 +4,13 @@ import { endOfDay, startOfDay } from 'date-fns'
 import type { DateRange } from 'react-day-picker'
 import { ArrowRight, ChevronDown, ChevronUp, Download, Filter, RefreshCw, RotateCcw, ScrollText } from 'lucide-react'
 import { buildLogQuery, downloadAdminFile, useChannels, useLogModels, useLogs, useTokens } from '../api/hooks'
-import { Alert, Badge, Button, Card, ContentSwap, CopyButton, DataTable, DataTableColumnToggle, type DataTableColumn, DateRangePicker, Disclosure, Drawer, Empty, Field, LoadError, PageHeader, Pagination, Select, SkeletonRows, StatusBadge, Switch } from '../components/ui'
+import { Alert, Badge, Button, Card, ContentSwap, CopyButton, DataTable, DataTableColumnToggle, type DataTableColumn, DateRangePicker, Disclosure, Drawer, Empty, Field, IconButton, LoadError, PageHeader, Pagination, Select, SkeletonRows, StatusBadge, Switch, TimeText, Tooltip } from '../components/ui'
 import type { ColumnVisibilityState } from '@tanstack/react-table'
 import { notify } from '../components/Toaster'
 import RetryTimeline, { lastAttempt } from '../components/RetryTimeline'
 import { PriceSourceBadge } from '../components/PriceTable'
 import type { RequestLog } from '../api/types'
-import { describeUpstreamError, fmtDateTimeFull, fmtInt, fmtMs, fmtRequestCost, fmtTime, httpStatusTone, kindText, statusTone } from '../lib/format'
+import { describeUpstreamError, fmtInt, fmtMs, fmtRequestCost, httpStatusTone, kindText, statusTone } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { colon, t, tf } from '../lib/i18n'
 
@@ -117,7 +117,7 @@ export default function Logs() {
   }
 
   const columns: DataTableColumn<RequestLog>[] = [
-      { id: 'time', header: t('table.time'), className: 'whitespace-nowrap text-xs text-muted-foreground', sortKey: (l) => l.created_at, cell: (l) => <span title={fmtDateTimeFull(l.created_at)}>{fmtTime(l.created_at)}</span> },
+      { id: 'time', header: t('table.time'), className: 'whitespace-nowrap text-xs text-muted-foreground', sortKey: (l) => l.created_at, cell: (l) => <TimeText iso={l.created_at} /> },
       {
         id: 'model',
         header: t('table.model'),
@@ -160,6 +160,17 @@ export default function Logs() {
         sortKey: (l) => l.retry_trace?.length ?? 0,
         cell: (l) => ((l.retry_trace?.length ?? 0) > 1 ? <Badge tone="warning">{tf('logs.retryCount', { n: l.retry_trace!.length })}</Badge> : '—'),
       },
+      {
+        // 可见的详情入口：整行点击保留，按钮把事件截住，避免与行点击叠成两次打开
+        id: 'actions',
+        header: t('table.actions'),
+        className: 'w-12 text-right',
+        cell: (l) => (
+          <IconButton label={t('logs.detail.open')} side="top" onClick={(event) => { event.stopPropagation(); setSelected(l) }}>
+            <ScrollText size={14} />
+          </IconButton>
+        ),
+      },
   ]
 
   return (
@@ -170,13 +181,17 @@ export default function Logs() {
         actions={(
           <>
             <DataTableColumnToggle columns={columns} visibility={columnVisibility} onChange={setColumnVisibility} label={t('table.columns')} />
-            <label htmlFor="logs-auto-refresh" className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-xs text-foreground-soft transition-colors hover:bg-surface-soft" title={t('logs.autoRefreshHint')}>
-              <Switch id="logs-auto-refresh" checked={autoRefresh} onChange={setAutoRefresh} label={t('logs.autoRefresh')} />
-              {t('logs.autoRefresh')}
-            </label>
-            <Button variant="outline" loading={exporting} disabled={total === 0} onClick={() => void exportCsv()} title={t('logs.exportTitle')}>
-              <Download size={14} /> {t('common.export')}
-            </Button>
+            <Tooltip side="bottom" content={t('logs.autoRefreshHint')}>
+              <label htmlFor="logs-auto-refresh" className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-xs text-foreground-soft transition-colors hover:bg-surface-soft">
+                <Switch id="logs-auto-refresh" checked={autoRefresh} onChange={setAutoRefresh} label={t('logs.autoRefresh')} />
+                {t('logs.autoRefresh')}
+              </label>
+            </Tooltip>
+            <Tooltip side="bottom" content={total === 0 ? t('logs.exportEmpty') : t('logs.exportTitle')}>
+              <Button variant="outline" loading={exporting} disabled={total === 0} onClick={() => void exportCsv()}>
+                <Download size={14} /> {t('common.export')}
+              </Button>
+            </Tooltip>
             <Button variant="outline" className="min-w-[92px]" loading={refreshing} onClick={() => void refresh()}>
               <RefreshCw size={14} />
               {t('common.refresh')}
@@ -335,7 +350,7 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
           <StatusBadge tone={tone}>{log.status_code} {ok ? t('logs.detail.success') : t('logs.detail.failed')}</StatusBadge>
           {log.stream && <Badge tone="neutral" compact>{t('log.field.stream')}</Badge>}
           {log.source === 'playground' && <Badge tone="brand" compact>{t('log.source.playground')}</Badge>}
-          <span className="text-xs text-muted-foreground">{fmtTime(log.created_at)}</span>
+          <span className="text-xs text-muted-foreground"><TimeText iso={log.created_at} /></span>
           <span className="ml-auto font-mono text-xs text-subtle">#{log.id}</span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
