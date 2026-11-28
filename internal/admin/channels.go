@@ -63,6 +63,8 @@ func (a *API) syncChannelCatalog(c *gin.Context) {
 		switch {
 		case errors.Is(err, health.ErrNoKeyForCatalog):
 			fail(c, http.StatusBadRequest, "channel_no_enabled_key", "渠道没有可用的 key，无法拉取目录")
+		case errors.Is(err, health.ErrCatalogKeyDecrypt):
+			fail(c, http.StatusInternalServerError, "key_decrypt_failed", "解密上游 key 失败")
 		case errors.Is(err, context.DeadlineExceeded):
 			fail(c, http.StatusGatewayTimeout, "models_fetch_timeout", "拉取模型目录超时")
 		default:
@@ -505,37 +507,26 @@ func (a *API) testChannel(c *gin.Context) {
 }
 
 // previewChannelModels 拉取渠道上游模型目录并按现有映射反查对外别名。
-// 该操作只读取一把启用 key，不经过 pool，不改变 key 调度状态。
+// 与目录同步同一套逐把尝试逻辑（health.FetchCatalog）：只读启用 key，不改变 key 调度状态。
 func (a *API) previewChannelModels(c *gin.Context) {
 	ch, found := a.loadChannel(c)
 	if !found {
 		return
 	}
-	var key store.ChannelKey
-	if err := a.opt.DB.Where("channel_id = ? AND enabled = ?", ch.ID, true).
-		Order("id asc").First(&key).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			fail(c, http.StatusBadRequest, "channel_no_enabled_key", "渠道没有启用的 key，请先导入 key")
-			return
-		}
-		fail(c, http.StatusInternalServerError, "key_query_failed", "查询 key 失败")
-		return
-	}
-	plainKey, err := store.Decrypt(key.KeyCipher, a.opt.MasterKey)
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "key_decrypt_failed", "解密上游 key 失败")
-		return
-	}
-
 	timeout := 10 * time.Second
 	if a.opt.Settings != nil {
 		timeout = time.Duration(a.opt.Settings.Snapshot().HealthProbeTimeoutMS) * time.Millisecond
 	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
-	defer cancel()
-	result, err := provider.ListModels(ctx, a.opt.ModelListClient, ch, plainKey)
+	result, err := health.FetchCatalog(c.Request.Context(), health.CatalogSyncOptions{
+		DB: a.opt.DB, MasterKey: a.opt.MasterKey, Pool: a.opt.Pool, Client: a.opt.ModelListClient,
+		Now: a.now, Timeout: func() time.Duration { return timeout }, Logger: a.opt.Logger,
+	}, ch)
 	if err != nil {
 		switch {
+		case errors.Is(err, health.ErrNoKeyForCatalog):
+			fail(c, http.StatusBadRequest, "channel_no_enabled_key", "渠道没有启用的 key，请先导入 key")
+		case errors.Is(err, health.ErrCatalogKeyDecrypt):
+			fail(c, http.StatusInternalServerError, "key_decrypt_failed", "解密上游 key 失败")
 		case errors.Is(err, context.DeadlineExceeded):
 			fail(c, http.StatusGatewayTimeout, "models_fetch_timeout", "拉取模型目录超时")
 		case errors.Is(err, context.Canceled):

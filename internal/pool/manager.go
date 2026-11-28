@@ -1,6 +1,7 @@
 package pool
 
 import (
+	"sort"
 	"sync"
 	"time"
 
@@ -38,6 +39,34 @@ func (m *Manager) Acquire(channelID int64, keys []*store.ChannelKey) *store.Chan
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.acquireLocked(channelID, keys)
+}
+
+// Candidates 返回当前可参与调度的 key（权重降序、id 升序），供目录拉取这类「只读、不驱动状态机」的调用方逐把尝试；
+// half_open / 到期冷却的 key 会占用探测名额，调用结束必须 release。
+func (m *Manager) Candidates(keys []*store.ChannelKey) (cands []*store.ChannelKey, release func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	probes := make([]int64, 0, 2)
+	for _, k := range keys {
+		if eligible, probe := m.keyEligible(k); eligible {
+			cands = append(cands, k)
+			if probe {
+				m.sm.beginProbe(k.ID)
+				probes = append(probes, k.ID)
+			}
+		}
+	}
+	sort.SliceStable(cands, func(i, j int) bool {
+		if cands[i].Weight != cands[j].Weight {
+			return cands[i].Weight > cands[j].Weight
+		}
+		return cands[i].ID < cands[j].ID
+	})
+	return cands, func() {
+		for _, id := range probes {
+			m.sm.ReleaseProbe(id)
+		}
+	}
 }
 
 // AcquirePreferred 优先返回指定 key（会话亲和）：仅当该 key 仍启用且处于

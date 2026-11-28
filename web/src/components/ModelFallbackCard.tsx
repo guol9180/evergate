@@ -67,7 +67,8 @@ export default function ModelFallbackCard() {
       </div>
 
       {fields.length === 0 ? (
-        <Empty icon={<GitBranch size={20} />} title={t('fallback.empty')} action={<Button type="button" size="sm" variant="outline" onClick={() => append({ model: '', budgetThreshold: 0, fallbacks: '' })}><Plus size={14} /> {t('fallback.add')}</Button>} />
+        // 卡片右上角已有「新增链」，空态不再重复放一个同名按钮
+        <Empty icon={<GitBranch size={20} />} title={t('fallback.empty')} />
       ) : (
         <div className="space-y-[var(--eg-control-gap)]">
           {fields.map((field, index) => (

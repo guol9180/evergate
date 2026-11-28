@@ -5,6 +5,7 @@ import { useChannels, useLogsStats, useTokens, useUpdateStatus } from '../api/ho
 import { Alert, Button, Card, ContentSwap, DataTable, Empty, LoadError, PageHeader, PageSkeleton, StatusBadge, TimeText } from '../components/ui'
 import { UpdateDialog } from '../components/UpdateDialog'
 import { channelStateTone, fmtInt, fmtMs, stateLabel, statusRank } from '../lib/format'
+import { upstreamLabel } from '../lib/upstream'
 import { currentBasePath } from '../lib/runtime'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
@@ -241,7 +242,7 @@ export default function Dashboard() {
                 className: 'hidden max-w-56 min-[1180px]:table-cell',
                 cell: (c) => (
                   <div className="truncate text-xs text-subtle" title={c.last_probe_error || undefined} data-upstream={c.last_probe_error ? 'true' : undefined}>
-                    {c.last_probe_error || '—'}
+                    {c.last_probe_error ? upstreamLabel(c.last_probe_error) : '—'}
                   </div>
                 ),
               },

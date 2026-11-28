@@ -14,6 +14,7 @@ import { describeUpstreamError, fmtInt, fmtMs, fmtRequestCost, httpStatusTone, k
 import { usePageTitle } from '../lib/usePageTitle'
 import { modelFacetOptions } from '../lib/logModels'
 import { colon, t, tf } from '../lib/i18n'
+import { upstreamSummary } from '../lib/upstream'
 
 const AUTO_REFRESH_MS = 5000
 
@@ -418,7 +419,7 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
 
       {(log.error_message || log.error_type) && (
         <Disclosure title={t('logs.section.error')} badge={<Badge tone="danger" compact>{kindText(log.error_type)}</Badge>}>
-          <Alert tone="danger" data-upstream="true" action={<CopyButton compact value={log.error_message} label={t('logs.error.copy')} />}>
+          <Alert tone="danger" data-upstream="true" title={upstreamSummary(upstream.text) ?? undefined} action={<CopyButton compact value={log.error_message} label={t('logs.error.copy')} />}>
             {upstream.code && <div className="mb-1"><Badge tone="neutral" compact>{tf('retry.upstreamCode', { code: upstream.code })}</Badge></div>}
             <ErrorBlock text={upstream.text} />
           </Alert>

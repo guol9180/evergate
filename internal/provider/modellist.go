@@ -134,6 +134,48 @@ type modelListPayload struct {
 	NextPageToken string `json:"nextPageToken"`
 }
 
+// StatusError 表示上游返回非 2xx：Snippet 是已脱敏的响应片段，可能为空。
+type StatusError struct {
+	Path       string
+	StatusCode int
+	Snippet    string
+}
+
+func (e *StatusError) Error() string {
+	if e.Snippet == "" {
+		return fmt.Sprintf("模型列表 GET %s 返回 HTTP %d", e.Path, e.StatusCode)
+	}
+	return fmt.Sprintf("模型列表 GET %s 返回 HTTP %d: %s", e.Path, e.StatusCode, e.Snippet)
+}
+
+// IsKeyRejection 判断错误是否由这把 key 引起（鉴权失败 / 限流）：换一把 key 可能成功，其余错误与 key 无关。
+func IsKeyRejection(err error) bool {
+	var se *StatusError
+	if !errors.As(err, &se) {
+		return false
+	}
+	switch se.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests:
+		return true
+	}
+	return false
+}
+
+// KeyRejectionSummary 给出这把 key 被拒的人话原因，用于逐把尝试全部失败时的汇总。
+func KeyRejectionSummary(err error) string {
+	var se *StatusError
+	if !errors.As(err, &se) {
+		return err.Error()
+	}
+	switch se.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return fmt.Sprintf("鉴权失败（HTTP %d）", se.StatusCode)
+	case http.StatusTooManyRequests:
+		return fmt.Sprintf("限流（HTTP %d）", se.StatusCode)
+	}
+	return se.Error()
+}
+
 // ListModels 读取协议对应的模型目录；最多 10 页、500 个唯一模型。
 func ListModels(ctx context.Context, client HTTPClient, ch *store.Channel, key string) (ModelListResult, error) {
 	if ch == nil {
@@ -190,11 +232,8 @@ func ListModels(ctx context.Context, client HTTPClient, ch *store.Channel, key s
 		}
 		result.Pages = page
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			snippet := summarizeModelListBody(body, key)
-			if snippet == "" {
-				return result, fmt.Errorf("模型列表 GET %s 返回 HTTP %d", endpoint.Path, resp.StatusCode)
-			}
-			return result, fmt.Errorf("模型列表 GET %s 返回 HTTP %d: %s", endpoint.Path, resp.StatusCode, snippet)
+			// 带状态码的类型化错误：调用方据此判断是否换 key 重试（鉴权失败 / 限流与 key 相关）
+			return result, &StatusError{Path: endpoint.Path, StatusCode: resp.StatusCode, Snippet: summarizeModelListBody(body, key)}
 		}
 
 		var payload modelListPayload

@@ -6,6 +6,7 @@ import type { TestAllItem } from '../api/types'
 import { fmtMs } from '../lib/format'
 import { t, tf } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
+import { upstreamLabel } from '../lib/upstream'
 
 /** 渠道批量探测结果：一键摸底、按延迟排序；只调用模型列表 GET，不触发推理。 */
 export default function TestAllPanel() {
@@ -29,7 +30,7 @@ export default function TestAllPanel() {
         cell: (item) => <StatusBadge tone={item.ok ? 'success' : item.result === 'inconclusive' ? 'neutral' : 'danger'}>{item.ok ? t('testAll.ok') : item.result === 'inconclusive' ? t('keyState.inconclusive') : t('testAll.fail')}</StatusBadge>,
       },
       { id: 'latency', header: t('testAll.col.latency'), className: 'tabular-nums', sortKey: (item) => item.latency_ms || Number.MAX_SAFE_INTEGER, cell: (item) => (item.latency_ms ? fmtMs(item.latency_ms) : '—') },
-      { id: 'error', header: t('testAll.col.error'), className: 'max-w-md text-xs text-muted-foreground', cell: (item) => <span className="block truncate" title={item.error}>{item.error || '—'}</span> },
+      { id: 'error', header: t('testAll.col.error'), className: 'max-w-md text-xs text-muted-foreground', cell: (item) => <span className="block truncate" title={item.error}>{upstreamLabel(item.error ?? '') || '—'}</span> },
   ]
 
   if (testAll.isPending && !testAll.data) {

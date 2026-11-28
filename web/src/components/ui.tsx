@@ -15,7 +15,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRi
 import type { Tone } from '../lib/tone'
 import { t, tf } from '../lib/i18n'
 import { copyText } from '../lib/clipboard'
-import { errorMessage } from '../lib/errors'
+import { describeError, errorMessage } from '../lib/errors'
 import { fmtDateTimeFull, fmtTime } from '../lib/format'
 import { cn } from '../lib/utils'
 import { Button, type ButtonProps } from './ui/button'
@@ -752,6 +752,36 @@ export function ContentSwap({ loading, skeleton, children, className = '' }: { l
 export function ErrorText({ children }: { children?: ReactNode }) {
   if (!children) return null
   return <Alert tone="danger">{children}</Alert>
+}
+
+/**
+ * 上游 / 服务端错误的人话表达：一行摘要（无法连接上游 / 上游响应超时 / 上游鉴权失败（HTTP 401）…）
+ * + 可展开的原始详情。摘要按稳定 code 本地化并归类原因，不再出现「拉取失败：拉取模型目录失败：请求模型列表: Get …」的多层前缀。
+ */
+export function UpstreamError({ error, title, icon = true, className = '' }: { error: unknown; title?: string; icon?: boolean; className?: string }) {
+  const [open, setOpen] = useState(false)
+  const { summary, detail } = describeError(error, title)
+  return (
+    <div className={`text-xs ${className}`} data-upstream={detail ? 'true' : undefined}>
+      <div className="flex items-start gap-1.5 leading-5 text-danger-text">
+        {icon && <CircleAlert size={13} className="mt-0.5 shrink-0" aria-hidden="true" />}
+        <span className="min-w-0 break-words">{summary}</span>
+      </div>
+      {detail && (
+        <Collapsible open={open} onOpenChange={setOpen} className="mt-1">
+          <CollapsibleTrigger asChild>
+            <button type="button" className="inline-flex items-center gap-1 rounded text-[11px] text-subtle transition-colors hover:text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+              {open ? t('common.hideDetail') : t('common.showDetail')}
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <pre className="mt-1 whitespace-pre-wrap break-all rounded-md bg-surface-soft p-2 font-mono text-[11px] leading-5 text-muted-foreground">{detail}</pre>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+    </div>
+  )
 }
 
 /** 表格容器：窄屏卡片内横向滚动，禁止页面级横向溢出（AGENTS 管理台约束）。 */

@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { AlertTriangle, ChevronDown, ChevronRight, CircleDollarSign, KeyRound, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useBatchAddKeys, useChannel, useChannels, useDeleteChannel, useDeleteKey, usePreviewChannelModels, useSaveChannel, useSyncChannelCatalog, useTestChannel, useToggleChannel, useUpdateKey, useUpsertPriceOverride, useUsagePrices } from '../api/hooks'
-import { Alert, Badge, Button, Card, ConfirmDialog, ContentSwap, DataTable, DataTableColumnToggle, type DataTableColumn, Dialog, Empty, ErrorText, Field, IconButton, Input, LoadError, NumberField, NumberFormField, PageHeader, Select, SettingRow, SkeletonRows, Spinner, StatusBadge, Switch, Textarea, TimeText, Tooltip } from '../components/ui'
+import { Alert, Badge, Button, Card, ConfirmDialog, ContentSwap, DataTable, DataTableColumnToggle, type DataTableColumn, Dialog, Empty, ErrorText, Field, IconButton, Input, LoadError, NumberField, NumberFormField, PageHeader, Select, SettingRow, SkeletonRows, Spinner, StatusBadge, Switch, Textarea, TimeText, Tooltip, UpstreamError } from '../components/ui'
 import { notify } from '../components/Toaster'
 import ModelPicker from '../components/ModelPicker'
 import type { Channel, ChannelCatalogDiff, ChannelDetail, ChannelTimeouts, EffectivePrice, TestResult } from '../api/types'
@@ -17,7 +17,8 @@ import { t, tf } from '../lib/i18n'
 import ModelMappingEditor from '../components/ModelMappingEditor'
 import PriceTable from '../components/PriceTable'
 import TestAllPanel from '../components/TestAllPanel'
-import { errorCode, errorMessage } from '../lib/errors'
+import { describeError, errorCode, errorMessage } from '../lib/errors'
+import { upstreamLabel } from '../lib/upstream'
 import { useUnsavedGuard } from '../lib/useUnsavedGuard'
 
 export default function Channels() {
@@ -335,7 +336,7 @@ function KeysPanel({ channelId, onDeleteKey }: { channelId: number; onDeleteKey:
           />
         ),
       },
-      { id: 'lastError', header: t('table.lastError'), className: 'hidden max-w-48 text-xs text-subtle min-[1360px]:table-cell', cell: (k) => <span className="block truncate" title={k.last_error}>{k.last_error || '—'}</span> },
+      { id: 'lastError', header: t('table.lastError'), className: 'hidden max-w-48 text-xs text-subtle min-[1360px]:table-cell', cell: (k) => <span className="block truncate" title={k.last_error}>{upstreamLabel(k.last_error) || '—'}</span> },
       {
         id: 'enabled',
         header: t('table.enabled'),
@@ -787,7 +788,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
               protocol={preview.data?.protocol}
               truncated={preview.data?.truncated}
               loading={preview.isPending}
-              error={preview.isError ? errorMessage(preview.error) : undefined}
+              error={preview.isError ? describeError(preview.error, t('channels.form.fetchFailedTitle')).summary : undefined}
               onApply={(selected, mode, withPrices) => {
                 const next = applyModelSelection(splitLines(models), selected, mode, (preview.data?.items ?? []).map((item) => item.public_model))
                 setValue('models', next.join('\n'), { shouldDirty: true })
@@ -822,7 +823,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
                 : t('channels.form.modelsHintPicker')}
           </div>
           {preview.isError && !preview.data && (
-            <ErrorText>{tf('channels.form.fetchFailed', { message: errorMessage(preview.error) })}</ErrorText>
+            <UpstreamError error={preview.error} title={t('channels.form.fetchFailedTitle')} className="mt-2" />
           )}
         </div>
         {presetMode && (

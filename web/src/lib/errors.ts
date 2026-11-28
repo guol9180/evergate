@@ -1,5 +1,6 @@
 import { ApiError } from '../api/client'
 import { colon, dict, t, type MessageKey } from './i18n'
+import { upstreamSummary } from './upstream'
 
 /** 服务端稳定错误码 → 字典键；新增 code 必须同时补这里与 error.* 文案（tests/errorCodes.test.ts 守卫）。 */
 const codeKeys: Record<string, MessageKey> = {
@@ -92,6 +93,9 @@ const codeKeys: Record<string, MessageKey> = {
 const dynamicCodes = new Set(['invalid_param', 'not_found', 'conflict', 'update_check_failed', 'models_fetch_failed', 'fallbacks_save_failed',
   'config_channels_invalid', 'config_fallbacks_invalid', 'config_price_default_invalid', 'config_price_overrides_invalid', 'config_settings_invalid', 'config_tokens_invalid'])
 
+/** 细节是上游 / 网络错误原文的码：文案按原因归类成人话（无法连接 / 超时 / 鉴权失败 / 限流…），原文只进可折叠详情。 */
+const upstreamCodes = new Set(['models_fetch_failed', 'alert_send_failed', 'test_failed'])
+
 export function errorCode(error: unknown): string | null {
   return error instanceof ApiError && error.code ? error.code : null
 }
@@ -129,5 +133,32 @@ export function errorMessage(error: unknown): string {
   if (!key) return message || t('toast.failed')
   if (!dynamicCodes.has(code!) || !message) return t(key)
   const detail = detailOf(message, code!)
+  if (upstreamCodes.has(code!)) {
+    const summary = upstreamSummary(detail)
+    if (summary) return t(key) + colon() + summary
+  }
   return detail ? t(key) + colon() + detail : t(key)
+}
+
+/**
+ * 错误的人话摘要 + 原始细节（给 UpstreamError 的可折叠区）：
+ * 摘要 = 稳定 code 的本地化标签 + 上游原因归类；无法归类的错误摘要就是原文、没有细节。
+ * title 可替换标签（页面自己的「拉取失败」等），避免再叠一层「拉取失败：拉取模型目录失败：…」。
+ */
+export function describeError(error: unknown, title?: string): { summary: string; detail: string } {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  const code = errorCode(error)
+  const key = code ? codeKeys[code] : undefined
+  const detail = key && code && dynamicCodes.has(code) ? detailOf(message, code) : key ? stripLabel(message, t(key)) : message
+  const summary = upstreamSummary(detail)
+  if (!summary) return { summary: message || t('toast.failed'), detail: '' }
+  const head = title ?? (key ? t(key) : '')
+  return { summary: head ? head + colon() + summary : summary, detail }
+}
+
+/** 去掉开头的本地化标签（"拉取模型目录失败："）；整段就是标签时返回空串。 */
+function stripLabel(message: string, label: string): string {
+  const trimmed = message.trim()
+  if (trimmed === label) return ''
+  return trimmed.replace(new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[：:]\\s*'), '').trim()
 }

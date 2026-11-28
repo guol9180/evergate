@@ -3,8 +3,9 @@ import { Code2, FlaskConical, Play, Square, Trash2 } from 'lucide-react'
 import { useChannels } from '../api/hooks'
 import { runPlayground, type PlaygroundMeta, type PlaygroundTurn } from '../api/playground'
 import RetryTimeline from '../components/RetryTimeline'
-import { Alert, Badge, Button, Card, Disclosure, Empty, Field, IconButton, NumberField, PageHeader, SegmentedControl, Select, SettingRow, Spinner, Textarea } from '../components/ui'
-import { describeUpstreamError, fmtInt, fmtMs, fmtRequestCost, httpStatusTone } from '../lib/format'
+import { Alert, Badge, Button, Card, Disclosure, Empty, Field, IconButton, NumberField, PageHeader, SegmentedControl, Select, SettingRow, Spinner, Textarea, UpstreamError } from '../components/ui'
+import { fmtInt, fmtMs, fmtRequestCost, httpStatusTone } from '../lib/format'
+import { errorMessage } from '../lib/errors'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
 
@@ -110,8 +111,12 @@ export default function Playground() {
       // 中断 / 失败时保留已生成的部分，作为一轮 assistant 消息留在对话里
       if (acc) setTurns((current) => [...current, { role: 'assistant', content: acc }])
       setOutput('')
-      const message = err instanceof Error ? err.message : String(err)
-      setError(message === 'The user aborted a request.' ? t('playground.aborted') : message)
+      // 中止判定看信号与 AbortError，不依赖浏览器各自的英文报错串；其余错误按稳定 code 本地化
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        setError(t('playground.aborted'))
+      } else {
+        setError(errorMessage(err))
+      }
     } finally {
       abortRef.current = null
       setRunning(false)
@@ -247,8 +252,8 @@ export default function Playground() {
 
           <div ref={threadRef} aria-live="polite" className="max-h-[52vh] min-h-[160px] overflow-auto" style={{ padding: 'var(--eg-card-pad)' }}>
             {error && (
-              <Alert tone="danger" className="mb-3" data-upstream="true">
-                <span className="break-words" title={error}>{describeUpstreamError(error).text}</span>
+              <Alert tone="danger" className="mb-3">
+                <UpstreamError error={error} icon={false} />
               </Alert>
             )}
             {turns.map((turn, index) => (

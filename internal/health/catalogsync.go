@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sort"
 	"strings"
@@ -115,25 +116,59 @@ func SyncAllCatalogs(ctx context.Context, opt CatalogSyncOptions) {
 // ErrNoKeyForCatalog 表示渠道当前没有可用于拉取目录的 key。
 var ErrNoKeyForCatalog = errors.New("no available key for catalog sync")
 
+// ErrCatalogKeyDecrypt 表示 key 密文无法用当前 master_key 解密（换机器 / 换密钥后常见），管理台单独映射错误码。
+var ErrCatalogKeyDecrypt = errors.New("decrypt catalog key")
+
+// AllKeysRejectedError 表示每把可用 key 都被上游以鉴权失败 / 限流拒绝；Reasons 按尝试顺序记录每把的原因。
+type AllKeysRejectedError struct {
+	Reasons []string
+}
+
+func (e *AllKeysRejectedError) Error() string {
+	return fmt.Sprintf("全部 %d 把可用 key 均被上游拒绝：%s", len(e.Reasons), strings.Join(e.Reasons, "；"))
+}
+
+// FetchCatalog 按池顺序逐把尝试可用 key 拉取目录：鉴权失败 / 限流与这把 key 相关，换下一把；
+// 网络 / 超时 / 其他状态码与 key 无关，立即返回；全部被拒时汇总每把的原因。
+// 只读：不驱动 key 状态机（探测名额用完即释放），不改渠道模型列表。
+func FetchCatalog(ctx context.Context, opt CatalogSyncOptions, ch *store.Channel) (provider.ModelListResult, error) {
+	var keys []*store.ChannelKey
+	if err := opt.DB.Where("channel_id = ? AND enabled = ?", ch.ID, true).Order("id asc").Find(&keys).Error; err != nil {
+		return provider.ModelListResult{}, err
+	}
+	cands := keys
+	if opt.Pool != nil {
+		var release func()
+		cands, release = opt.Pool.Candidates(keys)
+		defer release()
+	}
+	if len(cands) == 0 {
+		return provider.ModelListResult{}, ErrNoKeyForCatalog
+	}
+	reasons := make([]string, 0, len(cands))
+	for _, key := range cands {
+		plain, err := store.Decrypt(key.KeyCipher, opt.MasterKey)
+		if err != nil {
+			return provider.ModelListResult{}, fmt.Errorf("%w: %v", ErrCatalogKeyDecrypt, err)
+		}
+		fetchCtx, cancel := context.WithTimeout(ctx, opt.Timeout())
+		result, err := provider.ListModels(fetchCtx, opt.Client, ch, plain)
+		cancel()
+		if err == nil {
+			return result, nil
+		}
+		if !provider.IsKeyRejection(err) {
+			return result, err
+		}
+		reasons = append(reasons, fmt.Sprintf("key #%d %s", key.ID, provider.KeyRejectionSummary(err)))
+	}
+	return provider.ModelListResult{}, &AllKeysRejectedError{Reasons: reasons}
+}
+
 // SyncChannelCatalog 拉取一次上游目录并与渠道模型比较，结果写回 channel.catalog_diff。
 // 不驱动 key 状态机（无论成败都释放探测名额），也不改写渠道模型列表。
 func SyncChannelCatalog(ctx context.Context, opt CatalogSyncOptions, ch *store.Channel) (store.ChannelCatalogDiff, error) {
-	var keys []*store.ChannelKey
-	if err := opt.DB.Where("channel_id = ? AND enabled = ?", ch.ID, true).Find(&keys).Error; err != nil {
-		return store.ChannelCatalogDiff{}, err
-	}
-	key := opt.Pool.Acquire(ch.ID, keys)
-	if key == nil {
-		return store.ChannelCatalogDiff{}, ErrNoKeyForCatalog
-	}
-	defer opt.Pool.CancelProbe(key.ID)
-	plain, err := store.Decrypt(key.KeyCipher, opt.MasterKey)
-	if err != nil {
-		return store.ChannelCatalogDiff{}, err
-	}
-	fetchCtx, cancel := context.WithTimeout(ctx, opt.Timeout())
-	defer cancel()
-	result, err := provider.ListModels(fetchCtx, opt.Client, ch, plain)
+	result, err := FetchCatalog(ctx, opt, ch)
 	if err != nil {
 		return store.ChannelCatalogDiff{}, err
 	}

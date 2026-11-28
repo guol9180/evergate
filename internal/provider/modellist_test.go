@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -217,5 +218,21 @@ func TestListModelsParsesOpenRouterStylePricing(t *testing.T) {
 	}
 	if len(result.Models) != 4 {
 		t.Fatalf("models = %#v", result.Models)
+	}
+}
+
+func TestStatusErrorDistinguishesKeyRejection(t *testing.T) {
+	rejected := &StatusError{Path: "/v1/models", StatusCode: 401, Snippet: "invalid api key"}
+	if !IsKeyRejection(rejected) || !IsKeyRejection(&StatusError{StatusCode: 429}) {
+		t.Fatal("401 / 429 should be key rejections")
+	}
+	if IsKeyRejection(&StatusError{StatusCode: 500}) || IsKeyRejection(errors.New("dial tcp")) {
+		t.Fatal("server errors and network errors are not key rejections")
+	}
+	if got := KeyRejectionSummary(rejected); got != "鉴权失败（HTTP 401）" {
+		t.Fatalf("summary = %q", got)
+	}
+	if got := (&StatusError{Path: "/v1/models", StatusCode: 503}).Error(); got != "模型列表 GET /v1/models 返回 HTTP 503" {
+		t.Fatalf("message = %q", got)
 	}
 }
