@@ -8,6 +8,7 @@ import { t } from '../lib/i18n'
 import type { SystemSettings, SystemSettingsValues } from '../api/types'
 import { Alert, Badge, Button, Card, Disclosure, NumberFormField, PageHeader, SettingRow, Spinner, TimeText } from '../components/ui'
 import { notify } from '../components/Toaster'
+import { useUnsavedChanges } from '../lib/useUnsavedGuard'
 import ModelFallbackCard from '../components/ModelFallbackCard'
 import ConfigTransferCard from '../components/ConfigTransferCard'
 import AuditLogCard from '../components/AuditLogCard'
@@ -47,7 +48,13 @@ export default function Settings() {
     // values 随服务端数据重置：保存后重新拉取即同步，不需要手动 useEffect 回填
     values: settings.data?.settings ? toForm(settings.data.settings) : undefined,
   })
-  const { handleSubmit, setFocus, control } = form
+  const { handleSubmit, setFocus, control, formState } = form
+  const onSubmit = handleSubmit(
+    (values) => save.mutate(toSettings(values), { onSuccess: () => notify.success(t('settings.saved')) }),
+    (errors) => setFocus(Object.keys(errors)[0] as keyof FormState),
+  )
+  // 未保存保护：脏数据时内容区底部出现保存 / 放弃条，切换路由先确认
+  useUnsavedChanges({ dirty: formState.isDirty, label: t('page.settings.title'), onSave: () => void onSubmit(), onDiscard: () => form.reset(), saving: save.isPending })
 
   if (settings.isPending) {
     return <div className="flex justify-center py-20"><Spinner className="h-6 w-6" /></div>
@@ -62,10 +69,6 @@ export default function Settings() {
   }
 
   const current = settings.data?.settings
-  const onSubmit = handleSubmit(
-    (values) => save.mutate(toSettings(values), { onSuccess: () => notify.success(t('settings.saved')) }),
-    (errors) => setFocus(Object.keys(errors)[0] as keyof FormState),
-  )
 
   return (
     <div className="eg-page-stack">

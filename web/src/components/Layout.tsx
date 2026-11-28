@@ -11,6 +11,7 @@ import { getTheme, initTheme, resolvedTheme, setTheme, type Theme } from '../lib
 import { getLocale, setLocale, t, tf, useLocale, type MessageKey } from '../lib/i18n'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { errorMessage } from '../lib/errors'
+import { UnsavedChangesProvider } from '../lib/useUnsavedGuard'
 
 const nav: { to: string; label: MessageKey; end?: boolean; icon: typeof LayoutDashboard }[] = [
   { to: '/', label: 'nav.dashboard', icon: LayoutDashboard, end: true },
@@ -181,7 +182,10 @@ export default function Layout() {
                 {t('session.loadFailed')} {errorMessage(me.error)}
               </Alert>
             )}
-            <Outlet />
+            {/* 未保存保护包住页面：脏表单登记后在内容区底部出现保存 / 放弃条，并拦截路由切换 */}
+            <UnsavedChangesProvider>
+              <Outlet />
+            </UnsavedChangesProvider>
           </ErrorBoundary>
         </div>
       </main>

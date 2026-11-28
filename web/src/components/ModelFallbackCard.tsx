@@ -8,6 +8,7 @@ import { Button, Card, Empty, ErrorText, Field, IconButton, Input, NumberFormFie
 import { notify } from './Toaster'
 import { errorMessage } from '../lib/errors'
 import { t, tf } from '../lib/i18n'
+import { useUnsavedChanges } from '../lib/useUnsavedGuard'
 
 // 降级链是行数组编辑：useFieldArray 负责增删与 key，schema 校验每行预算阈值为非负整数（输入框按整数步长夹取）
 const schema = z.object({
@@ -26,8 +27,20 @@ export default function ModelFallbackCard() {
     resolver: zodResolver(schema),
     values: fallbacks.data?.items ? { rows: fallbacks.data.items.map(toForm) } : undefined,
   })
-  const { register, handleSubmit, setFocus } = form
+  const { register, handleSubmit, setFocus, formState } = form
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'rows' })
+  // 空行（源模型与候选都没填）直接丢弃，不发给服务端
+  const submit = handleSubmit(
+    (values) => save.mutate(
+      values.rows.map(toPayload).filter((item) => item.model || item.fallbacks.length),
+      { onSuccess: () => notify.success(t('fallback.saved')) },
+    ),
+    (errors) => {
+      const index = Array.isArray(errors.rows) ? errors.rows.findIndex((row) => row != null && 'budgetThreshold' in row) : -1
+      if (index >= 0) setFocus(`rows.${index}.budgetThreshold`)
+    },
+  )
+  useUnsavedChanges({ dirty: formState.isDirty, label: t('fallback.title'), onSave: submit, onDiscard: () => form.reset(), saving: save.isPending })
 
   if (fallbacks.isPending) {
     return <Card className="flex justify-center"><Spinner className="h-5 w-5" /></Card>
@@ -40,18 +53,6 @@ export default function ModelFallbackCard() {
       </Card>
     )
   }
-
-  // 空行（源模型与候选都没填）直接丢弃，不发给服务端
-  const submit = handleSubmit(
-    (values) => save.mutate(
-      values.rows.map(toPayload).filter((item) => item.model || item.fallbacks.length),
-      { onSuccess: () => notify.success(t('fallback.saved')) },
-    ),
-    (errors) => {
-      const index = Array.isArray(errors.rows) ? errors.rows.findIndex((row) => row != null && 'budgetThreshold' in row) : -1
-      if (index >= 0) setFocus(`rows.${index}.budgetThreshold`)
-    },
-  )
 
   return (
     <Card>

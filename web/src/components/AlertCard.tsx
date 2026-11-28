@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, Checkbox, DataTable, type DataTableColumn, 
 import { notify } from './Toaster'
 import { t, type MessageKey } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
+import { useUnsavedChanges } from '../lib/useUnsavedGuard'
 
 const PRESETS = ['generic', 'wecom', 'feishu', 'telegram', 'bark'] as const
 const eventLabel = (event: string) => t(`alerts.event.${event}` as MessageKey)
@@ -23,6 +24,20 @@ export default function AlertCard() {
     const setting = alerts.data?.setting
     if (setting) setDraft((current) => current ?? setting)
   }, [alerts.data])
+  const saved = alerts.data?.setting
+  const payloadOf = (value: AlertSetting) => ({ enabled: value.enabled, preset: value.preset, url: value.url, events: value.events })
+  // 与已保存配置比较（事件按集合比）：URL 以保存后的去空格口径为准
+  const dirty = Boolean(draft && saved && (draft.enabled !== saved.enabled || draft.preset !== saved.preset
+    || draft.url.trim() !== saved.url || !sameEventSet(draft.events, saved.events)))
+  useUnsavedChanges({
+    dirty,
+    label: t('alerts.title'),
+    onSave: () => {
+      if (draft) save.mutate(payloadOf(draft), { onSuccess: (resp) => { setDraft(resp.setting); notify.success(t('alerts.saved')) } })
+    },
+    onDiscard: () => { if (saved) setDraft(saved) },
+    saving: save.isPending,
+  })
 
   if (alerts.isPending) {
     return <Card><SkeletonRows rows={3} /></Card>
@@ -57,7 +72,7 @@ export default function AlertCard() {
       events: draft.events.includes(event) ? draft.events.filter((item) => item !== event) : [...draft.events, event],
     })
   }
-  const payload = { enabled: draft.enabled, preset: draft.preset, url: draft.url, events: draft.events }
+  const payload = payloadOf(draft)
   const onSave = () => save.mutate(payload, {
     onSuccess: (resp) => {
       setDraft(resp.setting)
@@ -135,4 +150,10 @@ export default function AlertCard() {
       </div>
     </Card>
   )
+}
+
+function sameEventSet(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false
+  const other = new Set(b)
+  return a.every((event) => other.has(event))
 }

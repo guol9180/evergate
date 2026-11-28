@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { subDays } from 'date-fns'
+import { endOfDay, startOfDay, subDays } from 'date-fns'
 import type { DateRange } from 'react-day-picker'
 import { BarChart3, CircleDollarSign, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import {
@@ -11,6 +11,7 @@ import {
   useChannels,
   useDeletePriceOverride,
   useSetDefaultPrice,
+  useLogModels,
   useTokens,
   useUpsertPriceOverride,
   useUsagePrices,
@@ -24,6 +25,7 @@ import { TREND_METRICS, TrendChart, type TrendMetric } from '../components/Trend
 import PriceTable, { fmtPriceMicros } from '../components/PriceTable'
 import { fmtInt, fmtMoney, fmtMs } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
+import { modelFacetOptions } from '../lib/logModels'
 import { t, tf } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
 
@@ -40,6 +42,14 @@ export default function Usage() {
   const tokens = useTokens()
   const report = useUsageReport({ start, end, channel_id: channelID, model, token_id: tokenID })
   const prices = useUsagePrices()
+  // 模型候选与日志页同一口径：只列当前日期 / 渠道 / 令牌范围内真实出现过的模型，用户不必记得精确模型名
+  const modelFacets = useLogModels({
+    channel_id: channelID || undefined,
+    token_id: tokenID || undefined,
+    start: range?.from ? startOfDay(range.from).toISOString() : undefined,
+    end: range?.to ? endOfDay(range.to).toISOString() : undefined,
+  })
+  const modelOptions = modelFacetOptions(modelFacets.data?.items ?? [], model)
 
   const chs = channels.data?.items ?? []
   const tks = tokens.data?.items ?? []
@@ -79,7 +89,9 @@ export default function Usage() {
               options={[{ value: '', label: t('logs.filter.allChannels') }, ...chs.map((ch) => ({ value: String(ch.id), label: ch.name }))]}
             />
           </Field>
-          <Field label={t('logs.filter.model')}><Input value={model} onChange={(e) => setModel(e.target.value)} placeholder={t('tokens.allModels')} /></Field>
+          <Field label={t('logs.filter.model')}>
+            <Select value={model} onValueChange={setModel} options={[{ value: '', label: t('logs.filter.allModels') }, ...modelOptions]} />
+          </Field>
           <Field label={t('logs.filter.token')}>
             <Select
               value={tokenID}

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import Layout from '../../src/components/Layout'
 import { ApiError } from '../../src/api/client'
@@ -17,18 +17,22 @@ function LoginProbe() {
   return <div>login page {location.search}</div>
 }
 
+// 与 main.tsx 一致用 data router：Layout 里的未保存保护依赖 useBlocker
 function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/" element={<div>dashboard</div>} />
-          <Route path="/logs" element={<div>logs</div>} />
-        </Route>
-        <Route path="/login" element={<LoginProbe />} />
-      </Routes>
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [
+      {
+        element: <Layout />,
+        children: [
+          { path: '/', element: <div>dashboard</div> },
+          { path: '/logs', element: <div>logs</div> },
+        ],
+      },
+      { path: '/login', element: <LoginProbe /> },
+    ],
+    { initialEntries: [path] },
   )
+  return render(<RouterProvider router={router} />)
 }
 
 describe('Layout route guard', () => {

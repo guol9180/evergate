@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import './index.css'
 import { currentBasePath } from './lib/runtime'
 import { currentRoute, loginHref } from './lib/session'
@@ -39,33 +39,41 @@ const queryClient = new QueryClient({
   },
 })
 
+// data router（而不是 BrowserRouter + Routes）：useBlocker 只在 data router 内可用，未保存保护要拦路由切换
+const router = createBrowserRouter(
+  [
+    { path: '/login', element: <Login /> },
+    { path: '/setup', element: <Setup /> },
+    {
+      element: <Layout />,
+      children: [
+        { path: '/', element: <Dashboard /> },
+        { path: '/change-password', element: <ChangePassword /> },
+        { path: '/channels', element: <Channels /> },
+        { path: '/tokens', element: <Tokens /> },
+        { path: '/logs', element: <Logs /> },
+        { path: '/playground', element: <Playground /> },
+        { path: '/usage', element: <Usage /> },
+        { path: '/settings', element: <Settings /> },
+      ],
+    },
+    { path: '*', element: <Navigate to="/" replace /> },
+  ],
+  { basename: currentBasePath() || undefined },
+)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-      <ErrorBoundary scope="app">
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-      <BrowserRouter basename={currentBasePath() || undefined}>
-    <Suspense fallback={<div className="eg-page" role="status" aria-label={t('common.loading')}><PageSkeleton /></div>}>
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="/setup" element={<Setup />} />
-            <Route element={<Layout />}>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/change-password" element={<ChangePassword />} />
-              <Route path="/channels" element={<Channels />} />
-              <Route path="/tokens" element={<Tokens />} />
-              <Route path="/logs" element={<Logs />} />
-              <Route path="/playground" element={<Playground />} />
-              <Route path="/usage" element={<Usage />} />
-              <Route path="/settings" element={<Settings />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
-      <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
-      </ErrorBoundary>
+    <ErrorBoundary scope="app">
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          {/* 懒加载的 Usage 在 RouterProvider 内部挂起，Suspense 要包在它外面 */}
+          <Suspense fallback={<div className="eg-page" role="status" aria-label={t('common.loading')}><PageSkeleton /></div>}>
+            <RouterProvider router={router} />
+          </Suspense>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   </StrictMode>,
 )

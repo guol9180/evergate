@@ -12,6 +12,7 @@ import { PriceSourceBadge } from '../components/PriceTable'
 import type { RequestLog } from '../api/types'
 import { describeUpstreamError, fmtInt, fmtMs, fmtRequestCost, httpStatusTone, kindText, statusTone } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
+import { modelFacetOptions } from '../lib/logModels'
 import { colon, t, tf } from '../lib/i18n'
 
 const AUTO_REFRESH_MS = 5000
@@ -78,8 +79,7 @@ export default function Logs() {
   const logs = useLogs({ ...filters, page, page_size: pageSize }, autoRefresh ? AUTO_REFRESH_MS : false)
   // 模型候选跟随其他筛选：只列当前范围内真实出现过的模型，用户不必记得精确模型名
   const modelFacets = useLogModels({ status: filters.status, channel_id: filters.channel_id, token_id: filters.token_id, start: filters.start, end: filters.end })
-  const modelOptions = (modelFacets.data?.items ?? []).map((facet) => ({ value: facet.model, label: tf('logs.filter.modelOption', { model: facet.model, n: fmtInt(facet.requests) }) }))
-  if (model && !modelOptions.some((option) => option.value === model)) modelOptions.unshift({ value: model, label: model })
+  const modelOptions = modelFacetOptions(modelFacets.data?.items ?? [], model)
 
   const total = logs.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
