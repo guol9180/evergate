@@ -7,7 +7,7 @@ import { Alert, Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGrou
 import { ErrorBoundary } from './ErrorBoundary'
 import { withBasePath } from '../lib/runtime'
 import { loginUrl } from '../lib/session'
-import { getTheme, initTheme, resolvedTheme, setTheme, type Theme } from '../lib/theme'
+import { getTheme, resolvedTheme, setTheme, type Theme } from '../lib/theme'
 import { getLocale, setLocale, t, tf, useLocale, type MessageKey } from '../lib/i18n'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { errorMessage } from '../lib/errors'
@@ -42,10 +42,6 @@ export default function Layout() {
   const sidebarExpanded = useMediaQuery('(min-width: 1200px)')
   // 订阅语言：setLocale 后本组件与所有调用 useLocale 的页面一起重渲染
   useLocale()
-
-  useEffect(() => {
-    initTheme()
-  }, [])
 
   // 只有 401（会话失效）才离开页面并带回跳地址；网络抖动 / 5xx 留在原页，顶部横幅提示重试
   const unauthorized = me.error instanceof ApiError && me.error.status === 401

@@ -383,6 +383,3 @@ body [data-sonner-toaster] [data-sonner-toast][data-styled='true']:hover [data-c
   border-color: var(--eg-line-strong);
 }
 
-@media (max-width: 1023px) {
-  .eg-table-responsive { min-width: var(--eg-table-min, 720px); }
-}

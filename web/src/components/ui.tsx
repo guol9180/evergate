@@ -215,7 +215,7 @@ export function CopyButton({ value, label, compact = false, className = '', side
 }
 
 /** 开关（Radix Switch）：role / aria-checked / 键盘空格切换由原语负责，调用方只给 checked / onChange。 */
-export function Switch({ checked, onChange, disabled, label, id }: { checked: boolean; onChange: (value: boolean) => void; disabled?: boolean; label: string; id?: string }) {
+export function Switch({ checked, onChange, disabled, label, id }: { checked: boolean; onChange?: (value: boolean) => void; disabled?: boolean; label: string; id?: string }) {
   return (
     <SwitchPrimitive.Root
       id={id}
@@ -297,13 +297,6 @@ export function NumberFormField<T extends FieldValues>({
       )}
     />
   )
-}
-
-/** 提交失败后把焦点移到第一个出错字段，读屏用户不必从头 Tab。需在状态提交后调用（内部用 rAF 等待渲染）。 */
-export function focusFirstInvalid(root: ParentNode | null) {
-  requestAnimationFrame(() => {
-    root?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  })
 }
 
 export type BadgeProps = React.ComponentProps<'span'> & { tone?: Tone; compact?: boolean }
@@ -595,7 +588,8 @@ export function SettingRow({ title, description, checked, onChange, label, disab
   title: ReactNode
   description?: ReactNode
   checked: boolean
-  onChange: (value: boolean) => void
+  /** 不传即为只读展示（配合 disabled） */
+  onChange?: (value: boolean) => void
   label: string
   disabled?: boolean
 }) {
@@ -785,14 +779,6 @@ export function UpstreamError({ error, title, icon = true, className = '' }: { e
 }
 
 /** 表格容器：窄屏卡片内横向滚动，禁止页面级横向溢出（AGENTS 管理台约束）。 */
-export function TableWrap({ minWidth = 720, children, className = '' }: { minWidth?: number; children: ReactNode; className?: string }) {
-  return (
-    <div className={`overflow-x-auto ${className}`} style={{ ['--eg-table-min' as string]: `${minWidth}px` }}>
-      {children}
-    </div>
-  )
-}
-
 /** 分页器：页码 + 每页条数；替代仅"上一页/下一页"的箭头分页。 */
 export function Pagination({ page, totalPages, total, pageSize, sizes = [20, 50, 100], onPageChange, onPageSizeChange, className = '' }: {
   page: number

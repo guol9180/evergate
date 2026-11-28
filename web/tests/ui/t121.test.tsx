@@ -92,7 +92,6 @@ describe('渠道目录差异徽标（T121 ①）', () => {
     state.channels = { items: [channel] }
     render(<QueryClientProvider client={new QueryClient()}><Channels /></QueryClientProvider>)
     const badge = screen.getByText('+1 / −1')
-    expect(badge.getAttribute('data-catalog-drift')).toBe('true')
     fireEvent.pointerMove(badge)
     expect(await screen.findByText(t('channels.catalog.driftTitle'))).toBeTruthy()
     expect(screen.getByText(tf('channels.catalog.added', { n: 1 }))).toBeTruthy()

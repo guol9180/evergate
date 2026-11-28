@@ -8,9 +8,10 @@ ifeq ($(OS),Windows_NT)
 endif
 
 # 单命令交付：构建前端 → 产出本平台单二进制（验收清单 #1）
+# 体积在产物生成后再算（配方行展开时求值）；Windows 没有 du，改用 PowerShell 按字节换算
 build: build-web
 	go build -ldflags "$(LDFLAGS)" -o bin/evergate$(EXT) ./cmd/evergate
-	@echo "==> bin/evergate$(EXT) ($(shell du -m bin/evergate$(EXT) 2>/dev/null | cut -f1)MB, version=$(VERSION))"
+	@echo "==> bin/evergate$(EXT) ($(if $(filter Windows_NT,$(OS)),$(shell powershell -NoProfile -Command "[math]::Round((Get-Item 'bin/evergate$(EXT)').Length/1MB)"),$(shell du -m bin/evergate$(EXT) 2>/dev/null | cut -f1))MB, version=$(VERSION))"
 
 build-web:
 	npm --prefix web run build

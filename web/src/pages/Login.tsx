@@ -30,7 +30,7 @@ export default function Login() {
     resolver: zodResolver(schema),
     defaultValues: { username: prefill, password: '' },
   })
-  const { register, handleSubmit, formState, setFocus, setError } = form
+  const { register, handleSubmit, formState, setFocus } = form
 
   // 尚未创建管理员时先走首启设置
   if (setup.data?.setup_required) return <Navigate to="/setup" replace />
@@ -41,11 +41,8 @@ export default function Login() {
         { username: values.username.trim(), password: values.password },
         {
           onSuccess: (data) => navigate(data.must_change_password ? '/change-password' : nextPath, { replace: true, state: { next: nextPath } }),
-          // 凭据错误最常见的原因是密码：选中密码框，直接重输即可
-          onError: () => {
-            setError('password', { type: 'server' })
-            setFocus('password', { shouldSelect: true })
-          },
+          // 凭据错误最常见的原因是密码：选中密码框，直接重输即可（错误本身走顶部 Alert）
+          onError: () => setFocus('password', { shouldSelect: true }),
         },
       ),
     // 校验失败：焦点落到第一个出错字段

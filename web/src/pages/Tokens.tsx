@@ -248,7 +248,7 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
         },
       })
     } else {
-      create.mutate(payload, { onSuccess: () => undefined })
+      create.mutate(payload)
     }
   })
 

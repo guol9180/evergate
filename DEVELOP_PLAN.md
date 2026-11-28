@@ -35,7 +35,7 @@
 | P4（已完成） | 三视角审视改进批次：T73 流程治理与文档体系、T74 CI 门禁补齐、T75 后端补齐、T76 前端设计系统、T77 前端页面体验、T78 README 与用户文档、T79 i18n | 排除有支出项（Windows 代码签名、Apple 签名公证）；各卡按验收标准通过并整卡归档至 [P4](./docs/archive/P4.md)；`go test -race ./...`、`npm test`、`npm run build`、`make build` 证据已入卡 |
 | P5（已完成） | 内置浏览器体验审查修复与预设/价格/目录/首启：T96 单实例互斥按数据目录隔离、T88 全局布局与导航修复、T89 表单反馈与信息表达修复、T90 i18n 字典补全、T91 渠道预设/自定义分离与四协议、T92 预设模型价格、T98 全局控件尺寸与对齐统一、T93 下游模型目录接口、T94 首启管理员设置向导、T97 全页面 UI/UX 逐项验收、T99 统一反馈体系与三方原语替换、T100 登录空表单校验与提示文案、T101 概览事实条与侧栏底栏重排、T102 分段控件与下拉选择重做、T95 发布 v0.7.0 | 各卡按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint/test/build 通过；T97 矩阵全绿后才进入发版；v0.7.0 按发版检查清单发布 |
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
-| P7（进行中） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T127、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T128–T129 工程与性能；T134–T136 组件增强、工程基建与 i18n | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
+| P7（进行中） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能；T134–T136 组件增强、工程基建与 i18n | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -72,14 +72,6 @@ P0 功能完成定义（1–10 全部通过）：
 #### 批次四 · 体验收口（已全部 done 并归档：T121 / T125 / T126 / T127）
 
 #### 批次五 · 工程与性能（不依赖新增依赖）
-
-#### T128: 工程卫生（P3，B3 / B9 / B10 / 文档漂移）
-
-- 目标：开发代理不再指向真实环境；清理死代码与文档漂移
-- 验收标准：① `vite.config.ts` 代理默认指向 18787，可用环境变量覆盖，任何情况下不默认指向 8787；② 删除 `TableWrap` / `focusFirstInvalid` / `.eg-table-responsive` / 无效 `data-*` / 空回调等死代码；③ `web/tsconfig.node.tsbuildinfo` 入 `.gitignore`，Makefile 体积输出兼容 Windows，删除重复的 `initTheme()` 调用；④ 修正 DEVELOP_PLAN 归档索引 P6 行；`npm run lint` / `npm test` / `make build` 通过
-- 边界：不做格式化与测试重命名（见批次六）
-- 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
 
 #### T129: 性能（P3，C1 / C2 / C3 / C4）
 
@@ -197,5 +189,5 @@ P0 功能完成定义（1–10 全部通过）：
 - [P0 归档任务卡](./docs/archive/P0.md) · [P1](./docs/archive/P1.md) · [P2](./docs/archive/P2.md) · [P3](./docs/archive/P3.md)
 - [P4：T73–T80 三视角改进批次](./docs/archive/P4.md)与 [T81–T84 文档分层复审 / v0.6.0 发布收尾](./docs/archive/P4.md)（done）
 - [P5：T88–T102 体验审查修复与预设/价格/目录/首启，含 T95 发布 v0.7.0](./docs/archive/P5.md)（done）
-- [P6：T103–T108 代码质量审查整改与交互打磨（批次进行中，done 卡随时归档于此）](./docs/archive/P6.md)
-- [P7：T117 操作失败反馈重复弹出修复（第二次审查整改批次，进行中）](./docs/archive/P7.md)
+- [P6：T103–T116 代码质量审查整改与交互打磨（done）](./docs/archive/P6.md)
+- [P7：T117–T127、T130–T133、T137 第二次审查整改与组件化迁移（批次进行中，done 卡随时归档于此）](./docs/archive/P7.md)

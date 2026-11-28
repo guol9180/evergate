@@ -103,7 +103,7 @@ export default function Channels() {
               {(c.models || []).length}
               {drift && (
                 <Tooltip side="top" content={<CatalogDriftDetail diff={c.catalog_diff} />}>
-                  <Badge compact tone="warning" className="mt-1 cursor-help" data-catalog-drift="true">
+                  <Badge compact tone="warning" className="mt-1 cursor-help">
                     <AlertTriangle size={11} /> {driftLabel(drift)}
                   </Badge>
                 </Tooltip>
@@ -704,12 +704,12 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
               <div className="text-sm font-medium text-foreground-soft">{t('channels.form.protocol')}</div>
               <div className="text-xs text-subtle">{t('channels.form.protocolHint')}</div>
             </div>
+            {/* 只读展示：Chat Completions 恒开，开关不可切换 */}
             <SettingRow
               title={t('channels.proto.cc.title')}
               description={t('channels.proto.cc.desc')}
               checked
               disabled
-              onChange={() => {}}
               label={t('channels.proto.cc.title')}
             />
             <SettingRow
