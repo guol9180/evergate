@@ -88,51 +88,59 @@ export default function ModelPicker({
     })
   }
 
-  const list =
-    loading ? (
-      <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><Spinner /> {t('picker.loading')}</div>
-    ) : error ? (
-      <div className="px-3 py-2"><ErrorText>{error}</ErrorText></div>
-    ) : items.length === 0 ? (
-      <Empty compact icon={<Boxes size={20} />} title={t('picker.emptyUpstream')} />
-    ) : (
-      <Command label={title} loop className="mt-2 bg-transparent">
-        <CommandInput placeholder={t('picker.search')} aria-label={tf('picker.searchAria', { title })} />
-        <SelectBar items={items} selected={selected} onToggleMany={toggleMany} />
-        <CommandList className="max-h-64">
-          <CommandEmpty>
-            <Empty compact icon={<SearchX size={20} />} title={t('picker.noMatch')} />
-          </CommandEmpty>
-          <CommandGroup>
-            {items.map((item) => {
-              const checked = selected.has(item.publicModel)
-              const mapped = item.publicModel !== item.upstreamModel
-              return (
-                <CommandItem
-                  key={item.publicModel}
-                  value={item.publicModel}
-                  keywords={[item.upstreamModel, item.context ?? '']}
-                  onSelect={() => toggle(item.publicModel)}
-                  aria-checked={checked}
-                  className="items-start gap-2.5 py-2"
-                >
-                  {/* 纯视觉指示：点击落到整行（由 cmdk 处理），状态由 option 的 aria-checked 表达 */}
-                  <Checkbox checked={checked} tabIndex={-1} aria-hidden className="pointer-events-none mt-0.5" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-all font-medium text-foreground-soft">{item.publicModel}</span>
-                    <span className={cn('mt-0.5 block break-all text-xs', mapped ? 'text-brand-text' : 'text-subtle')}>
-                      {mapped ? `${item.publicModel} → ${item.upstreamModel}` : tf('picker.upstreamSame', { model: item.upstreamModel })}
-                      {item.context && <span className="text-subtle"> · {item.context}</span>}
-                      {item.price && <span className="text-success-text"> · {priceHint(item.price.input_micros_per_million, item.price.output_micros_per_million)}</span>}
-                    </span>
+  const list = loading ? (
+    <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+      <Spinner /> {t('picker.loading')}
+    </div>
+  ) : error ? (
+    <div className="px-3 py-2">
+      <ErrorText>{error}</ErrorText>
+    </div>
+  ) : items.length === 0 ? (
+    <Empty compact icon={<Boxes size={20} />} title={t('picker.emptyUpstream')} />
+  ) : (
+    <Command label={title} loop className="mt-2 bg-transparent">
+      <CommandInput placeholder={t('picker.search')} aria-label={tf('picker.searchAria', { title })} />
+      <SelectBar items={items} selected={selected} onToggleMany={toggleMany} />
+      <CommandList className="max-h-64">
+        <CommandEmpty>
+          <Empty compact icon={<SearchX size={20} />} title={t('picker.noMatch')} />
+        </CommandEmpty>
+        <CommandGroup>
+          {items.map((item) => {
+            const checked = selected.has(item.publicModel)
+            const mapped = item.publicModel !== item.upstreamModel
+            return (
+              <CommandItem
+                key={item.publicModel}
+                value={item.publicModel}
+                keywords={[item.upstreamModel, item.context ?? '']}
+                onSelect={() => toggle(item.publicModel)}
+                aria-checked={checked}
+                className="items-start gap-2.5 py-2"
+              >
+                {/* 纯视觉指示：点击落到整行（由 cmdk 处理），状态由 option 的 aria-checked 表达 */}
+                <Checkbox checked={checked} tabIndex={-1} aria-hidden className="pointer-events-none mt-0.5" />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-all font-medium text-foreground-soft">{item.publicModel}</span>
+                  <span className={cn('mt-0.5 block break-all text-xs', mapped ? 'text-brand-text' : 'text-subtle')}>
+                    {mapped ? `${item.publicModel} → ${item.upstreamModel}` : tf('picker.upstreamSame', { model: item.upstreamModel })}
+                    {item.context && <span className="text-subtle"> · {item.context}</span>}
+                    {item.price && (
+                      <span className="text-success-text">
+                        {' '}
+                        · {priceHint(item.price.input_micros_per_million, item.price.output_micros_per_million)}
+                      </span>
+                    )}
                   </span>
-                </CommandItem>
-              )
-            })}
-          </CommandGroup>
-        </CommandList>
-      </Command>
-    )
+                </span>
+              </CommandItem>
+            )
+          })}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  )
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -140,7 +148,12 @@ export default function ModelPicker({
       <PopoverAnchor asChild>
         <span className="inline-flex">{trigger}</span>
       </PopoverAnchor>
-      <PopoverContent align="end" sideOffset={6} collisionPadding={8} className="z-[60] w-[min(560px,var(--radix-popover-content-available-width))] max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto p-0">
+      <PopoverContent
+        align="end"
+        sideOffset={6}
+        collisionPadding={8}
+        className="z-[60] w-[min(560px,var(--radix-popover-content-available-width))] max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto p-0"
+      >
         <div className="flex flex-wrap items-start justify-between gap-2 px-3 pt-3">
           <div>
             <div className="text-sm font-medium text-foreground-soft">{title}</div>
@@ -170,15 +183,25 @@ export default function ModelPicker({
             />
             {hasPrices && (
               <label className="inline-flex cursor-pointer items-center gap-1.5 text-success-text">
-                <Checkbox checked={withPrices} onCheckedChange={(next) => setWithPrices(next === true)} aria-label={t('picker.writePrices')} />
+                <Checkbox
+                  checked={withPrices}
+                  onCheckedChange={(next) => setWithPrices(next === true)}
+                  aria-label={t('picker.writePrices')}
+                />
                 {t('picker.writePrices')}
               </label>
             )}
           </div>
           <div className="flex gap-2">
             {/* 内联选择器嵌在表单里，叫"取消"会和弹窗自己的取消按钮同名；它只是收起，不丢弃已填内容 */}
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t('picker.collapse')}</Button>
-            <Button type="button" disabled={selected.size === 0 || loading || Boolean(error)} onClick={() => onApply([...selected].sort(), mode, hasPrices && withPrices)}>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t('picker.collapse')}
+            </Button>
+            <Button
+              type="button"
+              disabled={selected.size === 0 || loading || Boolean(error)}
+              onClick={() => onApply([...selected].sort(), mode, hasPrices && withPrices)}
+            >
               {t('picker.confirm')}
             </Button>
           </div>
@@ -189,7 +212,15 @@ export default function ModelPicker({
 }
 
 /** 列表上方的「全选 / 反选」：作用于当前搜索结果（cmdk 过滤后的可见项） */
-function SelectBar({ items, selected, onToggleMany }: { items: ModelPickerOption[]; selected: Set<string>; onToggleMany: (models: string[], force: boolean) => void }) {
+function SelectBar({
+  items,
+  selected,
+  onToggleMany,
+}: {
+  items: ModelPickerOption[]
+  selected: Set<string>
+  onToggleMany: (models: string[], force: boolean) => void
+}) {
   // cmdk 的 filtered.items 是原地修改的 Map（引用不变，订阅不到），这里按同一套打分函数复算可见项
   const search = useCommandState((state) => state.search)
   const visible = items
@@ -198,8 +229,14 @@ function SelectBar({ items, selected, onToggleMany }: { items: ModelPickerOption
   const all = visible.length > 0 && visible.every((model) => selected.has(model))
   const some = visible.some((model) => selected.has(model))
   const invert = () => {
-    onToggleMany(visible.filter((model) => selected.has(model)), false)
-    onToggleMany(visible.filter((model) => !selected.has(model)), true)
+    onToggleMany(
+      visible.filter((model) => selected.has(model)),
+      false,
+    )
+    onToggleMany(
+      visible.filter((model) => !selected.has(model)),
+      true,
+    )
   }
   return (
     <div className="flex items-center justify-between gap-2 px-2 py-1">

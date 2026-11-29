@@ -29,16 +29,27 @@ type Lang = keyof typeof LANGUAGES
 
 /** 模型输出里常见的别名（含大小写与 ```` ```js ```` 这类围栏写法） */
 const ALIASES: Record<string, Lang> = {
-  js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
-  ts: 'typescript', tsx: 'typescript',
-  py: 'python', python3: 'python',
-  sh: 'bash', shell: 'bash', zsh: 'bash', console: 'bash',
+  js: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  jsx: 'javascript',
+  ts: 'typescript',
+  tsx: 'typescript',
+  py: 'python',
+  python3: 'python',
+  sh: 'bash',
+  shell: 'bash',
+  zsh: 'bash',
+  console: 'bash',
   yml: 'yaml',
-  html: 'xml', svg: 'xml', vue: 'xml',
+  html: 'xml',
+  svg: 'xml',
+  vue: 'xml',
   md: 'markdown',
   dockerfile: 'docker',
   golang: 'go',
-  jsonc: 'json', json5: 'json',
+  jsonc: 'json',
+  json5: 'json',
 }
 
 function canonical(language: string): Lang | null {

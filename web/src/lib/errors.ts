@@ -34,6 +34,7 @@ const codeKeys: Record<string, MessageKey> = {
   create_failed: 'error.create_failed',
   credentials_required: 'error.credentials_required',
   delete_failed: 'error.delete_failed',
+  reorder_failed: 'error.reorder_failed',
   end_before_start: 'error.end_before_start',
   end_in_future: 'error.end_in_future',
   fallbacks_query_failed: 'error.fallbacks_query_failed',
@@ -90,8 +91,20 @@ const codeKeys: Record<string, MessageKey> = {
 }
 
 /** 原样透传细节的码：服务端 message 是 "<中文前缀>：<细节>" 或整段细节，前端按字典本地化前缀、保留细节。 */
-const dynamicCodes = new Set(['invalid_param', 'not_found', 'conflict', 'update_check_failed', 'models_fetch_failed', 'fallbacks_save_failed',
-  'config_channels_invalid', 'config_fallbacks_invalid', 'config_price_default_invalid', 'config_price_overrides_invalid', 'config_settings_invalid', 'config_tokens_invalid'])
+const dynamicCodes = new Set([
+  'invalid_param',
+  'not_found',
+  'conflict',
+  'update_check_failed',
+  'models_fetch_failed',
+  'fallbacks_save_failed',
+  'config_channels_invalid',
+  'config_fallbacks_invalid',
+  'config_price_default_invalid',
+  'config_price_overrides_invalid',
+  'config_settings_invalid',
+  'config_tokens_invalid',
+])
 
 /** 细节是上游 / 网络错误原文的码：文案按原因归类成人话（无法连接 / 超时 / 鉴权失败 / 限流…），原文只进可折叠详情。 */
 const upstreamCodes = new Set(['models_fetch_failed', 'alert_send_failed', 'test_failed'])

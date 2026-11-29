@@ -25,11 +25,17 @@ export default function Setup() {
   const schema = z
     .object({
       username: z.string().trim().regex(usernamePattern, t('setup.usernameInvalid')),
-      password: z.string().min(8, t('setup.tooShort')).refine((value) => passwordClasses(value) >= 3, t('setup.weak')),
+      password: z
+        .string()
+        .min(8, t('setup.tooShort'))
+        .refine((value) => passwordClasses(value) >= 3, t('setup.weak')),
       confirm: z.string(),
     })
     .refine((values) => values.password === values.confirm, { message: t('setup.mismatch'), path: ['confirm'] })
-  const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { username: 'admin', password: '', confirm: '' } })
+  const form = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { username: 'admin', password: '', confirm: '' },
+  })
   const { register, handleSubmit, formState, setFocus } = form
 
   if (status.isPending) {
@@ -54,12 +60,16 @@ export default function Setup() {
     <AuthCard
       title={t('setup.heading')}
       subtitle={t('setup.hint')}
-      footer={<><ShieldCheck size={13} className="shrink-0" aria-hidden="true" /> {t('setup.loopbackNote')}</>}
+      footer={
+        <>
+          <ShieldCheck size={13} className="shrink-0" aria-hidden="true" /> {t('setup.loopbackNote')}
+        </>
+      }
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {serverError && <Alert tone="danger">{serverError}</Alert>}
         <Field label={t('setup.username')} hint={t('setup.usernameHint')} error={formState.errors.username?.message}>
-          <Input {...register('username')} autoComplete="username" autoFocus />
+          <Input {...register('username')} autoComplete="username" />
         </Field>
         <Field label={t('setup.password')} hint={t('setup.passwordHint')} error={formState.errors.password?.message}>
           <Input type="password" {...register('password')} autoComplete="new-password" />

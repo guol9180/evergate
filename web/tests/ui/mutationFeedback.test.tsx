@@ -11,13 +11,20 @@ function harness(silent: boolean) {
   let fire = () => {}
   function Probe() {
     const mutation = useMutation({
-      mutationFn: async () => { throw new Error(message) },
+      mutationFn: async () => {
+        throw new Error(message)
+      },
       meta: silent ? { silentError: true } : undefined,
     })
     fire = () => void mutation.mutate()
     return null
   }
-  render(<QueryClientProvider client={client}><Probe /><Toaster /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <Probe />
+      <Toaster />
+    </QueryClientProvider>,
+  )
   return { fire: () => fire(), message }
 }
 

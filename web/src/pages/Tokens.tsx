@@ -5,7 +5,27 @@ import { z } from 'zod'
 import { KeyRound, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useCreateToken, useDeleteToken, useModelCatalog, useTokens, useUpdateToken, type TokenGovernanceInput } from '../api/hooks'
 import type { Token } from '../api/types'
-import { Alert, Badge, Button, Card, ConfirmDialog, ContentSwap, CopyButton, Dialog, Empty, Field, IconButton, Input, LoadError, PageHeader, SettingRow, SkeletonRows, StatusBadge, Switch, Textarea } from '../components/ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  ContentSwap,
+  CopyButton,
+  Dialog,
+  Empty,
+  Field,
+  IconButton,
+  Input,
+  LoadError,
+  PageHeader,
+  SettingRow,
+  SkeletonRows,
+  StatusBadge,
+  Switch,
+  Textarea,
+} from '../components/ui'
 import { TimeText } from '../components/ui-ext'
 import { DataTable, type DataTableColumn, DatePicker } from '../components/ui-ext'
 import { NumberFormField } from '../components/ui-forms'
@@ -62,7 +82,9 @@ function TokenCreatedDialog({ apiKey, onClose }: { apiKey: string; onClose: () =
           </div>
         </div>
         <p className="text-xs text-muted-foreground">{t('tokens.created.hint')}</p>
-        <Button className="w-full" onClick={onClose}>{t('tokens.created.close')}</Button>
+        <Button className="w-full" onClick={onClose}>
+          {t('tokens.created.close')}
+        </Button>
       </div>
     </Dialog>
   )
@@ -76,77 +98,111 @@ export default function Tokens() {
   const update = useUpdateToken()
   const [editing, setEditing] = useState<Token | 'new' | null>(null)
   const columns: DataTableColumn<Token>[] = [
-      { id: 'name', header: t('table.name'), cell: (tok) => <span className="font-medium">{tok.name}</span>, sortKey: (tok) => tok.name },
-      { id: 'status', header: t('table.status'), cell: (tok) => <StatusBadge tone={tokenStatusTone(tok.status)}>{tokenStatusLabel(tok.status)}</StatusBadge>, sortKey: (tok) => tok.status },
-      {
-        id: 'quota',
-        header: t('table.quota'),
-        sortKey: (tok) => tok.quota,
-        cell: (tok) =>
-          tok.quota > 0 ? (
+    { id: 'name', header: t('table.name'), cell: (tok) => <span className="font-medium">{tok.name}</span>, sortKey: (tok) => tok.name },
+    {
+      id: 'status',
+      header: t('table.status'),
+      cell: (tok) => <StatusBadge tone={tokenStatusTone(tok.status)}>{tokenStatusLabel(tok.status)}</StatusBadge>,
+      sortKey: (tok) => tok.status,
+    },
+    {
+      id: 'quota',
+      header: t('table.quota'),
+      sortKey: (tok) => tok.quota,
+      cell: (tok) =>
+        tok.quota > 0 ? (
+          <div>
             <div>
-              <div>{fmtInt(tok.used_quota)} / {fmtInt(tok.quota)}</div>
-              <div className={`text-xs ${tok.remaining_quota === 0 ? 'text-danger-text' : 'text-subtle'}`}>
-                {tf('tokens.remaining', { quota: fmtInt(tok.remaining_quota) })}
-              </div>
+              {fmtInt(tok.used_quota)} / {fmtInt(tok.quota)}
             </div>
-          ) : (
-            <span className="text-subtle">{t('tokens.unlimited')}</span>
-          ),
-      },
-      {
-        id: 'rateLimit',
-        header: t('table.rateLimit'),
-        className: 'hidden text-xs text-muted-foreground min-[1180px]:table-cell',
-        hideable: true,
-        cell: (tok) =>
-          tok.rpm_limit > 0 || tok.concurrency_limit > 0
-            ? tf('tokens.rateLimitSummary', {
-              rpm: tok.rpm_limit > 0 ? fmtInt(tok.rpm_limit) : '∞',
-              concurrency: tok.concurrency_limit > 0 ? fmtInt(tok.concurrency_limit) : '∞',
-            })
-            : <span className="text-subtle">{t('tokens.unlimited')}</span>,
-      },
-      {
-        id: 'models',
-        header: t('table.allowedModels'),
-        className: 'max-w-40 text-xs text-muted-foreground',
-        cell: (tok) => (
-          <>
-            <div className="truncate" title={(tok.allowed_models || []).join(', ')}>
-              {(tok.allowed_models || []).join(', ') || t('tokens.allModels')}
+            <div className={`text-xs ${tok.remaining_quota === 0 ? 'text-danger-text' : 'text-subtle'}`}>
+              {tf('tokens.remaining', { quota: fmtInt(tok.remaining_quota) })}
             </div>
-            {tok.disable_fallback && <Badge tone="warning">{t('tokens.fallbackDisabled')}</Badge>}
-          </>
-        ),
-      },
-      {
-        id: 'ips',
-        header: t('table.allowedIPs'),
-        className: 'hidden max-w-40 text-xs text-muted-foreground min-[1320px]:table-cell',
-        hideable: true,
-        cell: (tok) => <div className="truncate" title={(tok.allowed_ips || []).join(', ')}>{(tok.allowed_ips || []).join(', ') || t('tokens.allIPs')}</div>,
-      },
-      { id: 'expires', header: t('table.expiresAt'), className: 'text-xs', cell: (tok) => <TimeText iso={tok.expired_at} />, sortKey: (tok) => tok.expired_at ?? '' },
-      { id: 'created', header: t('table.createdAt'), className: 'hidden text-xs text-subtle min-[1400px]:table-cell', cell: (tok) => <TimeText iso={tok.created_at} />, sortKey: (tok) => tok.created_at },
-      {
-        id: 'enabled',
-        header: t('table.enabled'),
-        cell: (tok) => (
-          <Switch checked={tok.enabled} disabled={update.isPending && update.variables?.id === tok.id} onChange={(enabled) => update.mutate({ id: tok.id, enabled })} label={tf('tokens.enableAria', { name: tok.name })} />
-        ),
-      },
-      {
-        id: 'actions',
-        header: <span className="block pr-2.5 text-right">{t('table.actions')}</span>,
-        headerClassName: 'w-24',
-        cell: (tok) => (
-          <div className="flex justify-end gap-1">
-            <IconButton label={tf('tokens.editAria', { name: tok.name })} onClick={() => setEditing(tok)}><Pencil size={13} /></IconButton>
-            <IconButton label={tf('tokens.deleteAria', { name: tok.name })} danger onClick={() => setDeleteTarget(tok)}><Trash2 size={13} /></IconButton>
           </div>
+        ) : (
+          <span className="text-subtle">{t('tokens.unlimited')}</span>
         ),
-      },
+    },
+    {
+      id: 'rateLimit',
+      header: t('table.rateLimit'),
+      className: 'hidden text-xs text-muted-foreground min-[1180px]:table-cell',
+      hideable: true,
+      cell: (tok) =>
+        tok.rpm_limit > 0 || tok.concurrency_limit > 0 ? (
+          tf('tokens.rateLimitSummary', {
+            rpm: tok.rpm_limit > 0 ? fmtInt(tok.rpm_limit) : '∞',
+            concurrency: tok.concurrency_limit > 0 ? fmtInt(tok.concurrency_limit) : '∞',
+          })
+        ) : (
+          <span className="text-subtle">{t('tokens.unlimited')}</span>
+        ),
+    },
+    {
+      id: 'models',
+      header: t('table.allowedModels'),
+      className: 'max-w-40 text-xs text-muted-foreground',
+      cell: (tok) => (
+        <>
+          <div className="truncate" title={(tok.allowed_models || []).join(', ')}>
+            {(tok.allowed_models || []).join(', ') || t('tokens.allModels')}
+          </div>
+          {tok.disable_fallback && <Badge tone="warning">{t('tokens.fallbackDisabled')}</Badge>}
+        </>
+      ),
+    },
+    {
+      id: 'ips',
+      header: t('table.allowedIPs'),
+      className: 'hidden max-w-40 text-xs text-muted-foreground min-[1320px]:table-cell',
+      hideable: true,
+      cell: (tok) => (
+        <div className="truncate" title={(tok.allowed_ips || []).join(', ')}>
+          {(tok.allowed_ips || []).join(', ') || t('tokens.allIPs')}
+        </div>
+      ),
+    },
+    {
+      id: 'expires',
+      header: t('table.expiresAt'),
+      className: 'text-xs',
+      cell: (tok) => <TimeText iso={tok.expired_at} />,
+      sortKey: (tok) => tok.expired_at ?? '',
+    },
+    {
+      id: 'created',
+      header: t('table.createdAt'),
+      className: 'hidden text-xs text-subtle min-[1400px]:table-cell',
+      cell: (tok) => <TimeText iso={tok.created_at} />,
+      sortKey: (tok) => tok.created_at,
+    },
+    {
+      id: 'enabled',
+      header: t('table.enabled'),
+      cell: (tok) => (
+        <Switch
+          checked={tok.enabled}
+          disabled={update.isPending && update.variables?.id === tok.id}
+          onChange={(enabled) => update.mutate({ id: tok.id, enabled })}
+          label={tf('tokens.enableAria', { name: tok.name })}
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      header: <span className="block pr-2.5 text-right">{t('table.actions')}</span>,
+      headerClassName: 'w-24',
+      cell: (tok) => (
+        <div className="flex justify-end gap-1">
+          <IconButton label={tf('tokens.editAria', { name: tok.name })} onClick={() => setEditing(tok)}>
+            <Pencil size={13} />
+          </IconButton>
+          <IconButton label={tf('tokens.deleteAria', { name: tok.name })} danger onClick={() => setDeleteTarget(tok)}>
+            <Trash2 size={13} />
+          </IconButton>
+        </div>
+      ),
+    },
   ]
 
   return (
@@ -154,7 +210,11 @@ export default function Tokens() {
       <PageHeader
         title={t('page.tokens.title')}
         description={t('page.tokens.desc')}
-        actions={<Button onClick={() => setEditing('new')}><Plus size={15} /> {t('page.tokens.create')}</Button>}
+        actions={
+          <Button onClick={() => setEditing('new')}>
+            <Plus size={15} /> {t('page.tokens.create')}
+          </Button>
+        }
       />
       <Card>
         <ContentSwap loading={tokens.isPending} skeleton={<SkeletonRows rows={4} />}>
@@ -165,10 +225,14 @@ export default function Tokens() {
               icon={<KeyRound size={36} />}
               title={t('empty.tokens.title')}
               hint={t('empty.tokens.hint')}
-              action={<Button size="sm" onClick={() => setEditing('new')}><Plus size={14} /> {t('page.tokens.create')}</Button>}
+              action={
+                <Button size="sm" onClick={() => setEditing('new')}>
+                  <Plus size={14} /> {t('page.tokens.create')}
+                </Button>
+              }
             />
           ) : (
-                        <DataTable columns={columns} rows={tokens.data?.items ?? []} rowKey={(tok) => tok.id} minWidth={700} className="lg:min-w-0" />
+            <DataTable columns={columns} rows={tokens.data?.items ?? []} rowKey={(tok) => tok.id} minWidth={700} className="lg:min-w-0" />
           )}
         </ContentSwap>
       </Card>
@@ -180,12 +244,15 @@ export default function Tokens() {
         confirmText={t('tokens.delete.title')}
         loading={del.isPending}
         message={tf('tokens.delete.message', { name: deleteTarget?.name ?? '' })}
-        onConfirm={() => deleteTarget && del.mutate(deleteTarget.id, {
-          onSuccess: () => {
-            notify.success(tf('toast.token.deleted', { name: deleteTarget.name }))
-            setDeleteTarget(null)
-          }
-        })}
+        onConfirm={() =>
+          deleteTarget &&
+          del.mutate(deleteTarget.id, {
+            onSuccess: () => {
+              notify.success(tf('toast.token.deleted', { name: deleteTarget.name }))
+              setDeleteTarget(null)
+            },
+          })
+        }
         onCancel={() => setDeleteTarget(null)}
       />
     </div>
@@ -202,8 +269,14 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
   const schema = z.object({
     name: z.string().trim().min(1, t('tokens.form.nameRequired')),
     quota: z.number({ message: t('tokens.form.quotaInvalid') }).min(0, t('tokens.form.quotaInvalid')),
-    rpm_limit: z.number({ message: t('tokens.form.rpmInvalid') }).int(t('tokens.form.rpmInvalid')).min(0, t('tokens.form.rpmInvalid')),
-    concurrency_limit: z.number({ message: t('tokens.form.concurrencyInvalid') }).int(t('tokens.form.concurrencyInvalid')).min(0, t('tokens.form.concurrencyInvalid')),
+    rpm_limit: z
+      .number({ message: t('tokens.form.rpmInvalid') })
+      .int(t('tokens.form.rpmInvalid'))
+      .min(0, t('tokens.form.rpmInvalid')),
+    concurrency_limit: z
+      .number({ message: t('tokens.form.concurrencyInvalid') })
+      .int(t('tokens.form.concurrencyInvalid'))
+      .min(0, t('tokens.form.concurrencyInvalid')),
     expired_at: z.date().nullable(),
     modelsText: z.string(),
     ipsText: z.string(),
@@ -244,12 +317,15 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
       disable_fallback: values.disable_fallback,
     }
     if (token) {
-      update.mutate({ id: token.id, ...payload, clear_expired_at: !values.expired_at }, {
-        onSuccess: () => {
-          notify.success(t('toast.token.updated'))
-          onClose()
+      update.mutate(
+        { id: token.id, ...payload, clear_expired_at: !values.expired_at },
+        {
+          onSuccess: () => {
+            notify.success(t('toast.token.updated'))
+            onClose()
+          },
         },
-      })
+      )
     } else {
       create.mutate(payload)
     }
@@ -263,7 +339,9 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
       wide
       footer={
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={close}>{t('common.cancel')}</Button>
+          <Button type="button" variant="outline" onClick={close}>
+            {t('common.cancel')}
+          </Button>
           <Button type="submit" form={formID} loading={create.isPending || update.isPending}>
             {t('common.save')}
           </Button>
@@ -271,19 +349,41 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
       }
     >
       <form id={formID} onSubmit={onSubmit} className="space-y-[var(--eg-control-gap)]">
-        {(create.isError || update.isError) && (
-          <Alert tone="danger">{errorMessage(create.isError ? create.error : update.error)}</Alert>
-        )}
+        {(create.isError || update.isError) && <Alert tone="danger">{errorMessage(create.isError ? create.error : update.error)}</Alert>}
         <div className="eg-grid eg-grid-auto-wide">
           <Field label={t('tokens.form.name')} hint={t('tokens.form.nameHint')} error={formState.errors.name?.message}>
             <Input {...register('name')} placeholder="my-token" />
           </Field>
-          <NumberFormField control={control} name="quota" label={t('tokens.form.quota')} hint={t('tokens.form.quotaHint')} minValue={0} step={0.01} hideStepper />
+          <NumberFormField
+            control={control}
+            name="quota"
+            label={t('tokens.form.quota')}
+            hint={t('tokens.form.quotaHint')}
+            minValue={0}
+            step={0.01}
+            hideStepper
+          />
         </div>
         <div className="eg-grid eg-grid-auto-wide">
           {/* 弹窗内三个数字字段统一不带步进按钮：额度是金额、步进无意义，混排会显得不一致 */}
-          <NumberFormField control={control} name="rpm_limit" label={t('tokens.form.rpm')} hint={t('tokens.form.rpmHint')} minValue={0} step={1} hideStepper />
-          <NumberFormField control={control} name="concurrency_limit" label={t('tokens.form.concurrency')} hint={t('tokens.form.concurrencyHint')} minValue={0} step={1} hideStepper />
+          <NumberFormField
+            control={control}
+            name="rpm_limit"
+            label={t('tokens.form.rpm')}
+            hint={t('tokens.form.rpmHint')}
+            minValue={0}
+            step={1}
+            hideStepper
+          />
+          <NumberFormField
+            control={control}
+            name="concurrency_limit"
+            label={t('tokens.form.concurrency')}
+            hint={t('tokens.form.concurrencyHint')}
+            minValue={0}
+            step={1}
+            hideStepper
+          />
         </div>
         <Controller
           control={control}
@@ -304,12 +404,20 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
         <div className="eg-grid eg-grid-auto-wide">
           <div className="space-y-2">
             <div className="flex items-end justify-between gap-2">
-              <label htmlFor={modelsId} className="text-sm font-medium text-foreground-soft">{t('tokens.form.models')}</label>
+              <label htmlFor={modelsId} className="text-sm font-medium text-foreground-soft">
+                {t('tokens.form.models')}
+              </label>
               <ModelPicker
                 open={showModelPicker}
                 onOpenChange={setShowModelPicker}
                 trigger={
-                  <Button type="button" size="sm" variant="outline" aria-expanded={showModelPicker} onClick={() => setShowModelPicker((current) => !current)}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-expanded={showModelPicker}
+                    onClick={() => setShowModelPicker((current) => !current)}
+                  >
                     <RefreshCw size={13} /> {t('tokens.form.catalogOpen')}
                   </Button>
                 }
@@ -317,15 +425,21 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
                 options={(catalog.data?.items ?? []).map((item) => ({
                   publicModel: item.model,
                   upstreamModel: item.channels[0]?.upstream_model ?? item.model,
-                  context: item.channels.length > 0
-                    ? item.channels.map((channel) => `${channel.channel_name}: ${channel.upstream_model}`).join('; ')
-                    : undefined,
+                  context:
+                    item.channels.length > 0
+                      ? item.channels.map((channel) => `${channel.channel_name}: ${channel.upstream_model}`).join('; ')
+                      : undefined,
                 }))}
                 initialModels={splitLines(watch('modelsText'))}
                 loading={catalog.isPending}
                 error={catalog.isError ? errorMessage(catalog.error) : undefined}
                 onApply={(selected, mode) => {
-                  const next = applyModelSelection(splitLines(watch('modelsText')), selected, mode, (catalog.data?.items ?? []).map((item) => item.model))
+                  const next = applyModelSelection(
+                    splitLines(watch('modelsText')),
+                    selected,
+                    mode,
+                    (catalog.data?.items ?? []).map((item) => item.model),
+                  )
                   setValue('modelsText', next.join('\n'), { shouldDirty: true })
                   setShowModelPicker(false)
                 }}
@@ -344,7 +458,10 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
   )
 }
 function splitLines(text: string): string[] {
-  return text.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
+  return text
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean)
 }
 
 /** 已有过期时间回填为 Date；非法或缺失即「不限」。 */

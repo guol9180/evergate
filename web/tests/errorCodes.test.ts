@@ -10,7 +10,9 @@ const root = join(process.cwd(), '..')
 function goCodes(): Set<string> {
   const codes = new Set<string>()
   const files = [
-    ...readdirSync(join(root, 'internal/admin')).filter((name) => name.endsWith('.go') && !name.endsWith('_test.go')).map((name) => join(root, 'internal/admin', name)),
+    ...readdirSync(join(root, 'internal/admin'))
+      .filter((name) => name.endsWith('.go') && !name.endsWith('_test.go'))
+      .map((name) => join(root, 'internal/admin', name)),
     join(root, 'internal/relay/playground.go'),
   ]
   const patterns = [/\bfail\(c, [^,]+, "([a-z_]+)", /g, /FailCode\(c, [^,]+, "([a-z_]+)", /g, /code: "([a-z_]+)"/g]

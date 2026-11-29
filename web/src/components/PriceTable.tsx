@@ -15,47 +15,57 @@ const sourceTone = { override: 'brand', default: 'neutral', catalog: 'success', 
 
 /** 价格来源徽标：手工覆盖 / 全局默认 / 预设价格 / 未计价。 */
 export function PriceSourceBadge({ source }: { source: EffectivePrice['source'] }) {
-  const label = source === 'override' ? t('usage.price.source.override')
-    : source === 'default' ? t('usage.price.source.default')
-      : source === 'catalog' ? t('usage.price.source.catalog')
-        : t('usage.price.source.none')
+  const label =
+    source === 'override'
+      ? t('usage.price.source.override')
+      : source === 'default'
+        ? t('usage.price.source.default')
+        : source === 'catalog'
+          ? t('usage.price.source.catalog')
+          : t('usage.price.source.none')
   return <Badge tone={sourceTone[source]}>{label}</Badge>
 }
 
 /** 某渠道各模型生效价格表（管理台价格卡与渠道表单共用）。 */
 export default function PriceTable({ prices }: { prices: EffectivePrice[] }) {
   const columns: DataTableColumn<EffectivePrice>[] = [
-      {
-        id: 'model',
-        header: t('usage.price.model'),
-        className: 'font-medium',
-        cell: (price) => (
-          <>
-            <span className="block whitespace-nowrap">{price.model}</span>
-            {/* 来源贴在模型名下，窄卡片里也不必再挤一列 */}
-            <span className="mt-1 block" title={price.source_url || undefined}>
-              <PriceSourceBadge source={price.source} />
+    {
+      id: 'model',
+      header: t('usage.price.model'),
+      className: 'font-medium',
+      cell: (price) => (
+        <>
+          <span className="block whitespace-nowrap">{price.model}</span>
+          {/* 来源贴在模型名下，窄卡片里也不必再挤一列 */}
+          <span className="mt-1 block" title={price.source_url || undefined}>
+            <PriceSourceBadge source={price.source} />
+          </span>
+        </>
+      ),
+    },
+    {
+      id: 'input',
+      header: t('usage.price.inputCol'),
+      className: 'tabular-nums text-muted-foreground',
+      cell: (price) => (
+        <>
+          {/* 缓存价贴在输入价下方：设了才显示，未设的一侧标注「按输入价」 */}
+          <span className="block">{price.source ? fmtPriceMicros(price.input_micros_per_million) : '—'}</span>
+          {price.source && (price.cache_read_micros_per_million > 0 || price.cache_write_micros_per_million > 0) && (
+            <span className="mt-1 block text-[11px] text-subtle">
+              {t('usage.price.cacheShort')} {cacheSide(price.cache_read_micros_per_million)} ·{' '}
+              {cacheSide(price.cache_write_micros_per_million)}
             </span>
-          </>
-        ),
-      },
-      {
-        id: 'input',
-        header: t('usage.price.inputCol'),
-        className: 'tabular-nums text-muted-foreground',
-        cell: (price) => (
-          <>
-            {/* 缓存价贴在输入价下方：设了才显示，未设的一侧标注「按输入价」 */}
-            <span className="block">{price.source ? fmtPriceMicros(price.input_micros_per_million) : '—'}</span>
-            {price.source && (price.cache_read_micros_per_million > 0 || price.cache_write_micros_per_million > 0) && (
-              <span className="mt-1 block text-[11px] text-subtle">
-                {t('usage.price.cacheShort')} {cacheSide(price.cache_read_micros_per_million)} · {cacheSide(price.cache_write_micros_per_million)}
-              </span>
-            )}
-          </>
-        ),
-      },
-      { id: 'output', header: t('usage.price.outputCol'), className: 'tabular-nums text-muted-foreground', cell: (price) => (price.source ? fmtPriceMicros(price.output_micros_per_million) : '—') },
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'output',
+      header: t('usage.price.outputCol'),
+      className: 'tabular-nums text-muted-foreground',
+      cell: (price) => (price.source ? fmtPriceMicros(price.output_micros_per_million) : '—'),
+    },
   ]
   return (
     <div className="rounded-lg border border-line text-xs [&_td]:text-xs [&_th]:text-[11px]">

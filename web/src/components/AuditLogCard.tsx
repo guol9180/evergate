@@ -50,12 +50,39 @@ export default function AuditLogCard() {
   const [action, setAction] = useState('')
   const logs = useAuditLogs(page, pageSize, action || undefined)
   const columns: DataTableColumn<AuditLog>[] = [
-      { id: 'time', header: t('table.time'), className: 'whitespace-nowrap text-xs text-muted-foreground', sortKey: (log) => log.created_at, cell: (log) => <TimeText iso={log.created_at} /> },
-      { id: 'user', header: t('table.user'), className: 'text-xs', sortKey: (log) => log.username, cell: (log) => log.username || '—' },
-      { id: 'action', header: t('table.action'), className: 'whitespace-nowrap text-xs font-medium', sortKey: (log) => log.action, cell: (log) => (ACTION_KEYS[log.action] ? t(ACTION_KEYS[log.action]) : log.action) },
-      { id: 'target', header: t('table.target'), className: 'text-xs text-muted-foreground', cell: (log) => log.target || '—' },
-      { id: 'summary', header: t('table.summary'), className: 'max-w-sm text-xs text-muted-foreground', cell: (log) => <span className="block truncate" title={log.summary}>{log.summary || '—'}</span> },
-      { id: 'ip', header: 'IP', className: 'hidden text-xs text-muted-foreground min-[1100px]:table-cell', hideable: true, cell: (log) => log.ip },
+    {
+      id: 'time',
+      header: t('table.time'),
+      className: 'whitespace-nowrap text-xs text-muted-foreground',
+      sortKey: (log) => log.created_at,
+      cell: (log) => <TimeText iso={log.created_at} />,
+    },
+    { id: 'user', header: t('table.user'), className: 'text-xs', sortKey: (log) => log.username, cell: (log) => log.username || '—' },
+    {
+      id: 'action',
+      header: t('table.action'),
+      className: 'whitespace-nowrap text-xs font-medium',
+      sortKey: (log) => log.action,
+      cell: (log) => (ACTION_KEYS[log.action] ? t(ACTION_KEYS[log.action]) : log.action),
+    },
+    { id: 'target', header: t('table.target'), className: 'text-xs text-muted-foreground', cell: (log) => log.target || '—' },
+    {
+      id: 'summary',
+      header: t('table.summary'),
+      className: 'max-w-sm text-xs text-muted-foreground',
+      cell: (log) => (
+        <span className="block truncate" title={log.summary}>
+          {log.summary || '—'}
+        </span>
+      ),
+    },
+    {
+      id: 'ip',
+      header: 'IP',
+      className: 'hidden text-xs text-muted-foreground min-[1100px]:table-cell',
+      hideable: true,
+      cell: (log) => log.ip,
+    },
   ]
   const items = logs.data?.items ?? []
   const total = logs.data?.total ?? 0
@@ -69,7 +96,10 @@ export default function AuditLogCard() {
         <Field label={t('audit.filter.action')}>
           <Select
             value={action}
-            onValueChange={(next) => { setAction(next); setPage(1) }}
+            onValueChange={(next) => {
+              setAction(next)
+              setPage(1)
+            }}
             options={[{ value: '', label: t('audit.filter.allActions') }, ...actionOptions()]}
           />
         </Field>
@@ -91,7 +121,10 @@ export default function AuditLogCard() {
           pageSize={pageSize}
           sizes={[10, 20, 50]}
           onPageChange={setPage}
-          onPageSizeChange={(size) => { setPageSize(size); setPage(1) }}
+          onPageSizeChange={(size) => {
+            setPageSize(size)
+            setPage(1)
+          }}
           className="mt-2"
         />
       )}

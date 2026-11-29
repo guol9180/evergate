@@ -1,7 +1,18 @@
 import { format } from 'date-fns'
 import type { UsageDailyPoint, UsageHourlyPoint } from '../api/types'
 
-const FIELDS = ['requests', 'success', 'tokens_in', 'tokens_out', 'cache_read_tokens', 'cost_micros', 'priced_requests', 'unpriced_requests', 'no_usage_requests', 'unknown_cost_requests'] as const
+const FIELDS = [
+  'requests',
+  'success',
+  'tokens_in',
+  'tokens_out',
+  'cache_read_tokens',
+  'cost_micros',
+  'priced_requests',
+  'unpriced_requests',
+  'no_usage_requests',
+  'unknown_cost_requests',
+] as const
 
 /** 本地日键（YYYY-MM-DD）：date-fns 按本地时区取年月日，不依赖 toLocaleDateString 的实现差异。 */
 export function localDateKey(d: Date): string {
@@ -22,7 +33,20 @@ export function bucketByLocalDay(hours: UsageHourlyPoint[]): UsageDailyPoint[] {
   const latencyWeight = new Map<string, { weighted: number; samples: number }>()
   for (const point of hours) {
     const key = localDayKey(point.hour)
-    const bucket = byDay.get(key) ?? { date: key, requests: 0, success: 0, tokens_in: 0, tokens_out: 0, cache_read_tokens: 0, cost_micros: 0, cost: 0, priced_requests: 0, unpriced_requests: 0, no_usage_requests: 0, unknown_cost_requests: 0 }
+    const bucket = byDay.get(key) ?? {
+      date: key,
+      requests: 0,
+      success: 0,
+      tokens_in: 0,
+      tokens_out: 0,
+      cache_read_tokens: 0,
+      cost_micros: 0,
+      cost: 0,
+      priced_requests: 0,
+      unpriced_requests: 0,
+      no_usage_requests: 0,
+      unknown_cost_requests: 0,
+    }
     for (const field of FIELDS) bucket[field] = (bucket[field] ?? 0) + (point[field] ?? 0)
     bucket.cost += point.cost
     if (point.first_token_avg_ms != null && point.first_token_samples) {

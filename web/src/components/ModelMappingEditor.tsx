@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { Button, FieldError, IconButton, Input, Textarea, Tooltip } from './ui'
-import { DataTable } from './ui-ext'
+import { Button, FieldError, IconButton, Input, Tooltip } from './ui'
+import { CodeEditor, DataTable } from './ui-ext'
 import { t, tf } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
 
@@ -151,7 +151,14 @@ export default function ModelMappingEditor({ value, onChange }: { value: Mapping
         </>
       ) : (
         <>
-          <Textarea rows={4} value={jsonText} onChange={(e) => applyJson(e.target.value)} placeholder='{"gpt-4": "gpt-4o-2024"}' aria-invalid={jsonError ? true : undefined} className="font-mono text-xs" />
+          <CodeEditor
+            value={jsonText}
+            onChange={applyJson}
+            minHeight={140}
+            maxHeight={280}
+            ariaLabel={t('mapping.jsonEditorAria')}
+            invalid={!!jsonError}
+          />
           {jsonError && <FieldError>{jsonError}</FieldError>}
         </>
       )}

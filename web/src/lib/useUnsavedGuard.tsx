@@ -64,12 +64,13 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Map<string, UnsavedEntry>>(() => new Map())
   const register = useCallback((id: string, entry: UnsavedEntry) => {
     setEntries((current) => new Map(current).set(id, entry))
-    return () => setEntries((current) => {
-      if (!current.has(id)) return current
-      const next = new Map(current)
-      next.delete(id)
-      return next
-    })
+    return () =>
+      setEntries((current) => {
+        if (!current.has(id)) return current
+        const next = new Map(current)
+        next.delete(id)
+        return next
+      })
   }, [])
   const list = [...entries.values()]
   const dirty = list.length > 0
@@ -93,28 +94,28 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       {children}
       {/* 吸底条进出場走 motion（CSS 做不到卸载时的退场）；根部的 MotionConfig reducedMotion="user" 会在减少动态偏好下只留不透明度 */}
       <AnimatePresence>
-      {dirty && (
-        <m.div
-          role="region"
-          aria-label={t('unsaved.bar')}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 12 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="sticky bottom-3 z-40 mx-auto mt-2 flex w-fit max-w-full items-center gap-2 rounded-full border border-line-strong bg-surface py-1.5 pl-4 pr-1.5 shadow-lg"
-        >
-          <span className="text-xs text-foreground-soft">
-            {t('unsaved.pending')}
-            <span className="text-subtle"> · {list.map((entry) => entry.label).join(' / ')}</span>
-          </span>
-          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => list.forEach((entry) => entry.discard())}>
-            {t('unsaved.discard')}
-          </Button>
-          <Button type="button" size="sm" loading={saving} onClick={() => list.forEach((entry) => entry.save())}>
-            {t('common.save')}
-          </Button>
-        </m.div>
-      )}
+        {dirty && (
+          <m.div
+            role="region"
+            aria-label={t('unsaved.bar')}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="sticky bottom-3 z-40 mx-auto mt-2 flex w-fit max-w-full items-center gap-2 rounded-full border border-line-strong bg-surface py-1.5 pl-4 pr-1.5 shadow-lg"
+          >
+            <span className="text-xs text-foreground-soft">
+              {t('unsaved.pending')}
+              <span className="text-subtle"> · {list.map((entry) => entry.label).join(' / ')}</span>
+            </span>
+            <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => list.forEach((entry) => entry.discard())}>
+              {t('unsaved.discard')}
+            </Button>
+            <Button type="button" size="sm" loading={saving} onClick={() => list.forEach((entry) => entry.save())}>
+              {t('common.save')}
+            </Button>
+          </m.div>
+        )}
       </AnimatePresence>
       <ConfirmDialog
         open={blocker.state === 'blocked'}
@@ -134,7 +135,13 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
  * 表单登记：dirty 时出现在吸底条上。没有 Provider（独立渲染 / 测试）时什么都不做。
  * save / discard 走 ref 读最新实现，登记项保持稳定，避免每次渲染都重新登记。
  */
-export function useUnsavedChanges({ dirty, label, onSave, onDiscard, saving = false }: {
+export function useUnsavedChanges({
+  dirty,
+  label,
+  onSave,
+  onDiscard,
+  saving = false,
+}: {
   dirty: boolean
   label: string
   onSave: () => void
@@ -145,12 +152,15 @@ export function useUnsavedChanges({ dirty, label, onSave, onDiscard, saving = fa
   const id = useId()
   const latest = useRef({ onSave, onDiscard })
   latest.current = { onSave, onDiscard }
-  const entry = useMemo<UnsavedEntry>(() => ({
-    label,
-    saving,
-    save: () => latest.current.onSave(),
-    discard: () => latest.current.onDiscard(),
-  }), [label, saving])
+  const entry = useMemo<UnsavedEntry>(
+    () => ({
+      label,
+      saving,
+      save: () => latest.current.onSave(),
+      discard: () => latest.current.onDiscard(),
+    }),
+    [label, saving],
+  )
   useEffect(() => {
     if (!dirty || !registry) return
     return registry.register(id, entry)

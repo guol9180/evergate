@@ -2,18 +2,20 @@
 // 壳层（main / Layout / 根部组件）不碰本文件：入口 chunk 会被整套 Radix 原语撑大，壳层只从 ui/shell.tsx 与具体 ui/<file> 取；
 // 会拉入 react-aria / day-picker / cmdk / table-core / date-fns 的组件放 ui-ext.tsx，接 react-hook-form 的放 ui-forms.tsx，都随页面按需加载（守卫见 tests/ui/uiBarrel.test.tsx）。
 // 颜色一律走 index.css 语义 token（T76），禁止在此出现调色板类名。
-import {
-  forwardRef,
-  type ReactNode,
-  cloneElement,
-  isValidElement,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react'
+import { forwardRef, type ReactNode, cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react'
 import { Checkbox as CheckboxPrimitive, Dialog as DialogPrimitive, Select as SelectPrimitive, Switch as SwitchPrimitive } from 'radix-ui'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, CircleAlert, Copy, Inbox } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronUp,
+  CircleAlert,
+  Copy,
+  Inbox,
+} from 'lucide-react'
 import type { Tone } from '../lib/tone'
 import { t, tf } from '../lib/i18n'
 import { copyText } from '../lib/clipboard'
@@ -21,10 +23,33 @@ import { describeError, errorMessage } from '../lib/errors'
 import { cn } from '../lib/utils'
 import { Button, type ButtonProps } from './ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './ui/alert-dialog'
 import { Badge as BadgePrimitive } from './ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from './ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu'
 import { Field as FieldPrimitive, FieldDescription, FieldError as FieldErrorPrimitive, FieldLabel } from './ui/field'
 import { Input } from './ui/input'
 import { Kbd, KbdGroup } from './ui/kbd'
@@ -34,7 +59,17 @@ import { Separator } from './ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { Textarea } from './ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
-import { Alert, CloseButton, ConfirmDialog, PageSkeleton, Skeleton, SkeletonRows, Tooltip, TooltipProvider, useRestoreFocus } from './ui/shell'
+import {
+  Alert,
+  CloseButton,
+  ConfirmDialog,
+  PageSkeleton,
+  Skeleton,
+  SkeletonRows,
+  Tooltip,
+  TooltipProvider,
+  useRestoreFocus,
+} from './ui/shell'
 
 export type { Tone }
 
@@ -51,9 +86,32 @@ export const toneClass: Record<Tone, string> = {
 export { Button, buttonVariants } from './ui/button'
 export type { ButtonProps } from './ui/button'
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger }
-export { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle }
+export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+}
 export { Collapsible, CollapsibleContent, CollapsibleTrigger }
-export { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger }
+export {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+}
 export { Input }
 export { Kbd, KbdGroup }
 export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger }
@@ -61,7 +119,11 @@ export { Separator }
 export { Tabs, TabsContent, TabsList, TabsTrigger }
 export { Textarea }
 
-export interface SelectOption { value: string; label: ReactNode; disabled?: boolean }
+export interface SelectOption {
+  value: string
+  label: ReactNode
+  disabled?: boolean
+}
 
 // Radix SelectItem 不接受空串；「全部 / 不限」在业务里是 value=""，内部用哨兵承载。
 const ALL_VALUE = '__eg_all__'
@@ -72,7 +134,19 @@ const fromInternal = (value: string) => (value === ALL_VALUE ? '' : value)
  * 下拉选择（Radix Select）：options 数组 API，调用点不再手写 <option>；
  * 弹层材质与 Dialog 同源，选中项带对勾，支持键盘上下 / Enter / typeahead。
  */
-export function Select({ value, onValueChange, options, size = 'md', className = '', disabled, id, placeholder, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy, 'aria-invalid': ariaInvalid }: {
+export function Select({
+  value,
+  onValueChange,
+  options,
+  size = 'md',
+  className = '',
+  disabled,
+  id,
+  placeholder,
+  'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+}: {
   value: string
   onValueChange: (value: string) => void
   options: readonly SelectOption[]
@@ -102,7 +176,11 @@ export function Select({ value, onValueChange, options, size = 'md', className =
           <SelectPrimitive.Value placeholder={placeholder} />
         </span>
         <SelectPrimitive.Icon asChild>
-          <ChevronDown size={compact ? 14 : 16} className="shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" aria-hidden="true" />
+          <ChevronDown
+            size={compact ? 14 : 16}
+            className="shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180"
+            aria-hidden="true"
+          />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
@@ -149,10 +227,34 @@ export function Checkbox({ className = '', ...props }: React.ComponentProps<type
 }
 
 /** 图标按钮：Button + Tooltip + aria-label 只在这里组合；表格行操作 / 分页箭头 / 侧栏共用。 */
-export function IconButton({ label, danger = false, side, variant = 'ghost', loading = false, size = 'icon-sm', className = '', children, ...props }: React.ComponentProps<'button'> & { label: string; danger?: boolean; side?: 'top' | 'right' | 'bottom' | 'left'; variant?: ButtonProps['variant']; loading?: boolean; size?: 'icon' | 'icon-sm' | 'icon-xs' }) {
+export function IconButton({
+  label,
+  danger = false,
+  side,
+  variant = 'ghost',
+  loading = false,
+  size = 'icon-sm',
+  className = '',
+  children,
+  ...props
+}: React.ComponentProps<'button'> & {
+  label: string
+  danger?: boolean
+  side?: 'top' | 'right' | 'bottom' | 'left'
+  variant?: ButtonProps['variant']
+  loading?: boolean
+  size?: 'icon' | 'icon-sm' | 'icon-xs'
+}) {
   return (
     <Tooltip content={label} side={side}>
-      <Button size={size} variant={variant} aria-label={label} loading={loading} className={`${danger ? 'text-danger-text hover:bg-danger-subtle' : ''} ${className}`} {...props}>
+      <Button
+        size={size}
+        variant={variant}
+        aria-label={label}
+        loading={loading}
+        className={`${danger ? 'text-danger-text hover:bg-danger-subtle' : ''} ${className}`}
+        {...props}
+      >
         {children}
       </Button>
     </Tooltip>
@@ -163,7 +265,13 @@ export function IconButton({ label, danger = false, side, variant = 'ghost', loa
  * 复制按钮（全站唯一出处）：compact 为字段旁的图标形态，默认为带文字的小按钮。
  * 结果直接在按钮上短暂反馈（aria-live），不弹 Toast：复制是轻量动作，不值得一条通知。
  */
-export function CopyButton({ value, label, compact = false, className = '', side = 'top' }: {
+export function CopyButton({
+  value,
+  label,
+  compact = false,
+  className = '',
+  side = 'top',
+}: {
   value: string
   label?: string
   compact?: boolean
@@ -176,8 +284,8 @@ export function CopyButton({ value, label, compact = false, className = '', side
     const timer = window.setTimeout(() => setState(''), 1500)
     return () => window.clearTimeout(timer)
   }, [state])
-  const copy = async () => setState(await copyText(value) ? 'ok' : 'fail')
-  const text = state === 'ok' ? t('copy.copied') : state === 'fail' ? t('copy.failed') : label ?? t('copy.button')
+  const copy = async () => setState((await copyText(value)) ? 'ok' : 'fail')
+  const text = state === 'ok' ? t('copy.copied') : state === 'fail' ? t('copy.failed') : (label ?? t('copy.button'))
   if (compact) {
     return (
       <IconButton label={text} side={side} size="icon-xs" className={className} onClick={() => void copy()} aria-live="polite">
@@ -194,7 +302,19 @@ export function CopyButton({ value, label, compact = false, className = '', side
 }
 
 /** 开关（Radix Switch）：role / aria-checked / 键盘空格切换由原语负责，调用方只给 checked / onChange。 */
-export function Switch({ checked, onChange, disabled, label, id }: { checked: boolean; onChange?: (value: boolean) => void; disabled?: boolean; label: string; id?: string }) {
+export function Switch({
+  checked,
+  onChange,
+  disabled,
+  label,
+  id,
+}: {
+  checked: boolean
+  onChange?: (value: boolean) => void
+  disabled?: boolean
+  label: string
+  id?: string
+}) {
   return (
     <SwitchPrimitive.Root
       id={id}
@@ -213,7 +333,19 @@ export function Switch({ checked, onChange, disabled, label, id }: { checked: bo
  * Field（shadcn Field 组合）：label 通过 useId 自动关联第一个控件，hint / error 作为 aria-describedby；
  * error 存在时控件置 aria-invalid 并以 FieldError 取代 hint。不用 <label> 包裹控件，避免内含按钮时误触发。
  */
-export function Field({ label, children, hint, error, className }: { label: ReactNode; children: ReactNode; hint?: ReactNode; error?: ReactNode; className?: string }) {
+export function Field({
+  label,
+  children,
+  hint,
+  error,
+  className,
+}: {
+  label: ReactNode
+  children: ReactNode
+  hint?: ReactNode
+  error?: ReactNode
+  className?: string
+}) {
   const id = useId()
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
@@ -230,9 +362,17 @@ export function Field({ label, children, hint, error, className }: { label: Reac
   }
   return (
     <FieldPrimitive data-invalid={error ? true : undefined} className={cn('gap-1.5', className)}>
-      <FieldLabel htmlFor={id} className="block w-fit text-sm font-medium text-foreground-soft">{label}</FieldLabel>
+      <FieldLabel htmlFor={id} className="block w-fit text-sm font-medium text-foreground-soft">
+        {label}
+      </FieldLabel>
       {control}
-      {error ? <FieldError id={errorId}>{error}</FieldError> : hint ? <FieldDescription id={hintId} className="text-xs text-subtle">{hint}</FieldDescription> : null}
+      {error ? (
+        <FieldError id={errorId}>{error}</FieldError>
+      ) : hint ? (
+        <FieldDescription id={hintId} className="text-xs text-subtle">
+          {hint}
+        </FieldDescription>
+      ) : null}
     </FieldPrimitive>
   )
 }
@@ -240,7 +380,12 @@ export function Field({ label, children, hint, error, className }: { label: Reac
 /** 字段级内联错误：紧贴出错控件。不用 live region（覆盖 shadcn 默认的 role=alert），由 aria-invalid + aria-describedby 在聚焦时播报。 */
 export function FieldError({ id, children, className }: { id?: string; children: ReactNode; className?: string }) {
   return (
-    <FieldErrorPrimitive id={id} role={undefined} data-field-error="" className={cn('flex items-start gap-1.5 text-xs leading-5 text-danger-text', className)}>
+    <FieldErrorPrimitive
+      id={id}
+      role={undefined}
+      data-field-error=""
+      className={cn('flex items-start gap-1.5 text-xs leading-5 text-danger-text', className)}
+    >
       <CircleAlert size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
       <span>{children}</span>
     </FieldErrorPrimitive>
@@ -250,12 +395,20 @@ export function FieldError({ id, children, className }: { id?: string; children:
 export type BadgeProps = React.ComponentProps<'span'> & { tone?: Tone; compact?: boolean }
 
 /** 徽标（shadcn Badge）：tone 只换底色 / 文字色；透传 ref 与 rest props，可直接当 Radix Trigger（asChild）用。 */
-export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge({ tone = 'neutral', compact = false, className, children, ...props }, ref) {
+export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
+  { tone = 'neutral', compact = false, className, children, ...props },
+  ref,
+) {
   return (
     <BadgePrimitive
       ref={ref}
       variant="secondary"
-      className={cn('h-auto gap-0 rounded-full border-transparent py-0.5 transition-colors', compact ? 'px-1.5 text-[10px]' : 'px-2 text-xs', toneClass[tone], className)}
+      className={cn(
+        'h-auto gap-0 rounded-full border-transparent py-0.5 transition-colors',
+        compact ? 'px-1.5 text-[10px]' : 'px-2 text-xs',
+        toneClass[tone],
+        className,
+      )}
       {...props}
     >
       {children}
@@ -275,7 +428,10 @@ const dotClass: Record<Tone, string> = {
 
 export type StatusBadgeProps = React.ComponentProps<'span'> & { tone: Tone }
 
-export const StatusBadge = forwardRef<HTMLSpanElement, StatusBadgeProps>(function StatusBadge({ tone, className, children, ...props }, ref) {
+export const StatusBadge = forwardRef<HTMLSpanElement, StatusBadgeProps>(function StatusBadge(
+  { tone, className, children, ...props },
+  ref,
+) {
   return (
     <Badge ref={ref} tone={tone} className={className} {...props}>
       <span aria-hidden="true" className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full ${dotClass[tone]}`} />
@@ -308,13 +464,29 @@ export { Alert, ConfirmDialog, PageSkeleton, Skeleton, SkeletonRows, Tooltip, To
  * 加载失败态（列表 / 概览 / 卡片）：危险 Alert + 重试。
  * 与「有数据但为空」「筛选无结果」严格区分，接口失败时绝不渲染空表或引导态。
  */
-export function LoadError({ error, onRetry, title, className = '' }: { error: unknown; onRetry?: () => void; title?: string; className?: string }) {
+export function LoadError({
+  error,
+  onRetry,
+  title,
+  className = '',
+}: {
+  error: unknown
+  onRetry?: () => void
+  title?: string
+  className?: string
+}) {
   return (
     <Alert
       tone="danger"
       title={title ?? t('loadFailed.list')}
       className={className}
-      action={onRetry ? <Button size="sm" variant="outline" onClick={onRetry}>{t('common.retry')}</Button> : undefined}
+      action={
+        onRetry ? (
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            {t('common.retry')}
+          </Button>
+        ) : undefined
+      }
     >
       {errorMessage(error)}
     </Alert>
@@ -327,11 +499,34 @@ const dialogBody = 'eg-dialog-body'
  * 模态对话框（Radix Dialog）：Portal、焦点陷阱、Esc、点击遮罩关闭、焦点归还、滚动锁由 Radix 负责；
  * 这里只负责版式与令牌。面板用 inset-0 + margin:auto 居中，避免 transform 居中与入场动画互相覆盖。
  */
-export function Dialog({ open, onClose, title, description, children, footer, wide, role = 'dialog' }: { open: boolean; onClose: () => void; title: ReactNode; description?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; role?: 'dialog' | 'alertdialog' }) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  wide,
+  role = 'dialog',
+}: {
+  open: boolean
+  onClose: () => void
+  title: ReactNode
+  description?: ReactNode
+  children: ReactNode
+  footer?: ReactNode
+  wide?: boolean
+  role?: 'dialog' | 'alertdialog'
+}) {
   const descId = useId()
   const restoreFocus = useRestoreFocus(open)
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+    <DialogPrimitive.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+    >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="eg-overlay fixed inset-0 z-50 bg-overlay" />
         <DialogPrimitive.Content
@@ -347,7 +542,11 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
             </DialogPrimitive.Title>
             <CloseButton />
           </div>
-          {description && <p id={descId} className={`${dialogBody} border-b border-line-soft pb-3 text-xs leading-5 text-muted-foreground`}>{description}</p>}
+          {description && (
+            <p id={descId} className={`${dialogBody} border-b border-line-soft pb-3 text-xs leading-5 text-muted-foreground`}>
+              {description}
+            </p>
+          )}
           <div className={`${dialogBody} flex-1 overflow-auto`}>{children}</div>
           {footer && <div className="eg-dialog-footer shrink-0 border-t border-line-soft bg-surface">{footer}</div>}
         </DialogPrimitive.Content>
@@ -358,7 +557,14 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
 
 /** 危险/确认操作对话框：替代浏览器原生 confirm()，文案必须说明后果。 */
 /** 设置行：标题 + 说明 + 右侧开关，整块为 label 可点击切换；替代各页面重复的开关卡片块。 */
-export function SettingRow({ title, description, checked, onChange, label, disabled }: {
+export function SettingRow({
+  title,
+  description,
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
   title: ReactNode
   description?: ReactNode
   checked: boolean
@@ -384,7 +590,15 @@ export function SettingRow({ title, description, checked, onChange, label, disab
  * Radix 的方向键只移动焦点，这里让「焦点到哪就选到哪」（radio 语义，也是键盘用户少按一次的来源），
  * 不再需要在 keydown 里手写方向补丁。
  */
-export function SegmentedControl<T extends string>({ value, onChange, options, label, disabled, size = 'md', className }: {
+export function SegmentedControl<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  disabled,
+  size = 'md',
+  className,
+}: {
   value: T
   onChange: (value: T) => void
   options: readonly { value: T; label: ReactNode }[]
@@ -416,7 +630,7 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
           }}
           className={cn(
             'min-w-0 flex-1 shrink items-center justify-center rounded-md font-medium text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand data-[state=on]:bg-surface data-[state=on]:text-foreground data-[state=on]:shadow-sm disabled:opacity-50',
-            size === 'sm' ? 'h-6 px-2 text-xs' : 'h-7 px-3 text-sm'
+            size === 'sm' ? 'h-6 px-2 text-xs' : 'h-7 px-3 text-sm',
           )}
         >
           <span className="truncate">{option.label}</span>
@@ -446,10 +660,28 @@ export function Progress({ value, tone = 'brand', className }: { value: number; 
  * filtered=true 表示"有数据但被筛选条件排空"，用中性色容器，调用方应提供清除筛选的主行动；
  * 初始为空用品牌色容器，主行动指向创建/接入。
  */
-export function Empty({ icon, title, hint, action, filtered = false, compact = false, className = '' }: { icon?: ReactNode; title: string; hint?: ReactNode; action?: ReactNode; filtered?: boolean; compact?: boolean; className?: string }) {
+export function Empty({
+  icon,
+  title,
+  hint,
+  action,
+  filtered = false,
+  compact = false,
+  className = '',
+}: {
+  icon?: ReactNode
+  title: string
+  hint?: ReactNode
+  action?: ReactNode
+  filtered?: boolean
+  compact?: boolean
+  className?: string
+}) {
   return (
     <div className={`flex flex-col items-center justify-center gap-2 px-4 text-center ${compact ? 'py-6' : 'py-14'} ${className}`}>
-      <div className={`mb-1 flex h-12 w-12 items-center justify-center rounded-full ${filtered ? 'bg-surface-strong text-muted-foreground' : 'bg-brand-subtle text-brand-text'} [&>svg]:h-5 [&>svg]:w-5`}>
+      <div
+        className={`mb-1 flex h-12 w-12 items-center justify-center rounded-full ${filtered ? 'bg-surface-strong text-muted-foreground' : 'bg-brand-subtle text-brand-text'} [&>svg]:h-5 [&>svg]:w-5`}
+      >
         {icon ?? <Inbox aria-hidden="true" />}
       </div>
       <p className="text-sm font-medium text-foreground-soft">{title}</p>
@@ -463,7 +695,13 @@ export function Empty({ icon, title, hint, action, filtered = false, compact = f
  * 折叠分组（shadcn Collapsible）：展开状态、按钮语义与 aria-expanded 由 Radix 负责；
  * 这里只统一版式与箭头旋转。defaultOpen 只决定初始状态，之后由用户掌控。
  */
-export function Disclosure({ title, badge, defaultOpen = true, children, className }: {
+export function Disclosure({
+  title,
+  badge,
+  defaultOpen = true,
+  children,
+  className,
+}: {
   title: ReactNode
   badge?: ReactNode
   defaultOpen?: boolean
@@ -473,7 +711,11 @@ export function Disclosure({ title, badge, defaultOpen = true, children, classNa
   return (
     <Collapsible defaultOpen={defaultOpen} className={cn('group rounded-lg border border-line', className)}>
       <CollapsibleTrigger className="flex w-full cursor-pointer items-center gap-2 rounded-t-lg px-3 py-2 text-left text-xs font-semibold text-foreground-soft outline-none select-none focus-visible:ring-2 focus-visible:ring-brand">
-        <ChevronRight size={14} className="shrink-0 text-subtle transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
+        <ChevronRight
+          size={14}
+          className="shrink-0 text-subtle transition-transform group-data-[state=open]:rotate-90"
+          aria-hidden="true"
+        />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {badge && <span className="shrink-0">{badge}</span>}
       </CollapsibleTrigger>
@@ -483,7 +725,17 @@ export function Disclosure({ title, badge, defaultOpen = true, children, classNa
 }
 
 /** 骨架到内容的交叉淡入：骨架在加载期占位，内容到位后作为绝对层淡出，不参与布局。 */
-export function ContentSwap({ loading, skeleton, children, className = '' }: { loading: boolean; skeleton: ReactNode; children: ReactNode; className?: string }) {
+export function ContentSwap({
+  loading,
+  skeleton,
+  children,
+  className = '',
+}: {
+  loading: boolean
+  skeleton: ReactNode
+  children: ReactNode
+  className?: string
+}) {
   const [fading, setFading] = useState(false)
   const wasLoading = useRef(loading)
   useEffect(() => {
@@ -521,7 +773,17 @@ export function ErrorText({ children }: { children?: ReactNode }) {
  * 上游 / 服务端错误的人话表达：一行摘要（无法连接上游 / 上游响应超时 / 上游鉴权失败（HTTP 401）…）
  * + 可展开的原始详情。摘要按稳定 code 本地化并归类原因，不再出现「拉取失败：拉取模型目录失败：请求模型列表: Get …」的多层前缀。
  */
-export function UpstreamError({ error, title, icon = true, className = '' }: { error: unknown; title?: string; icon?: boolean; className?: string }) {
+export function UpstreamError({
+  error,
+  title,
+  icon = true,
+  className = '',
+}: {
+  error: unknown
+  title?: string
+  icon?: boolean
+  className?: string
+}) {
   const [open, setOpen] = useState(false)
   const { summary, detail } = describeError(error, title)
   return (
@@ -533,13 +795,18 @@ export function UpstreamError({ error, title, icon = true, className = '' }: { e
       {detail && (
         <Collapsible open={open} onOpenChange={setOpen} className="mt-1">
           <CollapsibleTrigger asChild>
-            <button type="button" className="inline-flex items-center gap-1 rounded text-[11px] text-subtle transition-colors hover:text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded text-[11px] text-subtle transition-colors hover:text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
               {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
               {open ? t('common.hideDetail') : t('common.showDetail')}
             </button>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <pre className="mt-1 whitespace-pre-wrap break-all rounded-md bg-surface-soft p-2 font-mono text-[11px] leading-5 text-muted-foreground">{detail}</pre>
+            <pre className="mt-1 whitespace-pre-wrap break-all rounded-md bg-surface-soft p-2 font-mono text-[11px] leading-5 text-muted-foreground">
+              {detail}
+            </pre>
           </CollapsibleContent>
         </Collapsible>
       )}
@@ -549,7 +816,16 @@ export function UpstreamError({ error, title, icon = true, className = '' }: { e
 
 /** 表格容器：窄屏卡片内横向滚动，禁止页面级横向溢出（AGENTS 管理台约束）。 */
 /** 分页器：页码 + 每页条数；替代仅"上一页/下一页"的箭头分页。 */
-export function Pagination({ page, totalPages, total, pageSize, sizes = [20, 50, 100], onPageChange, onPageSizeChange, className = '' }: {
+export function Pagination({
+  page,
+  totalPages,
+  total,
+  pageSize,
+  sizes = [20, 50, 100],
+  onPageChange,
+  onPageSizeChange,
+  className = '',
+}: {
   page: number
   totalPages: number
   total: number
@@ -564,7 +840,11 @@ export function Pagination({ page, totalPages, total, pageSize, sizes = [20, 50,
     if (target >= 1 && target <= totalPages && target !== page) onPageChange(target)
   }
   return (
-    <nav aria-label={t('pagination.label')} className={`flex flex-wrap items-center justify-between gap-2 border-t border-line-soft text-xs text-muted-foreground ${className}`} style={{ padding: 'var(--eg-cell-y) var(--eg-card-pad)' }}>
+    <nav
+      aria-label={t('pagination.label')}
+      className={`flex flex-wrap items-center justify-between gap-2 border-t border-line-soft text-xs text-muted-foreground ${className}`}
+      style={{ padding: 'var(--eg-cell-y) var(--eg-card-pad)' }}
+    >
       <span className="tabular-nums">{tf('pagination.summary', { total: total.toLocaleString('zh-CN'), page, pages: totalPages })}</span>
       <div className="flex flex-wrap items-center gap-2">
         {onPageSizeChange && (
@@ -577,26 +857,36 @@ export function Pagination({ page, totalPages, total, pageSize, sizes = [20, 50,
           />
         )}
         <div className="flex items-center gap-1">
-          <IconButton variant="outline" label={t('pagination.first')} disabled={page <= 1} onClick={() => goto(1)}><ChevronsLeft size={14} /></IconButton>
-          <IconButton variant="outline" label={t('pagination.prev')} disabled={page <= 1} onClick={() => goto(page - 1)}><ChevronLeft size={14} /></IconButton>
-          {pages.map((p, i) => (
-            p === null
-              ? <span key={`gap-${i}`} className="px-1 text-subtle" aria-hidden="true">…</span>
-              : (
-                <Button
-                  key={p}
-                  size="icon-sm"
-                  variant={p === page ? 'default' : 'outline'}
-                  aria-label={tf('pagination.pageAria', { p })}
-                  aria-current={p === page ? 'page' : undefined}
-                  onClick={() => goto(p)}
-                >
-                  {p}
-                </Button>
-              )
-          ))}
-          <IconButton variant="outline" label={t('pagination.next')} disabled={page >= totalPages} onClick={() => goto(page + 1)}><ChevronRight size={14} /></IconButton>
-          <IconButton variant="outline" label={t('pagination.last')} disabled={page >= totalPages} onClick={() => goto(totalPages)}><ChevronsRight size={14} /></IconButton>
+          <IconButton variant="outline" label={t('pagination.first')} disabled={page <= 1} onClick={() => goto(1)}>
+            <ChevronsLeft size={14} />
+          </IconButton>
+          <IconButton variant="outline" label={t('pagination.prev')} disabled={page <= 1} onClick={() => goto(page - 1)}>
+            <ChevronLeft size={14} />
+          </IconButton>
+          {pages.map((p, i) =>
+            p === null ? (
+              <span key={`gap-${i}`} className="px-1 text-subtle" aria-hidden="true">
+                …
+              </span>
+            ) : (
+              <Button
+                key={p}
+                size="icon-sm"
+                variant={p === page ? 'default' : 'outline'}
+                aria-label={tf('pagination.pageAria', { p })}
+                aria-current={p === page ? 'page' : undefined}
+                onClick={() => goto(p)}
+              >
+                {p}
+              </Button>
+            ),
+          )}
+          <IconButton variant="outline" label={t('pagination.next')} disabled={page >= totalPages} onClick={() => goto(page + 1)}>
+            <ChevronRight size={14} />
+          </IconButton>
+          <IconButton variant="outline" label={t('pagination.last')} disabled={page >= totalPages} onClick={() => goto(totalPages)}>
+            <ChevronsRight size={14} />
+          </IconButton>
         </div>
       </div>
     </nav>

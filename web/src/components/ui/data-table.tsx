@@ -12,7 +12,10 @@ import {
   type Row,
   type SortingState,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, GripVertical } from 'lucide-react'
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { cn } from '../../lib/utils'
 import { Th, Td } from './table-cells'
 import { Button } from './button'
@@ -80,6 +83,52 @@ export interface DataTableProps<T> {
   onColumnVisibilityChange?: (next: ColumnVisibilityState) => void
   /** 该值变化时（通常是页码）把表格顶部滚回视口：翻页后不必再手动滚回去看表头 */
   scrollToTopOn?: unknown
+  /**
+   * 行拖拽排序：传入后第一列渲染拖拽手柄（指针拖拽 + 键盘：手柄上空格拿起、方向键移动、空格放下），
+   * 拖拽结束给出（from, to）下标，由调用方改数据并重新渲染；表格行很多时不建议开启。
+   */
+  sortable?: { onReorder: (from: number, to: number) => void; label: string; hint?: string }
+}
+
+/** 可排序行：行本身是 dnd-kit 的 sortable 节点，手柄在第一格；拖动中的行半透明并跟随指针 */
+function SortableRow({
+  id,
+  handleLabel,
+  hint,
+  rowProps,
+  children,
+}: {
+  id: string
+  handleLabel: string
+  hint?: string
+  rowProps: HTMLAttributes<HTMLTableRowElement>
+  children: ReactNode
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
+  return (
+    <tr
+      ref={setNodeRef}
+      {...rowProps}
+      style={{ transform: CSS.Transform.toString(transform), transition, ...(isDragging && { position: 'relative', zIndex: 1 }) }}
+      className={cn(isDragging && 'opacity-60', rowProps.className as string | undefined)}
+    >
+      <Td className="w-10 ps-2">
+        <Tooltip content={hint} side="top">
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={handleLabel}
+            className="eg-press inline-flex h-7 w-7 items-center justify-center rounded text-subtle hover:bg-surface-strong hover:text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <GripVertical size={14} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      </Td>
+      {children}
+    </tr>
+  )
 }
 
 function compareValues(a: string | number | null | undefined, b: string | number | null | undefined): number {
@@ -115,6 +164,7 @@ export function DataTable<T>({
   columnVisibility: controlledVisibility,
   onColumnVisibilityChange: controlledOnVisibilityChange,
   scrollToTopOn,
+  sortable,
 }: DataTableProps<T>) {
   const [internalSorting, setInternalSorting] = useState<SortingState>(defaultSorting ?? [])
   const [internalVisibility, setInternalVisibility] = useState<ColumnVisibilityState>({})
@@ -134,8 +184,9 @@ export function DataTable<T>({
         cell: (ctx) => column.cell(ctx.row.original, ctx.row.index),
         enableSorting: column.sortKey != null,
         sortingFn: column.sortKey
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          ? (a: Row<Features, any>, b: Row<Features, any>) => compareValues(column.sortKey!(a.original as T), column.sortKey!(b.original as T))
+          ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (a: Row<Features, any>, b: Row<Features, any>) =>
+              compareValues(column.sortKey!(a.original as T), column.sortKey!(b.original as T))
           : undefined,
         enableHiding: column.hideable === true,
       })),
@@ -171,96 +222,129 @@ export function DataTable<T>({
     getRowId: (row, index) => String(rowKey(row, index)),
   })
 
+  const rowIds = table.getRowModel().rows.map((row) => row.id)
+  // 指针传感器要移动 6px 才算拖拽：手柄上的普通点击（以及行内按钮）不受影响
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  const onDragEnd = (event: DragEndEvent) => {
+    if (!sortable || event.over == null || event.active.id === event.over.id) return
+    const from = rowIds.indexOf(String(event.active.id))
+    const to = rowIds.indexOf(String(event.over.id))
+    if (from >= 0 && to >= 0) sortable.onReorder(from, to)
+  }
   return (
     <div ref={rootRef} className="overflow-x-auto">
-      <table className={cn('w-full', minWidth && (MIN_WIDTH_CLASS[minWidth] ?? `min-w-[${minWidth}px]`), className)}>
-        <thead className="border-b border-line-soft bg-surface-soft">
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => {
-                const column = columnById.get(header.column.id)
-                const sorted = header.column.getIsSorted()
-                const canSort = header.column.getCanSort()
-                return (
-                  <Th
-                    key={header.id}
-                    className={cn(responsiveDisplay(column?.className), column?.headerClassName)}
-                    title={column?.headerTitle}
-                    aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
-                  >
-                    {canSort ? (
-                      <button
-                        type="button"
-                        onClick={header.column.getToggleSortingHandler()}
-                        className="group inline-flex items-center gap-1 rounded uppercase tracking-wide outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand"
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
+          <table className={cn('w-full', minWidth && (MIN_WIDTH_CLASS[minWidth] ?? `min-w-[${minWidth}px]`), className)}>
+            <thead className="border-b border-line-soft bg-surface-soft">
+              {table.getHeaderGroups().map((headerGroup) => (
+                <tr key={headerGroup.id}>
+                  {sortable && <Th className="w-10" />}
+                  {headerGroup.headers.map((header) => {
+                    const column = columnById.get(header.column.id)
+                    const sorted = header.column.getIsSorted()
+                    const canSort = header.column.getCanSort()
+                    return (
+                      <Th
+                        key={header.id}
+                        className={cn(responsiveDisplay(column?.className), column?.headerClassName)}
+                        title={column?.headerTitle}
+                        aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
                       >
-                        <table.FlexRender header={header} />
-                        {/* 未排序时图标不占位（悬停才出现），否则十来列的表头会被图标撑出容器 */}
-                        {sorted === 'asc' ? (
-                          <ArrowDown size={12} aria-hidden="true" />
-                        ) : sorted === 'desc' ? (
-                          <ArrowUp size={12} aria-hidden="true" />
+                        {canSort ? (
+                          <button
+                            type="button"
+                            onClick={header.column.getToggleSortingHandler()}
+                            className="group inline-flex items-center gap-1 rounded uppercase tracking-wide outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand"
+                          >
+                            <table.FlexRender header={header} />
+                            {/* 未排序时图标不占位（悬停才出现），否则十来列的表头会被图标撑出容器 */}
+                            {sorted === 'asc' ? (
+                              <ArrowDown size={12} aria-hidden="true" />
+                            ) : sorted === 'desc' ? (
+                              <ArrowUp size={12} aria-hidden="true" />
+                            ) : (
+                              <ChevronsUpDown
+                                size={12}
+                                className="hidden text-subtle group-hover:inline group-focus-visible:inline"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
                         ) : (
-                          <ChevronsUpDown size={12} className="hidden text-subtle group-hover:inline group-focus-visible:inline" aria-hidden="true" />
+                          <table.FlexRender header={header} />
                         )}
-                      </button>
+                      </Th>
+                    )
+                  })}
+                </tr>
+              ))}
+            </thead>
+            <tbody className="divide-y divide-line-soft">
+              {table.getRowModel().rows.map((row) => {
+                const original = row.original
+                const expanded = renderExpanded != null && expandedRowId != null && String(expandedRowId) === row.id
+                const extra = rowProps?.(original) ?? {}
+                const rowAttributes: HTMLAttributes<HTMLTableRowElement> & { 'data-state'?: string } = {
+                  ...extra,
+                  'data-state': expanded ? 'open' : undefined,
+                  className: cn(
+                    onRowClick && 'cursor-pointer outline-none hover:bg-surface-soft focus-visible:bg-brand-subtle',
+                    rowClassName?.(original),
+                  ),
+                  tabIndex: onRowClick ? (extra.tabIndex ?? 0) : undefined,
+                  onClick: onRowClick ? () => onRowClick(original) : undefined,
+                  onKeyDown: onRowClick
+                    ? (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          onRowClick(original)
+                        }
+                      }
+                    : undefined,
+                }
+                const cells = row.getVisibleCells().map((cell) => (
+                  <Td key={cell.id} className={columnById.get(cell.column.id)?.className}>
+                    <table.FlexRender cell={cell} />
+                  </Td>
+                ))
+                return (
+                  <Fragment key={row.id}>
+                    {sortable ? (
+                      <SortableRow id={row.id} handleLabel={sortable.label} hint={sortable.hint} rowProps={rowAttributes}>
+                        {cells}
+                      </SortableRow>
                     ) : (
-                      <table.FlexRender header={header} />
+                      <tr {...rowAttributes}>{cells}</tr>
                     )}
-                  </Th>
+                    {expanded && (
+                      <tr data-slot="expanded-row">
+                        <td colSpan={row.getVisibleCells().length + (sortable ? 1 : 0)} className="eg-cell-x eg-cell-y bg-surface-soft">
+                          {renderExpanded(original)}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 )
               })}
-            </tr>
-          ))}
-        </thead>
-        <tbody className="divide-y divide-line-soft">
-          {table.getRowModel().rows.map((row) => {
-            const original = row.original
-            const expanded = renderExpanded != null && expandedRowId != null && String(expandedRowId) === row.id
-            const extra = rowProps?.(original) ?? {}
-            return (
-              <Fragment key={row.id}>
-                <tr
-                  {...extra}
-                  data-state={expanded ? 'open' : undefined}
-                  className={cn(onRowClick && 'cursor-pointer outline-none hover:bg-surface-soft focus-visible:bg-brand-subtle', rowClassName?.(original))}
-                  tabIndex={onRowClick ? (extra.tabIndex ?? 0) : undefined}
-                  onClick={onRowClick ? () => onRowClick(original) : undefined}
-                  onKeyDown={
-                    onRowClick
-                      ? (event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault()
-                            onRowClick(original)
-                          }
-                        }
-                      : undefined
-                  }
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <Td key={cell.id} className={columnById.get(cell.column.id)?.className}>
-                      <table.FlexRender cell={cell} />
-                    </Td>
-                  ))}
-                </tr>
-                {expanded && (
-                  <tr data-slot="expanded-row">
-                    <td colSpan={row.getVisibleCells().length} className="eg-cell-x eg-cell-y bg-surface-soft">
-                      {renderExpanded(original)}
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
+            </tbody>
+          </table>
+        </SortableContext>
+      </DndContext>
     </div>
   )
 }
 
 /** 列显隐菜单：与 DataTable 共用列定义与 columnVisibility 状态，放在页头操作区。 */
-export function DataTableColumnToggle<T>({ columns, visibility, onChange, label }: {
+export function DataTableColumnToggle<T>({
+  columns,
+  visibility,
+  onChange,
+  label,
+}: {
   columns: readonly DataTableColumn<T>[]
   visibility: ColumnVisibilityState
   onChange: (next: ColumnVisibilityState) => void

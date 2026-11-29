@@ -7,7 +7,16 @@ import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } fro
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { t } from '../../lib/i18n'
 import { cn } from '../../lib/utils'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './alert-dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './alert-dialog'
 import { Skeleton as SkeletonPrimitive } from './skeleton'
 import { TooltipProvider, TooltipWrap } from './tooltip'
 
@@ -17,7 +26,11 @@ export function CloseButton() {
   // 会每次打开都先冒出一个"关闭"气泡；X 图标 + aria-label 已足够
   return (
     <DialogPrimitive.Close asChild>
-      <button type="button" aria-label={t('common.close')} className="rounded p-1 text-subtle transition-colors hover:bg-surface-strong hover:text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+      <button
+        type="button"
+        aria-label={t('common.close')}
+        className="rounded p-1 text-subtle transition-colors hover:bg-surface-strong hover:text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
         <X size={16} aria-hidden="true" />
       </button>
     </DialogPrimitive.Close>
@@ -48,7 +61,9 @@ export function PageSkeleton() {
     <div className="eg-page-stack" role="status" aria-label={t('common.loading')}>
       <Skeleton className="h-10 w-64" />
       <div className="eg-grid eg-grid-auto">
-        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20" />)}
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-20" />
+        ))}
       </div>
       <Skeleton className="h-64" />
     </div>
@@ -122,7 +137,17 @@ export function useRestoreFocus(open: boolean) {
   }
 }
 
-export function ConfirmDialog({ open, title, message, confirmText, cancelText, danger = false, loading = false, onConfirm, onCancel }: {
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmText,
+  cancelText,
+  danger = false,
+  loading = false,
+  onConfirm,
+  onCancel,
+}: {
   open: boolean
   title: ReactNode
   message: ReactNode
@@ -153,7 +178,8 @@ export function ConfirmDialog({ open, title, message, confirmText, cancelText, d
           <AlertDialogCancel variant="outline" disabled={loading} onClick={onCancel}>
             {cancelText ?? t('common.cancel')}
           </AlertDialogCancel>
-          <AlertDialogAction variant={danger ? 'destructive' : 'default'} loading={loading} autoFocus onClick={onConfirm}>
+          {/* 不抢焦点：Radix 打开时把焦点放在第一个可聚焦元素（取消），危险操作更稳 */}
+          <AlertDialogAction variant={danger ? 'destructive' : 'default'} loading={loading} onClick={onConfirm}>
             {confirmText ?? t('common.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>

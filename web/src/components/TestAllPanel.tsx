@@ -23,15 +23,40 @@ export default function TestAllPanel() {
   const items = testAll.data?.items ?? []
   // 默认按延迟升序（无延迟的失败项沉底）；表头可切换为名称 / 结果
   const columns: DataTableColumn<TestAllItem>[] = [
-      { id: 'name', header: t('table.channel'), className: 'font-medium text-foreground', sortKey: (item) => item.name, cell: (item) => item.name },
-      {
-        id: 'result',
-        header: t('testAll.sort.result'),
-        sortKey: (item) => (item.ok ? 0 : item.result === 'inconclusive' ? 1 : 2),
-        cell: (item) => <StatusBadge tone={item.ok ? 'success' : item.result === 'inconclusive' ? 'neutral' : 'danger'}>{item.ok ? t('testAll.ok') : item.result === 'inconclusive' ? t('keyState.inconclusive') : t('testAll.fail')}</StatusBadge>,
-      },
-      { id: 'latency', header: t('testAll.col.latency'), className: 'tabular-nums', sortKey: (item) => item.latency_ms || Number.MAX_SAFE_INTEGER, cell: (item) => (item.latency_ms ? fmtMs(item.latency_ms) : '—') },
-      { id: 'error', header: t('testAll.col.error'), className: 'max-w-md text-xs text-muted-foreground', cell: (item) => <span className="block truncate" title={item.error}>{upstreamLabel(item.error ?? '') || '—'}</span> },
+    {
+      id: 'name',
+      header: t('table.channel'),
+      className: 'font-medium text-foreground',
+      sortKey: (item) => item.name,
+      cell: (item) => item.name,
+    },
+    {
+      id: 'result',
+      header: t('testAll.sort.result'),
+      sortKey: (item) => (item.ok ? 0 : item.result === 'inconclusive' ? 1 : 2),
+      cell: (item) => (
+        <StatusBadge tone={item.ok ? 'success' : item.result === 'inconclusive' ? 'neutral' : 'danger'}>
+          {item.ok ? t('testAll.ok') : item.result === 'inconclusive' ? t('keyState.inconclusive') : t('testAll.fail')}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'latency',
+      header: t('testAll.col.latency'),
+      className: 'tabular-nums',
+      sortKey: (item) => item.latency_ms || Number.MAX_SAFE_INTEGER,
+      cell: (item) => (item.latency_ms ? fmtMs(item.latency_ms) : '—'),
+    },
+    {
+      id: 'error',
+      header: t('testAll.col.error'),
+      className: 'max-w-md text-xs text-muted-foreground',
+      cell: (item) => (
+        <span className="block truncate" title={item.error}>
+          {upstreamLabel(item.error ?? '') || '—'}
+        </span>
+      ),
+    },
   ]
 
   if (testAll.isPending && !testAll.data) {
@@ -59,7 +84,10 @@ export default function TestAllPanel() {
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft">
       <div className="text-sm font-semibold text-foreground">
-        {t('testAll.title')} <span className="ml-2 text-xs font-normal text-muted-foreground">{tf('testAll.summary', { ok: okCount, total: items.length })}</span>
+        {t('testAll.title')}{' '}
+        <span className="ml-2 text-xs font-normal text-muted-foreground">
+          {tf('testAll.summary', { ok: okCount, total: items.length })}
+        </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" onClick={() => testAll.mutate()} loading={testAll.isPending}>
@@ -70,13 +98,24 @@ export default function TestAllPanel() {
   )
 
   if (items.length === 0) {
-    return <Card className="eg-card-fluid">{header}<p className="py-6 text-center text-sm text-muted-foreground">{t('testAll.none')}</p></Card>
+    return (
+      <Card className="eg-card-fluid">
+        {header}
+        <p className="py-6 text-center text-sm text-muted-foreground">{t('testAll.none')}</p>
+      </Card>
+    )
   }
 
   return (
     <Card flush>
       <div className="eg-card-fluid">{header}</div>
-      <DataTable columns={columns} rows={items} rowKey={(item) => item.channel_id} minWidth={560} defaultSorting={[{ id: 'latency', desc: false }]} />
+      <DataTable
+        columns={columns}
+        rows={items}
+        rowKey={(item) => item.channel_id}
+        minWidth={560}
+        defaultSorting={[{ id: 'latency', desc: false }]}
+      />
     </Card>
   )
 }

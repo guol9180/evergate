@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { NuqsAdapter } from 'nuqs/adapters/react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LoadError } from '../../src/components/ui'
@@ -34,7 +36,13 @@ const refetch = vi.fn(async () => {})
 const failed = { isError: true, error: new ApiError('数据库不可用', 500), isPending: false, refetch }
 
 function renderPage(page: ReactElement) {
-  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{page}</MemoryRouter></QueryClientProvider>)
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NuqsAdapter>{page}</NuqsAdapter>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
 }
 
 describe('加载失败、空数据、加载中三态可区分', () => {
@@ -46,12 +54,13 @@ describe('加载失败、空数据、加载中三态可区分', () => {
     refetch.mockClear()
   })
 
-  it('LoadError 用 alert 播报原因，重试按钮回调', () => {
+  it('LoadError 用 alert 播报原因，重试按钮回调', async () => {
+    const user = userEvent.setup()
     render(<LoadError error={new ApiError('数据库不可用', 500)} onRetry={refetch} />)
     const alert = screen.getByRole('alert')
     expect(alert.textContent).toContain(t('loadFailed.list'))
     expect(alert.textContent).toContain('数据库不可用')
-    fireEvent.click(screen.getByRole('button', { name: t('common.retry') }))
+    await user.click(screen.getByRole('button', { name: t('common.retry') }))
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
@@ -111,7 +120,10 @@ describe('加载失败、空数据、加载中三态可区分', () => {
     expect(screen.queryByRole('table')).toBeNull()
     first.unmount()
 
-    state.logs = { ...failed, data: { items: [{ id: 1, created_at: '2026-11-27T00:00:00Z', status_code: 200, model: 'mock-alpha', retry_trace: null }], total: 1 } }
+    state.logs = {
+      ...failed,
+      data: { items: [{ id: 1, created_at: '2026-11-27T00:00:00Z', status_code: 200, model: 'mock-alpha', retry_trace: null }], total: 1 },
+    }
     renderPage(<Logs />)
     expect(screen.getByRole('table')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()

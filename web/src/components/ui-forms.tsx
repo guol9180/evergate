@@ -30,7 +30,13 @@ export function NumberFormField<T extends FieldValues>({
       name={name}
       render={({ field, fieldState }) => (
         <Field label={label} hint={hint} error={fieldState.error?.message} className={className}>
-          <NumberField {...numberProps} ref={field.ref} value={(field.value as number | null | undefined) ?? null} onChange={field.onChange} onBlur={field.onBlur} />
+          <NumberField
+            {...numberProps}
+            ref={field.ref}
+            value={(field.value as number | null | undefined) ?? null}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+          />
         </Field>
       )}
     />

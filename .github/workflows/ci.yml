@@ -44,6 +44,9 @@ jobs:
       - name: Lint frontend
         run: npm --prefix web run lint
 
+      - name: Prettier check
+        run: npm --prefix web run format:check
+
       - name: Build frontend (also refreshes embedded dist check)
         run: npm --prefix web run build
 

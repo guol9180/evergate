@@ -22,8 +22,13 @@ export function extractPlaygroundDelta(chunk: PlaygroundPayload | null | undefin
   }
 
   const blockDelta = chunk.delta
-  if (chunk.type === 'content_block_delta' && blockDelta && typeof blockDelta === 'object' &&
-    blockDelta.type === 'text_delta' && typeof blockDelta.text === 'string') {
+  if (
+    chunk.type === 'content_block_delta' &&
+    blockDelta &&
+    typeof blockDelta === 'object' &&
+    blockDelta.type === 'text_delta' &&
+    typeof blockDelta.text === 'string'
+  ) {
     return blockDelta.text
   }
 

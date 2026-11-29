@@ -11,6 +11,25 @@ if (!Element.prototype.scrollIntoView) {
 if (!Element.prototype.hasPointerCapture) {
   Element.prototype.hasPointerCapture = () => false
   Element.prototype.releasePointerCapture = () => {}
+  // vaul 抽屉按下时抓住指针；jsdom 没有这套 API
+  Element.prototype.setPointerCapture = () => {}
+}
+// vaul 松手时读 getComputedStyle 的 transform 位移；jsdom 算不出 transform，补一个空串
+const nativeGetComputedStyle = window.getComputedStyle.bind(window)
+window.getComputedStyle = ((element: Element) => {
+  const style = nativeGetComputedStyle(element)
+  // vaul 取 transform || webkitTransform || mozTransform，空串是假值，三个都要给
+  for (const key of ['transform', 'webkitTransform', 'mozTransform']) {
+    if ((style as unknown as Record<string, string | undefined>)[key] === undefined) {
+      Object.defineProperty(style, key, { value: '', configurable: true })
+    }
+  }
+  return style
+}) as typeof window.getComputedStyle
+// jsdom 没有 Range 的几何信息：user-event 在 contenteditable（CodeMirror）里定位光标要用
+if (typeof Range !== 'undefined' && !Range.prototype.getClientRects) {
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
 }
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {

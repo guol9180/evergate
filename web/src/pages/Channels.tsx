@@ -1,10 +1,50 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { arrayMove } from '@dnd-kit/sortable'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { AlertTriangle, ChevronDown, ChevronRight, CircleDollarSign, KeyRound, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react'
-import { useBatchAddKeys, useChannel, useChannels, useDeleteChannel, useDeleteKey, usePreviewChannelModels, useSaveChannel, useSyncChannelCatalog, useTestChannel, useToggleChannel, useUpdateKey, useUpsertPriceOverride, useUsagePrices } from '../api/hooks'
-import { Alert, Badge, Button, Card, ConfirmDialog, ContentSwap, Dialog, Empty, ErrorText, Field, IconButton, Input, LoadError, PageHeader, Select, SettingRow, SkeletonRows, Spinner, StatusBadge, Switch, Textarea, Tooltip, UpstreamError } from '../components/ui'
+import {
+  useBatchAddKeys,
+  useChannel,
+  useChannels,
+  useDeleteChannel,
+  useDeleteKey,
+  usePreviewChannelModels,
+  useReorderChannels,
+  useSaveChannel,
+  useSyncChannelCatalog,
+  useTestChannel,
+  useToggleChannel,
+  useUpdateKey,
+  useUpsertPriceOverride,
+  useUsagePrices,
+} from '../api/hooks'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  ContentSwap,
+  Dialog,
+  Empty,
+  ErrorText,
+  Field,
+  IconButton,
+  Input,
+  LoadError,
+  PageHeader,
+  Select,
+  SettingRow,
+  SkeletonRows,
+  Spinner,
+  StatusBadge,
+  Switch,
+  Textarea,
+  Tooltip,
+  UpstreamError,
+} from '../components/ui'
 import { TimeText } from '../components/ui-ext'
 import { DataTable, DataTableColumnToggle, type DataTableColumn, NumberField } from '../components/ui-ext'
 import { NumberFormField } from '../components/ui-forms'
@@ -41,159 +81,246 @@ export default function Channels() {
   const [testResults, setTestResults] = useState<Record<number, TestResult>>({})
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({})
   const columns: DataTableColumn<Channel>[] = [
-      {
-        id: 'expand',
-        header: '',
-        headerClassName: 'w-8',
-        cell: (c) => (
-          <IconButton label={expanded === c.id ? t('channels.collapseKeys') : t('channels.expandKeys')} onClick={() => setExpanded(expanded === c.id ? null : c.id)}>
-            {expanded === c.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          </IconButton>
-        ),
+    {
+      id: 'expand',
+      header: '',
+      headerClassName: 'w-8',
+      cell: (c) => (
+        <IconButton
+          label={expanded === c.id ? t('channels.collapseKeys') : t('channels.expandKeys')}
+          onClick={() => setExpanded(expanded === c.id ? null : c.id)}
+        >
+          {expanded === c.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </IconButton>
+      ),
+    },
+    {
+      id: 'name',
+      header: t('table.name'),
+      className: 'max-w-[156px] font-medium',
+      sortKey: (c) => c.name,
+      cell: (c) => (
+        <span className="block truncate" title={c.name}>
+          {c.name}
+        </span>
+      ),
+    },
+    {
+      id: 'status',
+      header: t('table.status'),
+      sortKey: (c) => statusRank(c.status),
+      cell: (c) => {
+        // 从未探测过的新渠道不能显示"正常"：状态列只反映健康度，探测前如实标注"未探测"
+        const untested = !c.last_probe_at && c.status === 'active'
+        const result = testResults[c.id]
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <StatusBadge tone={untested ? 'neutral' : channelStateTone(c.status)}>
+              <span title={c.last_probe_error || undefined}>{untested ? t('common.notProbed') : stateLabel(c.status)}</span>
+            </StatusBadge>
+            {result && (
+              <Badge
+                compact
+                tone={result.result === 'success' ? 'success' : result.result === 'inconclusive' ? 'neutral' : 'danger'}
+                className="cursor-help"
+                title={result.error || result.error_type || undefined}
+              >
+                {result.result === 'success'
+                  ? tf('channels.test.success', { ms: result.latency_ms })
+                  : result.result === 'inconclusive'
+                    ? t('channels.test.inconclusive')
+                    : t('channels.test.failed')}
+              </Badge>
+            )}
+          </div>
+        )
       },
-      { id: 'name', header: t('table.name'), className: 'max-w-[156px] font-medium', sortKey: (c) => c.name, cell: (c) => <span className="block truncate" title={c.name}>{c.name}</span> },
-      {
-        id: 'status',
-        header: t('table.status'),
-        sortKey: (c) => statusRank(c.status),
-        cell: (c) => {
-          // 从未探测过的新渠道不能显示"正常"：状态列只反映健康度，探测前如实标注"未探测"
-          const untested = !c.last_probe_at && c.status === 'active'
-          const result = testResults[c.id]
-          return (
-            <div className="flex flex-col items-start gap-1">
-              <StatusBadge tone={untested ? 'neutral' : channelStateTone(c.status)}>
-                <span title={c.last_probe_error || undefined}>{untested ? t('common.notProbed') : stateLabel(c.status)}</span>
-              </StatusBadge>
-              {result && (
-                <Badge compact tone={result.result === 'success' ? 'success' : result.result === 'inconclusive' ? 'neutral' : 'danger'} className="cursor-help" title={result.error || result.error_type || undefined}>
-                  {result.result === 'success' ? tf('channels.test.success', { ms: result.latency_ms }) : result.result === 'inconclusive' ? t('channels.test.inconclusive') : t('channels.test.failed')}
+    },
+    {
+      id: 'type',
+      header: t('table.type'),
+      className: 'hidden min-[1120px]:table-cell',
+      hideable: true,
+      sortKey: (c) => c.type,
+      cell: (c) => (
+        <div className="flex flex-col gap-1">
+          <span className="inline-block max-w-[96px] truncate text-muted-foreground" title={c.type}>
+            {c.type}
+          </span>
+          {(c.supports_responses || c.supports_anthropic || c.supports_gemini) && (
+            <div className="flex items-center gap-1 whitespace-nowrap">
+              {c.supports_responses && (
+                <Badge compact tone="info">
+                  Responses
+                </Badge>
+              )}
+              {c.supports_anthropic && (
+                <Badge compact tone="brand">
+                  Messages
+                </Badge>
+              )}
+              {c.supports_gemini && (
+                <Badge compact tone="success">
+                  Gemini
                 </Badge>
               )}
             </div>
-          )
-        },
-      },
-      {
-        id: 'type',
-        header: t('table.type'),
-        className: 'hidden min-[1120px]:table-cell',
-        hideable: true,
-        sortKey: (c) => c.type,
-        cell: (c) => (
-          <div className="flex flex-col gap-1">
-            <span className="inline-block max-w-[96px] truncate text-muted-foreground" title={c.type}>{c.type}</span>
-            {(c.supports_responses || c.supports_anthropic || c.supports_gemini) && (
-              <div className="flex items-center gap-1 whitespace-nowrap">
-                {c.supports_responses && <Badge compact tone="info">Responses</Badge>}
-                {c.supports_anthropic && <Badge compact tone="brand">Messages</Badge>}
-                {c.supports_gemini && <Badge compact tone="success">Gemini</Badge>}
-              </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'priority',
+      header: t('table.priority'),
+      className: 'hidden min-[1180px]:table-cell',
+      hideable: true,
+      sortKey: (c) => c.priority,
+      cell: (c) => c.priority,
+    },
+    // 权重只在同优先级多渠道间分流时才有意义；11 列在英文 1440 下最小内容宽已超出容器 21px，故放到 1500 起显示（列开关仍可手动打开）
+    {
+      id: 'weight',
+      header: t('table.weight'),
+      className: 'hidden min-[1500px]:table-cell',
+      hideable: true,
+      sortKey: (c) => c.weight,
+      cell: (c) => c.weight,
+    },
+    {
+      id: 'models',
+      header: t('table.model'),
+      sortKey: (c) => (c.models || []).length,
+      cell: (c) => {
+        const drift = catalogDrift(c.catalog_diff)
+        return (
+          <div>
+            {(c.models || []).length}
+            {drift && (
+              <Tooltip side="top" content={<CatalogDriftDetail diff={c.catalog_diff} />}>
+                <Badge compact tone="warning" className="mt-1 cursor-help">
+                  <AlertTriangle size={11} /> {driftLabel(drift)}
+                </Badge>
+              </Tooltip>
             )}
           </div>
-        ),
+        )
       },
-      { id: 'priority', header: t('table.priority'), className: 'hidden min-[1180px]:table-cell', hideable: true, sortKey: (c) => c.priority, cell: (c) => c.priority },
-  // 权重只在同优先级多渠道间分流时才有意义；11 列在英文 1440 下最小内容宽已超出容器 21px，故放到 1500 起显示（列开关仍可手动打开）
-  { id: 'weight', header: t('table.weight'), className: 'hidden min-[1500px]:table-cell', hideable: true, sortKey: (c) => c.weight, cell: (c) => c.weight },
-      {
-        id: 'models',
-        header: t('table.model'),
-        sortKey: (c) => (c.models || []).length,
-        cell: (c) => {
-          const drift = catalogDrift(c.catalog_diff)
-          return (
-            <div>
-              {(c.models || []).length}
-              {drift && (
-                <Tooltip side="top" content={<CatalogDriftDetail diff={c.catalog_diff} />}>
-                  <Badge compact tone="warning" className="mt-1 cursor-help">
-                    <AlertTriangle size={11} /> {driftLabel(drift)}
-                  </Badge>
-                </Tooltip>
-              )}
+    },
+    {
+      id: 'keys',
+      header: t('table.keys'),
+      sortKey: (c) => c.available_key_count,
+      cell: (c) => (
+        <>
+          <span className="font-medium">{c.available_key_count}</span>
+          <span className="text-subtle"> / {c.key_count}</span>
+        </>
+      ),
+    },
+    {
+      id: 'lastProbe',
+      header: t('table.lastProbe'),
+      className: 'hidden max-w-44 min-[1360px]:table-cell',
+      hideable: true,
+      sortKey: (c) => c.last_probe_at ?? '',
+      cell: (c) => (
+        <div className="text-xs text-muted-foreground">
+          {c.last_probe_at ? (
+            <>
+              <TimeText iso={c.last_probe_at} /> · {fmtMs(c.last_probe_latency_ms)}
+            </>
+          ) : (
+            t('common.notProbed')
+          )}
+          {c.last_probe_error && (
+            <div className="truncate text-xs text-subtle" title={c.last_probe_error} data-upstream="true">
+              {c.last_probe_error}
             </div>
-          )
-        },
-      },
-      {
-        id: 'keys',
-        header: t('table.keys'),
-        sortKey: (c) => c.available_key_count,
-        cell: (c) => (
-          <>
-            <span className="font-medium">{c.available_key_count}</span>
-            <span className="text-subtle"> / {c.key_count}</span>
-          </>
-        ),
-      },
-      {
-        id: 'lastProbe',
-        header: t('table.lastProbe'),
-        className: 'hidden max-w-44 min-[1360px]:table-cell',
-        hideable: true,
-        sortKey: (c) => c.last_probe_at ?? '',
-        cell: (c) => (
-          <div className="text-xs text-muted-foreground">
-            {c.last_probe_at ? <><TimeText iso={c.last_probe_at} /> · {fmtMs(c.last_probe_latency_ms)}</> : t('common.notProbed')}
-            {c.last_probe_error && <div className="truncate text-xs text-subtle" title={c.last_probe_error} data-upstream="true">{c.last_probe_error}</div>}
-          </div>
-        ),
-      },
-      {
-        id: 'enabled',
-        header: t('table.enabled'),
-        cell: (c) => (
-          <Switch checked={c.enabled} disabled={toggle.isPending && toggle.variables?.id === c.id} onChange={(enabled) => toggle.mutate({ id: c.id, enabled })} label={tf('channels.enableAria', { name: c.name })} />
-        ),
-      },
-      {
-        id: 'actions',
-        header: <span className="block pr-2.5 text-right">{t('table.actions')}</span>,
-        headerClassName: 'w-40',
-        cell: (c) => (
-          <div className="flex justify-end gap-1 whitespace-nowrap">
-            <IconButton variant="outline" label={tf('channels.testAria', { name: c.name })} loading={test.isPending && test.variables === c.id} onClick={() => test.mutate(c.id, { onSuccess: (result) => setTestResults((prev) => ({ ...prev, [c.id]: result })) })}>
-              <Plug size={13} />
-            </IconButton>
-            <IconButton
-              variant="outline"
-              label={tf('channels.catalog.syncAria', { name: c.name })}
-              loading={syncCatalog.isPending && syncCatalog.variables === c.id}
-              onClick={() => syncCatalog.mutate(c.id, {
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'enabled',
+      header: t('table.enabled'),
+      cell: (c) => (
+        <Switch
+          checked={c.enabled}
+          disabled={toggle.isPending && toggle.variables?.id === c.id}
+          onChange={(enabled) => toggle.mutate({ id: c.id, enabled })}
+          label={tf('channels.enableAria', { name: c.name })}
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      header: <span className="block pr-2.5 text-right">{t('table.actions')}</span>,
+      headerClassName: 'w-40',
+      cell: (c) => (
+        <div className="flex justify-end gap-1 whitespace-nowrap">
+          <IconButton
+            variant="outline"
+            label={tf('channels.testAria', { name: c.name })}
+            loading={test.isPending && test.variables === c.id}
+            onClick={() => test.mutate(c.id, { onSuccess: (result) => setTestResults((prev) => ({ ...prev, [c.id]: result })) })}
+          >
+            <Plug size={13} />
+          </IconButton>
+          <IconButton
+            variant="outline"
+            label={tf('channels.catalog.syncAria', { name: c.name })}
+            loading={syncCatalog.isPending && syncCatalog.variables === c.id}
+            onClick={() =>
+              syncCatalog.mutate(c.id, {
                 onSuccess: ({ catalog_diff }) => {
                   const d = catalogDrift(catalog_diff)
                   if (!d) notify.success(t('channels.catalog.upToDate'))
                   else notify.info(tf('channels.catalog.synced', { added: d.added, removed: d.removed }))
                 },
-              })}
-            >
-              <RefreshCw size={13} />
-            </IconButton>
-            <IconButton label={tf('channels.editAria', { name: c.name })} onClick={() => setEditing(c)}><Pencil size={13} /></IconButton>
-            <IconButton label={tf('channels.deleteAria', { name: c.name })} danger onClick={() => setDeleteTarget(c)}><Trash2 size={13} /></IconButton>
-          </div>
-        ),
-      },
+              })
+            }
+          >
+            <RefreshCw size={13} />
+          </IconButton>
+          <IconButton label={tf('channels.editAria', { name: c.name })} onClick={() => setEditing(c)}>
+            <Pencil size={13} />
+          </IconButton>
+          <IconButton label={tf('channels.deleteAria', { name: c.name })} danger onClick={() => setDeleteTarget(c)}>
+            <Trash2 size={13} />
+          </IconButton>
+        </div>
+      ),
+    },
   ]
 
-  const items = [...(channels.data?.items ?? [])].sort((a, b) => statusRank(a.status) - statusRank(b.status) || a.priority - b.priority || a.id - b.id)
+  // 列表按优先级排（越小越优先），同优先级再看状态；这样拖拽手柄的位置就对应调度顺序
+  const items = [...(channels.data?.items ?? [])].sort(
+    (a, b) => a.priority - b.priority || statusRank(a.status) - statusRank(b.status) || a.id - b.id,
+  )
+  const reorder = useReorderChannels()
 
   return (
     <div className="eg-page-stack">
       <PageHeader
         title={t('page.channels.title')}
         description={t('page.channels.desc')}
-        actions={(
+        actions={
           <>
-            <DataTableColumnToggle columns={columns} visibility={columnVisibility} onChange={setColumnVisibility} label={t('table.columns')} />
+            <DataTableColumnToggle
+              columns={columns}
+              visibility={columnVisibility}
+              onChange={setColumnVisibility}
+              label={t('table.columns')}
+            />
             {/* 与「新建渠道」同尺寸：同一操作行里的按钮高度必须一致 */}
             <Button variant={showTestAll ? 'default' : 'outline'} onClick={() => setShowTestAll((v) => !v)} aria-pressed={showTestAll}>
               <Plug size={14} /> {t('common.testAll')}
             </Button>
-            <Button onClick={() => setEditing('new')}><Plus size={15} /> {t('page.channels.create')}</Button>
+            <Button onClick={() => setEditing('new')}>
+              <Plus size={15} /> {t('page.channels.create')}
+            </Button>
           </>
-        )}
+        }
       />
       {showTestAll && <TestAllPanel />}
 
@@ -206,10 +333,27 @@ export default function Channels() {
               icon={<Plug size={36} />}
               title={t('empty.channels.title')}
               hint={t('empty.channels.hint')}
-              action={<Button size="sm" onClick={() => setEditing('new')}><Plus size={14} /> {t('page.channels.create')}</Button>}
+              action={
+                <Button size="sm" onClick={() => setEditing('new')}>
+                  <Plus size={14} /> {t('page.channels.create')}
+                </Button>
+              }
             />
           ) : (
-            <DataTable columns={columns} rows={items} rowKey={(c) => c.id} minWidth={720} className="lg:min-w-0" columnVisibility={columnVisibility} onColumnVisibilityChange={setColumnVisibility} />
+            <DataTable
+              columns={columns}
+              rows={items}
+              rowKey={(c) => c.id}
+              minWidth={720}
+              className="lg:min-w-0"
+              columnVisibility={columnVisibility}
+              onColumnVisibilityChange={setColumnVisibility}
+              sortable={{
+                onReorder: (from, to) => reorder.mutate(arrayMove(items, from, to).map((channel) => channel.id)),
+                label: t('channels.reorder.handleAria'),
+                hint: t('channels.reorder.hint'),
+              }}
+            />
           )}
         </ContentSwap>
       </Card>
@@ -226,13 +370,16 @@ export default function Channels() {
         confirmText={t('channels.delete.title')}
         loading={delChannel.isPending}
         message={tf('channels.delete.message', { name: deleteTarget?.name ?? '' })}
-        onConfirm={() => deleteTarget && delChannel.mutate(deleteTarget.id, {
-          onSuccess: () => {
-            if (expanded === deleteTarget.id) setExpanded(null)
-            notify.success(tf('toast.channel.deleted', { name: deleteTarget.name }))
-            setDeleteTarget(null)
-          }
-        })}
+        onConfirm={() =>
+          deleteTarget &&
+          delChannel.mutate(deleteTarget.id, {
+            onSuccess: () => {
+              if (expanded === deleteTarget.id) setExpanded(null)
+              notify.success(tf('toast.channel.deleted', { name: deleteTarget.name }))
+              setDeleteTarget(null)
+            },
+          })
+        }
         onCancel={() => setDeleteTarget(null)}
       />
       <ConfirmDialog
@@ -242,15 +389,18 @@ export default function Channels() {
         confirmText={t('channels.deleteKey.confirm')}
         loading={delKey.isPending}
         message={tf('channels.deleteKey.message', { label: deleteKeyTarget?.label ?? '' })}
-        onConfirm={() => deleteKeyTarget && delKey.mutate(
-          { id: deleteKeyTarget.id, channelId: deleteKeyTarget.channelId },
-          {
-            onSuccess: () => {
-              notify.success(t('toast.key.deleted'))
-              setDeleteKeyTarget(null)
-            }
-          },
-        )}
+        onConfirm={() =>
+          deleteKeyTarget &&
+          delKey.mutate(
+            { id: deleteKeyTarget.id, channelId: deleteKeyTarget.channelId },
+            {
+              onSuccess: () => {
+                notify.success(t('toast.key.deleted'))
+                setDeleteKeyTarget(null)
+              },
+            },
+          )
+        }
         onCancel={() => setDeleteKeyTarget(null)}
       />
     </div>
@@ -293,7 +443,9 @@ function CatalogDriftDetail({ diff }: { diff: ChannelCatalogDiff | null | undefi
           <div className="break-all font-mono text-[11px] opacity-90">{removed.join(', ')}</div>
         </div>
       )}
-      <div className="pt-1 opacity-70">{tf('channels.catalog.checkedAt', { time: fmtTime(diff.checked_at), count: fmtInt(diff.upstream_count ?? 0) })}</div>
+      <div className="pt-1 opacity-70">
+        {tf('channels.catalog.checkedAt', { time: fmtTime(diff.checked_at), count: fmtInt(diff.upstream_count ?? 0) })}
+      </div>
       <div className="opacity-70">{t('channels.catalog.hint')}</div>
     </div>
   )
@@ -307,63 +459,112 @@ function KeysPanel({ channelId, onDeleteKey }: { channelId: number; onDeleteKey:
   const [keysText, setKeysText] = useState('')
   type ChannelKey = ChannelDetail['keys'][number]
   const columns: DataTableColumn<ChannelKey>[] = [
-      { id: 'index', header: '#', cell: (_k, i) => <span className="text-subtle">{i + 1}</span> },
-      {
-        id: 'state',
-        header: t('table.status'),
-        // 冷却到期后状态要等下次调度才切回，这里按实时剩余时间判断：已到期就按"正常"展示
-        cell: (k) => {
-          const shownState = k.state === 'cooldown' && k.cooldown_remaining_sec <= 0 ? 'active' : k.state
-          return <StatusBadge tone={channelStateTone(shownState)}>{stateLabel(shownState)}</StatusBadge>
-        },
+    { id: 'index', header: '#', cell: (_k, i) => <span className="text-subtle">{i + 1}</span> },
+    {
+      id: 'state',
+      header: t('table.status'),
+      // 冷却到期后状态要等下次调度才切回，这里按实时剩余时间判断：已到期就按"正常"展示
+      cell: (k) => {
+        const shownState = k.state === 'cooldown' && k.cooldown_remaining_sec <= 0 ? 'active' : k.state
+        return <StatusBadge tone={channelStateTone(shownState)}>{stateLabel(shownState)}</StatusBadge>
       },
-      { id: 'weight', header: t('table.weight'), sortKey: (k) => k.weight, cell: (k) => k.weight },
-      { id: 'fails', header: t('table.consecutiveFails'), sortKey: (k) => k.consecutive_fails, cell: (k) => <span className={k.consecutive_fails > 0 ? 'text-warning-text font-medium' : ''}>{k.consecutive_fails}</span> },
-      { id: 'level', header: t('table.backoffLevel'), className: 'hidden min-[1180px]:table-cell', sortKey: (k) => k.level, cell: (k) => `L${k.level}` },
-      {
-        id: 'cooldown',
-        header: t('table.cooldownRemaining'),
-        sortKey: (k) => k.cooldown_remaining_sec,
-        cell: (k) => (k.state === 'cooldown' && k.cooldown_remaining_sec > 0 ? <span className="text-warning-text">{formatRemainingSeconds(k.cooldown_remaining_sec)}</span> : '—'),
-      },
-      { id: 'counts', header: t('table.successFail'), className: 'hidden text-xs text-muted-foreground min-[1220px]:table-cell', cell: (k) => `${k.success_count}/${k.fail_count}` },
-      {
-        id: 'rpm',
-        header: t('channels.keys.rpm'),
-        className: 'hidden min-[1260px]:table-cell',
-        cell: (k, i) => (
-          <KeyRpmInput
-            value={k.rpm_limit}
-            disabled={updateKey.isPending && updateKey.variables?.id === k.id}
-            label={tf('channels.keys.rpmAria', { n: i + 1 })}
-            onCommit={(rpm_limit) => updateKey.mutate({ id: k.id, rpm_limit })}
-          />
+    },
+    { id: 'weight', header: t('table.weight'), sortKey: (k) => k.weight, cell: (k) => k.weight },
+    {
+      id: 'fails',
+      header: t('table.consecutiveFails'),
+      sortKey: (k) => k.consecutive_fails,
+      cell: (k) => <span className={k.consecutive_fails > 0 ? 'text-warning-text font-medium' : ''}>{k.consecutive_fails}</span>,
+    },
+    {
+      id: 'level',
+      header: t('table.backoffLevel'),
+      className: 'hidden min-[1180px]:table-cell',
+      sortKey: (k) => k.level,
+      cell: (k) => `L${k.level}`,
+    },
+    {
+      id: 'cooldown',
+      header: t('table.cooldownRemaining'),
+      sortKey: (k) => k.cooldown_remaining_sec,
+      cell: (k) =>
+        k.state === 'cooldown' && k.cooldown_remaining_sec > 0 ? (
+          <span className="text-warning-text">{formatRemainingSeconds(k.cooldown_remaining_sec)}</span>
+        ) : (
+          '—'
         ),
-      },
-      { id: 'lastError', header: t('table.lastError'), className: 'hidden max-w-48 text-xs text-subtle min-[1360px]:table-cell', cell: (k) => <span className="block truncate" title={k.last_error}>{upstreamLabel(k.last_error) || '—'}</span> },
-      {
-        id: 'enabled',
-        header: t('table.enabled'),
-        cell: (k, i) => (
-          <Switch checked={k.enabled} disabled={updateKey.isPending && updateKey.variables?.id === k.id} onChange={(enabled) => updateKey.mutate({ id: k.id, enabled })} label={tf('channels.enableKeyAria', { n: i + 1 })} />
-        ),
-      },
-      {
-        id: 'actions',
-        header: <span className="block pr-2.5 text-right">{t('table.actions')}</span>,
-        headerClassName: 'w-16',
-        cell: (k, i) => (
-          <div className="flex justify-end">
-            <IconButton label={tf('channels.deleteKeyAria', { n: i + 1 })} danger onClick={() => onDeleteKey(k.id, tf('channels.deleteKeyLabel', { n: i + 1 }))}>
-              <Trash2 size={13} />
-            </IconButton>
-          </div>
-        ),
-      },
+    },
+    {
+      id: 'counts',
+      header: t('table.successFail'),
+      className: 'hidden text-xs text-muted-foreground min-[1220px]:table-cell',
+      cell: (k) => `${k.success_count}/${k.fail_count}`,
+    },
+    {
+      id: 'rpm',
+      header: t('channels.keys.rpm'),
+      className: 'hidden min-[1260px]:table-cell',
+      cell: (k, i) => (
+        <KeyRpmInput
+          value={k.rpm_limit}
+          disabled={updateKey.isPending && updateKey.variables?.id === k.id}
+          label={tf('channels.keys.rpmAria', { n: i + 1 })}
+          onCommit={(rpm_limit) => updateKey.mutate({ id: k.id, rpm_limit })}
+        />
+      ),
+    },
+    {
+      id: 'lastError',
+      header: t('table.lastError'),
+      className: 'hidden max-w-48 text-xs text-subtle min-[1360px]:table-cell',
+      cell: (k) => (
+        <span className="block truncate" title={k.last_error}>
+          {upstreamLabel(k.last_error) || '—'}
+        </span>
+      ),
+    },
+    {
+      id: 'enabled',
+      header: t('table.enabled'),
+      cell: (k, i) => (
+        <Switch
+          checked={k.enabled}
+          disabled={updateKey.isPending && updateKey.variables?.id === k.id}
+          onChange={(enabled) => updateKey.mutate({ id: k.id, enabled })}
+          label={tf('channels.enableKeyAria', { n: i + 1 })}
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      header: <span className="block pr-2.5 text-right">{t('table.actions')}</span>,
+      headerClassName: 'w-16',
+      cell: (k, i) => (
+        <div className="flex justify-end">
+          <IconButton
+            label={tf('channels.deleteKeyAria', { n: i + 1 })}
+            danger
+            onClick={() => onDeleteKey(k.id, tf('channels.deleteKeyLabel', { n: i + 1 }))}
+          >
+            <Trash2 size={13} />
+          </IconButton>
+        </div>
+      ),
+    },
   ]
 
-  if (detail.isPending) return <Card className="eg-card-fluid"><SkeletonRows rows={3} /></Card>
-  if (detail.isError) return <Card className="p-4"><ErrorText>{errorMessage(detail.error)}</ErrorText></Card>
+  if (detail.isPending)
+    return (
+      <Card className="eg-card-fluid">
+        <SkeletonRows rows={3} />
+      </Card>
+    )
+  if (detail.isError)
+    return (
+      <Card className="p-4">
+        <ErrorText>{errorMessage(detail.error)}</ErrorText>
+      </Card>
+    )
 
   return (
     <Card className="eg-expand-in">
@@ -377,16 +578,23 @@ function KeysPanel({ channelId, onDeleteKey }: { channelId: number; onDeleteKey:
         <div className="mb-2 text-xs font-medium text-muted-foreground">{t('channels.import.title')}</div>
         <Textarea rows={3} value={keysText} onChange={(e) => setKeysText(e.target.value)} placeholder={'sk-xxxxxxx\nsk-yyyyyyy'} />
         <div className="mt-2 flex items-center gap-3">
-          <Button size="sm" loading={addKeys.isPending} disabled={!keysText.trim()} onClick={() => addKeys.mutate(
-            { channelId, keys: keysText },
-            {
-              onSuccess: (resp) => {
-                const result = keyImportMessage(resp)
-                notify[result.tone](result.text)
-                setKeysText('')
-              }
-            },
-          )}>
+          <Button
+            size="sm"
+            loading={addKeys.isPending}
+            disabled={!keysText.trim()}
+            onClick={() =>
+              addKeys.mutate(
+                { channelId, keys: keysText },
+                {
+                  onSuccess: (resp) => {
+                    const result = keyImportMessage(resp)
+                    notify[result.tone](result.text)
+                    setKeysText('')
+                  },
+                },
+              )
+            }
+          >
             {t('channels.import.button')}
           </Button>
         </div>
@@ -398,7 +606,17 @@ function KeysPanel({ channelId, onDeleteKey }: { channelId: number; onDeleteKey:
 // 新建/编辑渠道弹窗：预设模式只开放模型列表 / API 地址 / API 密钥三项，其余由预设决定；
 // 名称、上游协议、优先级 / 权重 / 超时、模型映射只在「切换为自定义」后出现（T91）。
 /** key 的每分钟请求上限：失焦或回车提交，0 表示不限。 */
-function KeyRpmInput({ value, disabled, label, onCommit }: { value: number; disabled: boolean; label: string; onCommit: (value: number) => void }) {
+function KeyRpmInput({
+  value,
+  disabled,
+  label,
+  onCommit,
+}: {
+  value: number
+  disabled: boolean
+  label: string
+  onCommit: (value: number) => void
+}) {
   // React Aria 在失焦 / 回车时先夹取并回调 onChange，再轮到这里的 onBlur / onKeyDown，所以用 ref 读最新草稿
   const draftRef = useRef<number | null>(value)
   const [draft, setDraft] = useState<number | null>(value)
@@ -465,10 +683,18 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     .object({
       presetId: z.string(),
       name: z.string(),
-      baseUrl: z.string().trim().refine((value) => {
-        if (!/^https?:\/\//.test(value)) return false
-        try { new URL(value); return true } catch { return false }
-      }, t('channels.form.urlInvalid')),
+      baseUrl: z
+        .string()
+        .trim()
+        .refine((value) => {
+          if (!/^https?:\/\//.test(value)) return false
+          try {
+            new URL(value)
+            return true
+          } catch {
+            return false
+          }
+        }, t('channels.form.urlInvalid')),
       keysText: z.string(),
       supportsResponses: z.boolean(),
       supportsAnthropic: z.boolean(),
@@ -524,26 +750,29 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   // 预设渠道的价格由内置目录兜底：编辑时用服务端算好的生效价格（覆盖 → 全局默认 → 目录），
   // 新建时还没有渠道记录，只能按目录预览当前填写的模型。
   const typedModels = splitLines(models).map((model) => watch('mapping')[model] || model)
-  const catalogPrices: EffectivePrice[] = presetMode && usagePrices.data
-    ? Array.from(new Set(typedModels)).flatMap((model) => {
-      const entry = usagePrices.data?.catalog?.entries.find((item) => item.preset_id === presetId && item.model === model)
-      return entry ? [{
-        model,
-        input_micros_per_million: entry.input_micros_per_million,
-        output_micros_per_million: entry.output_micros_per_million,
-        cache_read_micros_per_million: entry.cache_read_micros_per_million ?? 0,
-        cache_write_micros_per_million: entry.cache_write_micros_per_million ?? 0,
-        source: 'catalog' as const,
-        source_url: entry.source_url,
-      }] : []
-    })
-    : []
+  const catalogPrices: EffectivePrice[] =
+    presetMode && usagePrices.data
+      ? Array.from(new Set(typedModels)).flatMap((model) => {
+          const entry = usagePrices.data?.catalog?.entries.find((item) => item.preset_id === presetId && item.model === model)
+          return entry
+            ? [
+                {
+                  model,
+                  input_micros_per_million: entry.input_micros_per_million,
+                  output_micros_per_million: entry.output_micros_per_million,
+                  cache_read_micros_per_million: entry.cache_read_micros_per_million ?? 0,
+                  cache_write_micros_per_million: entry.cache_write_micros_per_million ?? 0,
+                  source: 'catalog' as const,
+                  source_url: entry.source_url,
+                },
+              ]
+            : []
+        })
+      : []
   // 编辑时服务端价格只覆盖已保存的模型；刚在文本框里新增的模型直接按目录预览
   const serverPrices = channelDetail.data?.prices ?? []
   const knownModels = new Set(serverPrices.map((item) => item.model))
-  const priceRows = channel
-    ? [...serverPrices, ...catalogPrices.filter((item) => !knownModels.has(item.model))]
-    : catalogPrices
+  const priceRows = channel ? [...serverPrices, ...catalogPrices.filter((item) => !knownModels.has(item.model))] : catalogPrices
 
   const applyPreset = (id: string) => {
     setValue('presetId', id, { shouldDirty: true })
@@ -568,13 +797,16 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       onClose()
       return
     }
-    addKeys.mutate({ channelId: channelID, keys }, {
-      onSuccess: (resp) => {
-        const result = keyImportMessage(resp)
-        notify[result.tone](result.text)
-        onClose()
+    addKeys.mutate(
+      { channelId: channelID, keys },
+      {
+        onSuccess: (resp) => {
+          const result = keyImportMessage(resp)
+          notify[result.tone](result.text)
+          onClose()
+        },
       },
-    })
+    )
   }
 
   const onSubmit = handleSubmit(
@@ -584,9 +816,13 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       if (values.firstTokenSec != null) timeouts.first_token_sec = values.firstTokenSec
       if (values.overallSec != null) timeouts.overall_sec = values.overallSec
       const currentPreset = findChannelPreset(values.presetId)
-      const finalName = currentPreset && !channel
-        ? uniquePresetName(currentPreset.defaultName, (channels.data?.items ?? []).map((item) => item.name))
-        : values.name
+      const finalName =
+        currentPreset && !channel
+          ? uniquePresetName(
+              currentPreset.defaultName,
+              (channels.data?.items ?? []).map((item) => item.name),
+            )
+          : values.name
       save.mutate(
         {
           id: channel?.id,
@@ -635,27 +871,33 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       wide
       footer={
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={close}>{t('common.cancel')}</Button>
-          <Button type="submit" form={formID} loading={save.isPending} disabled={createdChannelID != null}>{t('common.save')}</Button>
+          <Button type="button" variant="outline" onClick={close}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" form={formID} loading={save.isPending} disabled={createdChannelID != null}>
+            {t('common.save')}
+          </Button>
         </div>
       }
     >
       <form id={formID} onSubmit={onSubmit} className="space-y-[var(--eg-control-gap)]" noValidate>
         {/* 提交错误放弹窗正文顶部：打开即见，不藏在「保存」按钮上方 */}
-        {save.isError && !(errorCode(save.error) === 'channel_name_taken' && !presetMode)
-          ? <Alert tone="danger">{errorMessage(save.error)}</Alert>
-          : addKeys.isError
-            ? (
-              <Alert
-                tone="danger"
-                action={createdChannelID != null
-                  ? <Button size="sm" variant="outline" loading={addKeys.isPending} onClick={() => importKeys(createdChannelID)}>{t('channels.form.retryImport')}</Button>
-                  : undefined}
-              >
-                {tf('channels.form.keyImportFailed', { message: errorMessage(addKeys.error) })}
-              </Alert>
-            )
-            : null}
+        {save.isError && !(errorCode(save.error) === 'channel_name_taken' && !presetMode) ? (
+          <Alert tone="danger">{errorMessage(save.error)}</Alert>
+        ) : addKeys.isError ? (
+          <Alert
+            tone="danger"
+            action={
+              createdChannelID != null ? (
+                <Button size="sm" variant="outline" loading={addKeys.isPending} onClick={() => importKeys(createdChannelID)}>
+                  {t('channels.form.retryImport')}
+                </Button>
+              ) : undefined
+            }
+          >
+            {tf('channels.form.keyImportFailed', { message: errorMessage(addKeys.error) })}
+          </Alert>
+        ) : null}
         <div className="space-y-2">
           <Field label={t('channels.form.preset')} hint={t('channels.form.presetHint')}>
             <Select
@@ -671,16 +913,18 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             <Alert tone={preset.warningKey ? 'warning' : 'neutral'}>
               <div>{t(preset.descKey)}</div>
               <div className="mt-1 font-mono text-[11px] opacity-80">{preset.baseUrl}</div>
-              {preset.warningKey && (
-                <div className="mt-1.5 font-medium">{t(preset.warningKey)}</div>
-              )}
+              {preset.warningKey && <div className="mt-1.5 font-medium">{t(preset.warningKey)}</div>}
             </Alert>
           )}
         </div>
         {presetMode && (
           <Alert
             tone="neutral"
-            action={<Button type="button" size="sm" variant="ghost" onClick={switchToCustom}>{t('channels.form.switchToCustom')}</Button>}
+            action={
+              <Button type="button" size="sm" variant="ghost" onClick={switchToCustom}>
+                {t('channels.form.switchToCustom')}
+              </Button>
+            }
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-muted-foreground">{t('channels.form.protocolReadonly')}</span>
@@ -692,9 +936,24 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           </Alert>
         )}
         {!presetMode && (
-          <Field label={t('channels.form.name')} error={formState.errors.name?.message}><Input {...register('name')} placeholder="openai-main" /></Field>
+          <Field label={t('channels.form.name')} error={formState.errors.name?.message}>
+            <Input {...register('name')} placeholder="openai-main" />
+          </Field>
         )}
-        <Field label="Base URL" hint={tf('channels.form.baseUrlHint', { paths: [supportsAnthropic ? '/v1/messages' : '', supportsResponses ? '/responses' : '', supportsGemini ? '/v1beta/models/{model}' : '', '/chat/completions'].filter(Boolean).join(', ') })} error={formState.errors.baseUrl?.message}>
+        <Field
+          label="Base URL"
+          hint={tf('channels.form.baseUrlHint', {
+            paths: [
+              supportsAnthropic ? '/v1/messages' : '',
+              supportsResponses ? '/responses' : '',
+              supportsGemini ? '/v1beta/models/{model}' : '',
+              '/chat/completions',
+            ]
+              .filter(Boolean)
+              .join(', '),
+          })}
+          error={formState.errors.baseUrl?.message}
+        >
           <Input {...register('baseUrl')} placeholder="https://api.openai.com/v1" />
         </Field>
         {!channel && (
@@ -741,20 +1000,65 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
         )}
         {!presetMode && (
           <div className="eg-grid eg-grid-auto-wide">
-            <NumberFormField control={control} name="priority" label={t('channels.form.priority')} hint={t('channels.form.priorityHint')} minValue={-1000} maxValue={1000} step={1} />
-            <NumberFormField control={control} name="weight" label={t('channels.form.weight')} hint={t('channels.form.weightHint')} minValue={1} maxValue={10000} step={1} />
+            <NumberFormField
+              control={control}
+              name="priority"
+              label={t('channels.form.priority')}
+              hint={t('channels.form.priorityHint')}
+              minValue={-1000}
+              maxValue={1000}
+              step={1}
+            />
+            <NumberFormField
+              control={control}
+              name="weight"
+              label={t('channels.form.weight')}
+              hint={t('channels.form.weightHint')}
+              minValue={1}
+              maxValue={10000}
+              step={1}
+            />
           </div>
         )}
         {!presetMode && (
           <div className="eg-grid eg-grid-auto-wide">
-            <NumberFormField control={control} name="connectSec" label={t('channels.form.connectTimeout')} hint={t('channels.form.connectTimeoutHint')} minValue={1} maxValue={300} step={1} placeholder={t('common.blankPlaceholder')} />
-            <NumberFormField control={control} name="firstTokenSec" label={t('channels.form.firstTokenTimeout')} hint={t('channels.form.firstTokenTimeoutHint')} minValue={1} maxValue={3600} step={1} placeholder={t('common.blankPlaceholder')} />
-            <NumberFormField control={control} name="overallSec" label={t('channels.form.overallTimeout')} hint={t('channels.form.overallTimeoutHint')} minValue={1} maxValue={86400} step={1} placeholder={t('common.blankPlaceholder')} />
+            <NumberFormField
+              control={control}
+              name="connectSec"
+              label={t('channels.form.connectTimeout')}
+              hint={t('channels.form.connectTimeoutHint')}
+              minValue={1}
+              maxValue={300}
+              step={1}
+              placeholder={t('common.blankPlaceholder')}
+            />
+            <NumberFormField
+              control={control}
+              name="firstTokenSec"
+              label={t('channels.form.firstTokenTimeout')}
+              hint={t('channels.form.firstTokenTimeoutHint')}
+              minValue={1}
+              maxValue={3600}
+              step={1}
+              placeholder={t('common.blankPlaceholder')}
+            />
+            <NumberFormField
+              control={control}
+              name="overallSec"
+              label={t('channels.form.overallTimeout')}
+              hint={t('channels.form.overallTimeoutHint')}
+              minValue={1}
+              maxValue={86400}
+              step={1}
+              placeholder={t('common.blankPlaceholder')}
+            />
           </div>
         )}
         <div className="space-y-2">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <label htmlFor={modelsId} className="text-sm font-medium text-foreground-soft">{t('channels.form.models')}</label>
+            <label htmlFor={modelsId} className="text-sm font-medium text-foreground-soft">
+              {t('channels.form.models')}
+            </label>
             <ModelPicker
               open={showModelPicker}
               onOpenChange={(next) => {
@@ -763,7 +1067,12 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
                 preview.reset()
               }}
               trigger={
-                <Tooltip side="bottom" content={!channel ? t('channels.form.fetchUnavailable') : channel.key_count === 0 ? t('channels.form.fetchNeedKey') : undefined}>
+                <Tooltip
+                  side="bottom"
+                  content={
+                    !channel ? t('channels.form.fetchUnavailable') : channel.key_count === 0 ? t('channels.form.fetchNeedKey') : undefined
+                  }
+                >
                   <Button
                     type="button"
                     size="sm"
@@ -794,7 +1103,12 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
               loading={preview.isPending}
               error={preview.isError ? describeError(preview.error, t('channels.form.fetchFailedTitle')).summary : undefined}
               onApply={(selected, mode, withPrices) => {
-                const next = applyModelSelection(splitLines(models), selected, mode, (preview.data?.items ?? []).map((item) => item.public_model))
+                const next = applyModelSelection(
+                  splitLines(models),
+                  selected,
+                  mode,
+                  (preview.data?.items ?? []).map((item) => item.public_model),
+                )
                 setValue('models', next.join('\n'), { shouldDirty: true })
                 // 上游目录声明了价格时勾选"同时写入价格覆盖"，就把价格固化成渠道覆盖，之后目录变动不影响计费
                 if (withPrices && channel) {
@@ -837,7 +1151,9 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
               <div className="text-xs text-subtle">{t('channels.form.pricesHint')}</div>
             </div>
             {channel && channelDetail.isPending ? (
-              <div className="flex justify-center py-3"><Spinner /></div>
+              <div className="flex justify-center py-3">
+                <Spinner />
+              </div>
             ) : priceRows.length > 0 ? (
               <PriceTable prices={priceRows} />
             ) : (
@@ -845,12 +1161,17 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             )}
           </div>
         )}
-        {!presetMode && <ModelMappingEditor value={watch('mapping')} onChange={(next) => setValue('mapping', next, { shouldDirty: true })} />}
+        {!presetMode && (
+          <ModelMappingEditor value={watch('mapping')} onChange={(next) => setValue('mapping', next, { shouldDirty: true })} />
+        )}
       </form>
       {guard.dialog}
     </Dialog>
   )
 }
 function splitLines(text: string): string[] {
-  return text.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
+  return text
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean)
 }

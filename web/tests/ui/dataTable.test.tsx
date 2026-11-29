@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ColumnVisibilityState } from '@tanstack/react-table'
 import { DataTable, DataTableColumnToggle, type DataTableColumn } from '../../src/components/ui-ext'
@@ -18,57 +19,81 @@ const columns: DataTableColumn<Row>[] = [
 ]
 
 const cellText = (header: string) => screen.getByRole('columnheader', { name: header })
-const rowOrder = () => screen.getAllByRole('row').slice(1).map((row) => (row.textContent?.startsWith('beta') ? 'beta' : 'alpha'))
+const rowOrder = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => (row.textContent?.startsWith('beta') ? 'beta' : 'alpha'))
 
 describe('DataTable (TanStack Table)', () => {
   it('表头点击排序：降 / 升 / 取消，th 带 aria-sort', async () => {
+    const user = userEvent.setup()
     render(<DataTable columns={columns} rows={rows} rowKey={(row) => row.id} />)
     expect(rowOrder()).toEqual(['beta', 'alpha'])
-    fireEvent.click(screen.getByRole('button', { name: '耗时' }))
+    await user.click(screen.getByRole('button', { name: '耗时' }))
     // 数值列首次点击按 TanStack 惯例先降序；状态经 store 发布后下一拍生效
     await waitFor(() => expect(cellText('耗时').getAttribute('aria-sort')).toBe('descending'))
     expect(rowOrder()).toEqual(['beta', 'alpha'])
-    fireEvent.click(screen.getByRole('button', { name: '耗时' }))
+    await user.click(screen.getByRole('button', { name: '耗时' }))
     await waitFor(() => expect(cellText('耗时').getAttribute('aria-sort')).toBe('ascending'))
     expect(rowOrder()).toEqual(['alpha', 'beta'])
-    fireEvent.click(screen.getByRole('button', { name: '耗时' }))
+    await user.click(screen.getByRole('button', { name: '耗时' }))
     await waitFor(() => expect(cellText('耗时').getAttribute('aria-sort')).toBeNull())
     expect(rowOrder()).toEqual(['beta', 'alpha'])
   })
 
   it('列显隐菜单：取消勾选后该列从表头与单元格消失，再勾选恢复', async () => {
+    const user = userEvent.setup()
     function Harness() {
       const [visibility, setVisibility] = useState<ColumnVisibilityState>({})
       return (
         <>
           <DataTableColumnToggle columns={columns} visibility={visibility} onChange={setVisibility} label="列" />
-          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} columnVisibility={visibility} onColumnVisibilityChange={setVisibility} />
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row.id}
+            columnVisibility={visibility}
+            onColumnVisibilityChange={setVisibility}
+          />
         </>
       )
     }
     render(<Harness />)
     expect(screen.getByRole('columnheader', { name: '备注' })).toBeTruthy()
     const trigger = screen.getByRole('button', { name: '列' })
-    fireEvent.click(trigger)
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    await user.click(trigger)
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
     const item = await screen.findByRole('menuitemcheckbox', { name: '耗时' })
     expect(item.getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(item)
+    await user.click(item)
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: '耗时' })).toBeNull())
     expect(screen.queryByText('40')).toBeNull()
     // 不可隐藏的列不在菜单里
     expect(screen.queryByRole('menuitemcheckbox', { name: '名称' })).toBeNull()
   })
 
-  it('行可点击且键盘可达：Enter / 空格触发，行是 Tab 停靠点', () => {
+  it('行可点击且键盘可达：Enter / 空格触发，行是 Tab 停靠点', async () => {
+    const user = userEvent.setup()
     const onRowClick = vi.fn()
-    render(<DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={onRowClick} rowProps={() => ({ 'aria-haspopup': 'dialog' })} />)
+    render(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        onRowClick={onRowClick}
+        rowProps={() => ({ 'aria-haspopup': 'dialog' })}
+      />,
+    )
     const first = screen.getAllByRole('row')[1]
     expect(first.getAttribute('tabindex')).toBe('0')
     expect(first.getAttribute('aria-haspopup')).toBe('dialog')
-    fireEvent.click(first)
-    fireEvent.keyDown(first, { key: 'Enter' })
-    fireEvent.keyDown(first, { key: ' ' })
+    await user.click(first)
+    first.focus()
+    await user.keyboard('{Enter}')
+    first.focus()
+    await user.keyboard(' ')
     expect(onRowClick).toHaveBeenCalledTimes(3)
     expect(onRowClick.mock.calls[0][0]).toEqual(rows[0])
   })

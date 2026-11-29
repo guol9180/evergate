@@ -31,7 +31,10 @@ const username = process.env.EG_AUDIT_USER || 'admin'
 let password = process.env.EG_AUDIT_PASSWORD || 'admin123'
 const nextPassword = process.env.EG_AUDIT_NEW_PASSWORD
 const widths = widthArg
-  ? widthArg.split(',').map((value) => Number(value.trim())).filter((value) => Number.isFinite(value) && value > 0)
+  ? widthArg
+      .split(',')
+      .map((value) => Number(value.trim()))
+      .filter((value) => Number.isFinite(value) && value > 0)
   : [360, 390, 768, 1024, 1280, 1440, 1600, 1920, 2560]
 const screenshotWidths = new Set([390, 768, 907, 1280, 1440, 1920])
 const pages = ['/', '/channels', '/tokens', '/logs', '/playground', '/usage', '/settings']
@@ -50,15 +53,19 @@ try {
 
   const chromePort = await freePort()
   profileDir = await mkdtemp(path.join(os.tmpdir(), 'evergate-layout-audit-'))
-  chromeProcess = spawn(chrome, [
-    '--headless=new',
-    `--remote-debugging-port=${chromePort}`,
-    `--user-data-dir=${profileDir}`,
-    '--no-first-run',
-    '--disable-gpu',
-    '--no-sandbox',
-    'about:blank',
-  ], { stdio: 'ignore', windowsHide: true })
+  chromeProcess = spawn(
+    chrome,
+    [
+      '--headless=new',
+      `--remote-debugging-port=${chromePort}`,
+      `--user-data-dir=${profileDir}`,
+      '--no-first-run',
+      '--disable-gpu',
+      '--no-sandbox',
+      'about:blank',
+    ],
+    { stdio: 'ignore', windowsHide: true },
+  )
 
   const target = await waitForTarget(chromePort)
   cdp = await connectCDP(target.webSocketDebuggerUrl)
@@ -81,7 +88,10 @@ try {
   const failures = []
   for (const width of widths) {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width, height: 900, deviceScaleFactor: 1, mobile: width < 768,
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: width < 768,
     })
     for (const route of pages) {
       const loaded = cdp.waitEvent('Page.loadEventFired')
@@ -89,7 +99,9 @@ try {
       await loaded
       // 懒加载路由（Usage）与数据请求需要时间：轮询 main 有内容后再测，避免把骨架屏当成通过
       for (let attempt = 0; attempt < 12; attempt++) {
-        const ready = await evaluate(`(() => { const main = document.querySelector('main'); return !!main && main.innerText.trim().length > 30 })()`)
+        const ready = await evaluate(
+          `(() => { const main = document.querySelector('main'); return !!main && main.innerText.trim().length > 30 })()`,
+        )
         if (ready) break
         await new Promise((resolve) => setTimeout(resolve, 200))
       }
@@ -163,10 +175,7 @@ try {
   chromeProcess?.kill()
   mockServer?.close()
   if (chromeProcess && chromeProcess.exitCode === null) {
-    await Promise.race([
-      once(chromeProcess, 'exit'),
-      new Promise((resolve) => setTimeout(resolve, 2000)),
-    ])
+    await Promise.race([once(chromeProcess, 'exit'), new Promise((resolve) => setTimeout(resolve, 2000))])
   }
   if (profileDir) {
     for (let i = 0; i < 10; i++) {
@@ -214,12 +223,14 @@ async function seedData(cookie) {
   mockServer = http.createServer((req, res) => {
     req.resume()
     res.writeHead(200, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify({
-      id: 'chatcmpl-layout-audit',
-      object: 'chat.completion',
-      choices: [{ index: 0, message: { role: 'assistant', content: 'layout audit' }, finish_reason: 'stop' }],
-      usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 },
-    }))
+    res.end(
+      JSON.stringify({
+        id: 'chatcmpl-layout-audit',
+        object: 'chat.completion',
+        choices: [{ index: 0, message: { role: 'assistant', content: 'layout audit' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 },
+      }),
+    )
   })
   await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve))
   const mockURL = `http://127.0.0.1:${mockServer.address().port}`

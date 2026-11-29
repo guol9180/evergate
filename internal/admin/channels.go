@@ -436,6 +436,57 @@ func (a *API) deleteChannel(c *gin.Context) {
 	ok(c, gin.H{"deleted": true})
 }
 
+// reorderChannels 按给定顺序重排渠道优先级：列表第 i 个渠道的 priority 写成 (i+1)*10（越小越优先）。
+// 只改变相对顺序、不碰其他列；ids 必须恰好覆盖当前全部渠道，防止用截断的列表把没列出的渠道排到末尾。
+func (a *API) reorderChannels(c *gin.Context) {
+	var req struct {
+		IDs []int64 `json:"ids" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "invalid_param", "参数错误")
+		return
+	}
+	var existing []int64
+	if err := a.opt.DB.Model(&store.Channel{}).Order("id asc").Pluck("id", &existing).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "reorder_failed", "读取渠道失败")
+		return
+	}
+	if len(existing) != len(req.IDs) {
+		fail(c, http.StatusBadRequest, "invalid_param", "渠道列表已变化，请刷新后重试")
+		return
+	}
+	seen := make(map[int64]bool, len(req.IDs))
+	priority := make(map[int64]int, len(req.IDs))
+	for i, id := range req.IDs {
+		if seen[id] {
+			fail(c, http.StatusBadRequest, "invalid_param", "渠道 id 重复")
+			return
+		}
+		seen[id] = true
+		priority[id] = (i + 1) * 10
+	}
+	for _, id := range existing {
+		if !seen[id] {
+			fail(c, http.StatusBadRequest, "invalid_param", "渠道列表已变化，请刷新后重试")
+			return
+		}
+	}
+	err := a.opt.DB.Transaction(func(tx *gorm.DB) error {
+		for _, id := range req.IDs {
+			res := tx.Model(&store.Channel{}).Where("id = ?", id).Updates(map[string]any{"priority": priority[id], "updated_at": time.Now().UTC()})
+			if res.Error != nil {
+				return res.Error
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "reorder_failed", "保存排序失败")
+		return
+	}
+	ok(c, gin.H{"reordered": len(req.IDs)})
+}
+
 func (a *API) toggleChannel(c *gin.Context) {
 	ch, found := a.loadChannel(c)
 	if !found {

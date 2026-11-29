@@ -1,7 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, jsonBody } from './client'
 import { withBasePath } from '../lib/runtime'
-import type { AdminInfo, AlertRecord, AlertsPayload, AlertSetting, AuditLog, BackupsPayload, ChannelCatalogDiff, Channel, ChannelDetail, ChannelTimeouts, EffectivePrice, ConfigImportResult, LogModelFacet, LogStats, LogsPage, ModelCatalogItem, ModelFallback, ModelPreview, SetupStatus, SystemSettings, SystemSettingsResponse, SystemSettingsValues, TestAllItem, TestResult, Token, UpdateJob, UpdateProgress, UpdateStatus, UsagePrices, UsageReport } from './types'
+import type {
+  AdminInfo,
+  AlertRecord,
+  AlertsPayload,
+  AlertSetting,
+  AuditLog,
+  BackupsPayload,
+  ChannelCatalogDiff,
+  Channel,
+  ChannelDetail,
+  ChannelTimeouts,
+  EffectivePrice,
+  ConfigImportResult,
+  LogModelFacet,
+  LogStats,
+  LogsPage,
+  ModelCatalogItem,
+  ModelFallback,
+  ModelPreview,
+  SetupStatus,
+  SystemSettings,
+  SystemSettingsResponse,
+  SystemSettingsValues,
+  TestAllItem,
+  TestResult,
+  Token,
+  UpdateJob,
+  UpdateProgress,
+  UpdateStatus,
+  UsagePrices,
+  UsageReport,
+} from './types'
 
 // ---------- 会话 ----------
 export function useMe() {
@@ -15,8 +46,7 @@ export function useMe() {
 
 export function useLogin() {
   return useMutation({
-    mutationFn: (data: { username: string; password: string }) =>
-      api<AdminInfo>('/admin/api/auth/login', jsonBody(data)),
+    mutationFn: (data: { username: string; password: string }) => api<AdminInfo>('/admin/api/auth/login', jsonBody(data)),
     // 登录页在表单顶部内联展示错误，不走全局 Toast
     meta: { silentError: true },
   })
@@ -212,9 +242,7 @@ export function useChangePassword() {
     meta: { silentError: true },
     onSuccess: () => {
       // 路由守卫读取 ['me'] 缓存；必须同步清除强制改密标记，否则成功后会被旧缓存弹回改密页。
-      qc.setQueryData<AdminInfo>(['me'], (current) =>
-        current ? { ...current, must_change_password: false } : current,
-      )
+      qc.setQueryData<AdminInfo>(['me'], (current) => (current ? { ...current, must_change_password: false } : current))
     },
   })
 }
@@ -250,6 +278,15 @@ export interface ChannelSaveInput {
   supports_anthropic?: boolean
   supports_gemini?: boolean
   timeout_config?: ChannelTimeouts
+}
+
+/** 渠道拖拽排序：服务端按给定顺序以 10 为步长重写 priority（越小越优先），其他列不动 */
+export function useReorderChannels() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[]) => api<{ reordered: number }>('/admin/api/channels/reorder', jsonBody({ ids })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['channels'] }),
+  })
 }
 
 export function useSaveChannel() {
@@ -324,7 +361,10 @@ export function useBatchAddKeys({ silentError = false }: { silentError?: boolean
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: { channelId: number; keys: string }) =>
-      api<{ added: number; duplicates?: number; invalid?: number }>(`/admin/api/channels/${data.channelId}/keys`, jsonBody({ keys: data.keys })),
+      api<{ added: number; duplicates?: number; invalid?: number }>(
+        `/admin/api/channels/${data.channelId}/keys`,
+        jsonBody({ keys: data.keys }),
+      ),
     meta: silentError ? { silentError: true } : undefined,
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: ['channels'] })
@@ -355,8 +395,7 @@ export function useUpdateKey() {
 export function useDeleteKey() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: { id: number; channelId: number }) =>
-      api<{ deleted: boolean }>(`/admin/api/keys/${data.id}`, { method: 'DELETE' }),
+    mutationFn: (data: { id: number; channelId: number }) => api<{ deleted: boolean }>(`/admin/api/keys/${data.id}`, { method: 'DELETE' }),
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: ['channel', vars.channelId] })
       qc.invalidateQueries({ queryKey: ['channels'] })
@@ -576,8 +615,7 @@ export interface PriceFields {
 export function useSetDefaultPrice() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: PriceFields) =>
-      api<UsagePrices>('/admin/api/usage/prices/default', { method: 'PUT', body: JSON.stringify(data) }),
+    mutationFn: (data: PriceFields) => api<UsagePrices>('/admin/api/usage/prices/default', { method: 'PUT', body: JSON.stringify(data) }),
     onSuccess: (data) => qc.setQueryData(['usage-prices'], data),
   })
 }
@@ -589,8 +627,7 @@ export function useApplyPresetPrice() {
     mutationFn: (channelId: number) =>
       api<{ created: number; prices: EffectivePrice[] }>(`/admin/api/channels/${channelId}/prices/apply-preset`, { method: 'POST' }),
     onSuccess: (data, channelId) => {
-      qc.setQueryData<ChannelDetail>(['channel', channelId], (current) =>
-        current ? { ...current, prices: data.prices } : current)
+      qc.setQueryData<ChannelDetail>(['channel', channelId], (current) => (current ? { ...current, prices: data.prices } : current))
       void qc.invalidateQueries({ queryKey: ['usage-prices'] })
     },
   })
@@ -612,8 +649,7 @@ export function useUpsertPriceOverride() {
 export function useDeletePriceOverride() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) =>
-      api<UsagePrices>(`/admin/api/usage/prices/overrides/${id}`, { method: 'DELETE' }),
+    mutationFn: (id: number) => api<UsagePrices>(`/admin/api/usage/prices/overrides/${id}`, { method: 'DELETE' }),
     onSuccess: (data) => qc.setQueryData(['usage-prices'], data),
   })
 }

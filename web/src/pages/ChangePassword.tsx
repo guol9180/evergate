@@ -25,7 +25,10 @@ export default function ChangePassword() {
       confirm: z.string(),
     })
     .refine((values) => values.new_password === values.confirm, { message: t('changePassword.mismatch'), path: ['confirm'] })
-  const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { old_password: '', new_password: '', confirm: '' } })
+  const form = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { old_password: '', new_password: '', confirm: '' },
+  })
   const { register, handleSubmit, formState, setFocus } = form
 
   const onSubmit = handleSubmit(
@@ -47,7 +50,7 @@ export default function ChangePassword() {
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {change.isError && <Alert tone="danger">{errorMessage(change.error)}</Alert>}
         <Field label={t('changePassword.old')}>
-          <Input type="password" {...register('old_password')} autoComplete="current-password" autoFocus />
+          <Input type="password" {...register('old_password')} autoComplete="current-password" />
         </Field>
         <Field label={t('changePassword.new')} error={formState.errors.new_password?.message}>
           <Input type="password" {...register('new_password')} autoComplete="new-password" />

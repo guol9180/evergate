@@ -22,10 +22,11 @@ export default function BackupCard() {
   const [error, setError] = useState('')
   const [staged, setStaged] = useState('')
 
-  const onCreate = () => create.mutate(undefined, {
-    onSuccess: (resp) => notify.success(tf('backups.created', { name: resp.name })),
-    onError: (err) => setError(errorMessage(err)),
-  })
+  const onCreate = () =>
+    create.mutate(undefined, {
+      onSuccess: (resp) => notify.success(tf('backups.created', { name: resp.name })),
+      onError: (err) => setError(errorMessage(err)),
+    })
   const onDownload = useCallback(async (name: string) => {
     try {
       await downloadAdminFile(`/admin/api/backups/${encodeURIComponent(name)}`, name)
@@ -52,34 +53,48 @@ export default function BackupCard() {
 
   const items = backups.data?.items ?? []
   const columns: DataTableColumn<BackupInfo>[] = [
-      {
-        id: 'time',
-        header: t('backups.col.time'),
-        sortKey: (item) => item.time,
-        cell: (item) => (
-          <>
-            <div className="text-xs"><TimeText iso={item.time} /></div>
-            <div className="font-mono text-[11px] text-subtle">{item.name}</div>
-          </>
-        ),
-      },
-      { id: 'size', header: t('backups.col.size'), className: 'text-xs text-muted-foreground', sortKey: (item) => item.size, cell: (item) => fmtBytes(item.size) },
-      { id: 'version', header: t('backups.col.version'), className: 'text-xs text-muted-foreground', sortKey: (item) => item.version, cell: (item) => item.version || '—' },
-      {
-        id: 'actions',
-        header: <span className="block pr-2.5 text-right">{t('table.actions')}</span>,
-        headerClassName: 'w-24',
-        cell: (item) => (
-          <div className="flex justify-end gap-1">
-            <IconButton label={t('backups.download')} side="top" onClick={() => void onDownload(item.name)}>
-              <Download size={13} />
-            </IconButton>
-            <IconButton label={t('backups.delete')} side="top" danger onClick={() => setDeleteTarget(item.name)}>
-              <Trash2 size={13} />
-            </IconButton>
+    {
+      id: 'time',
+      header: t('backups.col.time'),
+      sortKey: (item) => item.time,
+      cell: (item) => (
+        <>
+          <div className="text-xs">
+            <TimeText iso={item.time} />
           </div>
-        ),
-      },
+          <div className="font-mono text-[11px] text-subtle">{item.name}</div>
+        </>
+      ),
+    },
+    {
+      id: 'size',
+      header: t('backups.col.size'),
+      className: 'text-xs text-muted-foreground',
+      sortKey: (item) => item.size,
+      cell: (item) => fmtBytes(item.size),
+    },
+    {
+      id: 'version',
+      header: t('backups.col.version'),
+      className: 'text-xs text-muted-foreground',
+      sortKey: (item) => item.version,
+      cell: (item) => item.version || '—',
+    },
+    {
+      id: 'actions',
+      header: <span className="block pr-2.5 text-right">{t('table.actions')}</span>,
+      headerClassName: 'w-24',
+      cell: (item) => (
+        <div className="flex justify-end gap-1">
+          <IconButton label={t('backups.download')} side="top" onClick={() => void onDownload(item.name)}>
+            <Download size={13} />
+          </IconButton>
+          <IconButton label={t('backups.delete')} side="top" danger onClick={() => setDeleteTarget(item.name)}>
+            <Trash2 size={13} />
+          </IconButton>
+        </div>
+      ),
+    },
   ]
   const pending = backups.data?.restart_pending ?? false
 
@@ -121,11 +136,7 @@ export default function BackupCard() {
       ) : backups.isError ? (
         <Alert tone="danger">{errorMessage(backups.error)}</Alert>
       ) : items.length === 0 ? (
-        <Empty
-          icon={<DatabaseBackup size={36} />}
-          title={t('backups.empty')}
-          hint={backups.data?.dir}
-        />
+        <Empty icon={<DatabaseBackup size={36} />} title={t('backups.empty')} hint={backups.data?.dir} />
       ) : (
         <DataTable columns={columns} rows={items} rowKey={(item) => item.name} minWidth={560} />
       )}
@@ -140,10 +151,16 @@ export default function BackupCard() {
         confirmText={t('backups.delete')}
         loading={remove.isPending}
         message={tf('backups.deleteMessage', { name: deleteTarget ?? '' })}
-        onConfirm={() => deleteTarget && remove.mutate(deleteTarget, {
-          onSuccess: () => { notify.success(t('backups.deleted')); setDeleteTarget(null) },
-          onError: (err) => setError(errorMessage(err)),
-        })}
+        onConfirm={() =>
+          deleteTarget &&
+          remove.mutate(deleteTarget, {
+            onSuccess: () => {
+              notify.success(t('backups.deleted'))
+              setDeleteTarget(null)
+            },
+            onError: (err) => setError(errorMessage(err)),
+          })
+        }
         onCancel={() => setDeleteTarget(null)}
       />
       <ConfirmDialog

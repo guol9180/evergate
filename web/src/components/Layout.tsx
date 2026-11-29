@@ -1,7 +1,36 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from './ui/sidebar'
-import { ExternalLink, LayoutDashboard, Waypoints, KeyRound, ScrollText, Settings, LogOut, BarChart3, FlaskConical, UserRound, Sun, Moon, Monitor, Languages } from 'lucide-react'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from './ui/sidebar'
+import {
+  ExternalLink,
+  LayoutDashboard,
+  Waypoints,
+  KeyRound,
+  ScrollText,
+  Settings,
+  LogOut,
+  BarChart3,
+  FlaskConical,
+  UserRound,
+  Sun,
+  Moon,
+  Monitor,
+  Languages,
+} from 'lucide-react'
 import { useLogout, useMe, useUpdateStatus } from '../api/hooks'
 import { ApiError } from '../api/client'
 // 壳层不碰 barrel（会把整套 Radix 原语带进入口 chunk）：只从 ui/shell 与具体实现文件取
@@ -83,7 +112,8 @@ export default function Layout() {
   const localeName = localeEn ? 'locale.en' : 'locale.zh'
   const otherLocaleName = localeEn ? 'locale.zh' : 'locale.en'
   // 导航项与底部操作行共用：悬停走 surface-soft，当前页 brand-subtle（覆盖 shadcn 默认的 sidebar-accent）
-  const menuItemClass = 'h-9 gap-2.5 px-3 text-sm text-muted-foreground hover:bg-surface-soft hover:text-foreground-soft data-active:bg-brand-subtle data-active:text-brand-text [&_svg]:size-4'
+  const menuItemClass =
+    'h-9 gap-2.5 px-3 text-sm text-muted-foreground hover:bg-surface-soft hover:text-foreground-soft data-active:bg-brand-subtle data-active:text-brand-text [&_svg]:size-4'
   // 图标态下文字一律隐藏，由 SidebarMenuButton 的 tooltip 代替
   const labelClass = 'group-data-[collapsible=icon]:hidden'
   const themeLabel = tf('theme.title', { current: t(themeLabelKey[theme]) })
@@ -127,14 +157,24 @@ export default function Layout() {
               <span className="truncate">{me.data?.username}</span>
             </div>
             {update.data?.update_available && (
-              <a href={update.data.release_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-medium text-brand-text hover:underline">
+              <a
+                href={update.data.release_url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1 font-medium text-brand-text hover:underline"
+              >
                 {tf('update.get', { version: String(update.data.latest_version) })} <ExternalLink size={11} aria-hidden="true" />
               </a>
             )}
           </div>
           <SidebarMenu className="group-data-[collapsible=icon]:items-center">
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip={t('locale.switch')} aria-label={tf('locale.aria', { current: t(localeName), next: t(otherLocaleName) })} onClick={() => setLocale(getLocale() === 'en' ? 'zh-CN' : 'en')} className={menuItemClass}>
+              <SidebarMenuButton
+                tooltip={t('locale.switch')}
+                aria-label={tf('locale.aria', { current: t(localeName), next: t(otherLocaleName) })}
+                onClick={() => setLocale(getLocale() === 'en' ? 'zh-CN' : 'en')}
+                className={menuItemClass}
+              >
                 <Languages aria-hidden="true" />
                 <span>{t('locale.label')}</span>
                 <span className={`ml-auto text-subtle ${labelClass}`}>{t(localeName)}</span>
@@ -150,7 +190,12 @@ export default function Layout() {
                     <span className={`ml-auto text-subtle ${labelClass}`}>{t(themeLabelKey[theme])}</span>
                   </DropdownMenuTrigger>
                 </SidebarMenuButton>
-                <DropdownMenuContent side="right" align="start" sideOffset={8} className="z-[60] min-w-36 border border-line bg-surface shadow-lg">
+                <DropdownMenuContent
+                  side="right"
+                  align="start"
+                  sideOffset={8}
+                  className="z-[60] min-w-36 border border-line bg-surface shadow-lg"
+                >
                   <DropdownMenuRadioGroup value={theme} onValueChange={(next) => setThemeState(setTheme(next as Theme))}>
                     {themeOrder.map((item) => (
                       <DropdownMenuRadioItem key={item} value={item} className="text-sm">
@@ -187,7 +232,15 @@ export default function Layout() {
         <div key={location.pathname} className="eg-page eg-page-in">
           <ErrorBoundary scope="route">
             {me.isError && !unauthorized && (
-              <Alert tone="danger" className="mb-[var(--eg-section-gap)]" action={<Button size="sm" variant="outline" onClick={() => void me.refetch()}>{t('common.retry')}</Button>}>
+              <Alert
+                tone="danger"
+                className="mb-[var(--eg-section-gap)]"
+                action={
+                  <Button size="sm" variant="outline" onClick={() => void me.refetch()}>
+                    {t('common.retry')}
+                  </Button>
+                }
+              >
                 {t('session.loadFailed')} {errorMessage(me.error)}
               </Alert>
             )}

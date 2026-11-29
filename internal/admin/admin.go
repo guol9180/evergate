@@ -136,6 +136,7 @@ func (a *API) RegisterRoutes(r gin.IRouter) {
 	session.POST("/channels/:id/toggle", a.toggleChannel)
 	session.POST("/channels/:id/test", a.testChannel)
 	session.POST("/channels/test-all", a.testAllChannels)
+	session.POST("/channels/reorder", a.reorderChannels)
 	session.POST("/channels/:id/models/preview", a.previewChannelModels)
 	session.POST("/channels/:id/catalog/sync", a.syncChannelCatalog)
 	session.POST("/channels/:id/keys", a.batchAddKeys)

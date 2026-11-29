@@ -20,7 +20,9 @@ test('UI source contains no hard-coded Chinese outside the dictionary (T90)', ()
   // 去掉注释后再扫描：注释允许中文，字符串字面量与 JSX 文本必须走 t()/tf()
   const offenders: string[] = []
   for (const file of sourceFiles(join(process.cwd(), 'src'))) {
-    const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/.*$/gm, '$1')
+    const src = readFileSync(file, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:\\])\/\/.*$/gm, '$1')
     src.split('\n').forEach((line, index) => {
       if (CJK.test(line)) offenders.push(`${file}:${index + 1}: ${line.trim().slice(0, 80)}`)
     })

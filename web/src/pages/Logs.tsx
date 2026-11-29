@@ -1,10 +1,30 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { parseAsInteger, parseAsIsoDateTime, parseAsString, useQueryState } from 'nuqs'
 import { endOfDay, startOfDay } from 'date-fns'
 import type { DateRange } from 'react-day-picker'
 import { ArrowRight, ChevronDown, ChevronUp, Download, Filter, RefreshCw, RotateCcw, ScrollText } from 'lucide-react'
 import { buildLogQuery, downloadAdminFile, useChannels, useLogModels, useLogs, useTokens } from '../api/hooks'
-import { Alert, Badge, Button, Card, ContentSwap, CopyButton, Disclosure, Empty, Field, IconButton, LoadError, PageHeader, Pagination, Select, SkeletonRows, StatusBadge, Switch, Tooltip } from '../components/ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  ContentSwap,
+  CopyButton,
+  Disclosure,
+  Empty,
+  Field,
+  IconButton,
+  LoadError,
+  PageHeader,
+  Pagination,
+  Select,
+  SkeletonRows,
+  StatusBadge,
+  Switch,
+  Tooltip,
+} from '../components/ui'
 import { TimeText } from '../components/ui-ext'
 import { DataTable, DataTableColumnToggle, type DataTableColumn, DateRangePicker, Drawer } from '../components/ui-ext'
 import type { ColumnVisibilityState } from '@tanstack/react-table'
@@ -19,6 +39,10 @@ import { colon, t, tf } from '../lib/i18n'
 import { upstreamSummary } from '../lib/upstream'
 
 const AUTO_REFRESH_MS = 5000
+
+// 筛选条件写在 URL 里（可分享、可前进后退）：字符串项空值不写入，页码 / 每页为正整数，自定义区间拆成 from / to 两个 ISO 时间
+// nuqs 2.10 的 hook 只接一个 options 对象：解析器展开进去；history=push 让每次筛选都成为可回退的历史记录
+const url = { history: 'push' as const }
 
 // 日志时间以 UTC 存储；筛选输入用本地日期，提交时转 RFC3339 区间。
 function startOfDayRFC3339(date: Date | undefined): string | undefined {
@@ -55,14 +79,20 @@ type DetailFilter = { channel_id?: string; token_id?: string; model?: string }
 
 export default function Logs() {
   usePageTitle(t('page.logs.title'))
-  const [model, setModel] = useState('')
-  const [status, setStatus] = useState('')
-  const [channelId, setChannelId] = useState('')
-  const [tokenId, setTokenId] = useState('')
-  const [range, setRange] = useState<Range>('')
-  const [custom, setCustom] = useState<DateRange | undefined>(undefined)
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [model, setModel] = useQueryState('model', { ...parseAsString.withDefault(''), ...url })
+  const [status, setStatus] = useQueryState('status', { ...parseAsString.withDefault(''), ...url })
+  const [channelId, setChannelId] = useQueryState('channel', { ...parseAsString.withDefault(''), ...url })
+  const [tokenId, setTokenId] = useQueryState('token', { ...parseAsString.withDefault(''), ...url })
+  const [range, setRange] = useQueryState('range', { ...parseAsString.withDefault(''), ...url })
+  const [customFrom, setCustomFrom] = useQueryState('from', { ...parseAsIsoDateTime, ...url })
+  const [customTo, setCustomTo] = useQueryState('to', { ...parseAsIsoDateTime, ...url })
+  const [page, setPage] = useQueryState('page', { ...parseAsInteger.withDefault(1), ...url })
+  const [pageSize, setPageSize] = useQueryState('size', { ...parseAsInteger.withDefault(20), ...url })
+  const custom: DateRange | undefined = customFrom ? { from: customFrom, to: customTo ?? undefined } : undefined
+  const setCustom = (next: DateRange | undefined) => {
+    void setCustomFrom(next?.from ?? null)
+    void setCustomTo(next?.to ?? null)
+  }
   const [exporting, setExporting] = useState(false)
   const [selected, setSelected] = useState<RequestLog | null>(null)
   const [autoRefresh, setAutoRefresh] = useState(false)
@@ -76,20 +106,37 @@ export default function Logs() {
     status: status || undefined,
     channel_id: channelId || undefined,
     token_id: tokenId || undefined,
-    start: rangeStartRFC3339(range, custom?.from),
+    start: rangeStartRFC3339(range as Range, custom?.from),
     end: range === 'custom' ? endOfDayRFC3339(custom?.to) : undefined,
   }
   const logs = useLogs({ ...filters, page, page_size: pageSize }, autoRefresh ? AUTO_REFRESH_MS : false)
   // 模型候选跟随其他筛选：只列当前范围内真实出现过的模型，用户不必记得精确模型名
-  const modelFacets = useLogModels({ status: filters.status, channel_id: filters.channel_id, token_id: filters.token_id, start: filters.start, end: filters.end })
+  const modelFacets = useLogModels({
+    status: filters.status,
+    channel_id: filters.channel_id,
+    token_id: filters.token_id,
+    start: filters.start,
+    end: filters.end,
+  })
   const modelOptions = modelFacetOptions(modelFacets.data?.items ?? [], model)
 
   const total = logs.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
-  const resetPage = <T,>(setter: (v: T) => void) => (v: T) => { setter(v); setPage(1) }
+  const resetPage =
+    <T,>(setter: (v: T) => void) =>
+    (v: T) => {
+      setter(v)
+      setPage(1)
+    }
   const hasFilters = Boolean(model || status || channelId || tokenId || range)
   const reset = () => {
-    setModel(''); setStatus(''); setChannelId(''); setTokenId(''); setRange(''); setCustom(undefined); setPage(1)
+    setModel('')
+    setStatus('')
+    setChannelId('')
+    setTokenId('')
+    setRange('')
+    setCustom(undefined)
+    setPage(1)
   }
   // 自定义区间由范围日历选择：点在起点之前的日子会重新起算，倒置区间在选择器结构上不可能出现
   const pickCustom = (next: DateRange | undefined) => {
@@ -99,7 +146,11 @@ export default function Logs() {
   // 轮询期间的 isFetching 不算「手动刷新」：只有用户点了按钮才转圈
   const refresh = async () => {
     setRefreshing(true)
-    try { await logs.refetch() } finally { setRefreshing(false) }
+    try {
+      await logs.refetch()
+    } finally {
+      setRefreshing(false)
+    }
   }
   const applyDetailFilter = (patch: DetailFilter) => {
     if (patch.channel_id !== undefined) resetPage(setChannelId)(patch.channel_id)
@@ -120,60 +171,118 @@ export default function Logs() {
   }
 
   const columns: DataTableColumn<RequestLog>[] = [
-      { id: 'time', header: t('table.time'), className: 'whitespace-nowrap text-xs text-muted-foreground', sortKey: (l) => l.created_at, cell: (l) => <TimeText iso={l.created_at} /> },
-      {
-        id: 'model',
-        header: t('table.model'),
-        className: 'font-medium',
-        sortKey: (l) => l.model,
-        cell: (l) => (
-          <>
-            {l.model}
-            {l.original_model && l.original_model !== l.model && <Badge tone="warning" className="ml-2">{tf('logs.originalModel', { model: l.original_model })}</Badge>}
-            {l.source === 'playground' && <Badge tone="brand" className="ml-2">{t('log.source.playground')}</Badge>}
-          </>
-        ),
+    {
+      id: 'time',
+      header: t('table.time'),
+      className: 'whitespace-nowrap text-xs text-muted-foreground',
+      sortKey: (l) => l.created_at,
+      cell: (l) => <TimeText iso={l.created_at} />,
+    },
+    {
+      id: 'model',
+      header: t('table.model'),
+      className: 'font-medium',
+      sortKey: (l) => l.model,
+      cell: (l) => (
+        <>
+          {l.model}
+          {l.original_model && l.original_model !== l.model && (
+            <Badge tone="warning" className="ml-2">
+              {tf('logs.originalModel', { model: l.original_model })}
+            </Badge>
+          )}
+          {l.source === 'playground' && (
+            <Badge tone="brand" className="ml-2">
+              {t('log.source.playground')}
+            </Badge>
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'channel',
+      header: t('table.channel'),
+      className: 'hidden min-[1120px]:table-cell',
+      hideable: true,
+      // 失败请求没有「命中渠道」：列表直接给最后尝试的渠道，不必点开详情
+      cell: (l) => {
+        const last = l.status_code >= 400 ? lastAttempt(l.retry_trace) : null
+        return l.channel_name ? (
+          <span className="text-muted-foreground">{l.channel_name}</span>
+        ) : last?.channel_name ? (
+          <span className="inline-flex items-center gap-1 text-warning-text" title={t('logs.list.lastAttempt')}>
+            <RotateCcw size={12} aria-hidden="true" />
+            {last.channel_name}
+          </span>
+        ) : (
+          '—'
+        )
       },
-      {
-        id: 'channel',
-        header: t('table.channel'),
-        className: 'hidden min-[1120px]:table-cell',
-        hideable: true,
-        // 失败请求没有「命中渠道」：列表直接给最后尝试的渠道，不必点开详情
-        cell: (l) => {
-          const last = l.status_code >= 400 ? lastAttempt(l.retry_trace) : null
-          return l.channel_name
-            ? <span className="text-muted-foreground">{l.channel_name}</span>
-            : last?.channel_name
-              ? <span className="inline-flex items-center gap-1 text-warning-text" title={t('logs.list.lastAttempt')}><RotateCcw size={12} aria-hidden="true" />{last.channel_name}</span>
-              : '—'
-        },
-      },
-      { id: 'status', header: t('table.status'), sortKey: (l) => l.status_code, cell: (l) => <span className={`font-semibold ${statusTone(l.status_code)}`}>{l.status_code}</span> },
-      { id: 'firstToken', header: t('table.firstToken'), className: 'hidden min-[1080px]:table-cell', hideable: true, sortKey: (l) => l.first_token_ms, cell: (l) => fmtMs(l.first_token_ms || undefined) },
-      { id: 'totalMs', header: t('table.totalMs'), sortKey: (l) => l.total_ms, cell: (l) => fmtMs(l.total_ms || undefined) },
-      { id: 'tokens', header: t('table.tokens'), headerTitle: t('table.tokensTitle'), className: 'text-xs text-muted-foreground', sortKey: (l) => l.total_tokens, cell: (l) => `${l.prompt_tokens}/${l.completion_tokens}` },
-      { id: 'cost', header: t('table.cost'), className: 'whitespace-nowrap text-xs', sortKey: (l) => l.cost_micros, cell: (l) => fmtRequestCost(l.cost_micros, l.cost_status) },
-      { id: 'token', header: t('table.token'), className: 'hidden text-xs text-muted-foreground min-[1180px]:table-cell', hideable: true, cell: (l) => l.token_name || '—' },
-      {
-        id: 'retry',
-        header: t('table.retry'),
-        className: 'hidden min-[1240px]:table-cell',
-        hideable: true,
-        sortKey: (l) => l.retry_trace?.length ?? 0,
-        cell: (l) => ((l.retry_trace?.length ?? 0) > 1 ? <Badge tone="warning">{tf('logs.retryCount', { n: l.retry_trace!.length })}</Badge> : '—'),
-      },
-      {
-        // 可见的详情入口：整行点击保留，按钮把事件截住，避免与行点击叠成两次打开
-        id: 'actions',
-        header: t('table.actions'),
-        className: 'w-12 text-right',
-        cell: (l) => (
-          <IconButton label={t('logs.detail.open')} side="top" onClick={(event) => { event.stopPropagation(); setSelected(l) }}>
-            <ScrollText size={14} />
-          </IconButton>
-        ),
-      },
+    },
+    {
+      id: 'status',
+      header: t('table.status'),
+      sortKey: (l) => l.status_code,
+      cell: (l) => <span className={`font-semibold ${statusTone(l.status_code)}`}>{l.status_code}</span>,
+    },
+    {
+      id: 'firstToken',
+      header: t('table.firstToken'),
+      className: 'hidden min-[1080px]:table-cell',
+      hideable: true,
+      sortKey: (l) => l.first_token_ms,
+      cell: (l) => fmtMs(l.first_token_ms || undefined),
+    },
+    { id: 'totalMs', header: t('table.totalMs'), sortKey: (l) => l.total_ms, cell: (l) => fmtMs(l.total_ms || undefined) },
+    {
+      id: 'tokens',
+      header: t('table.tokens'),
+      headerTitle: t('table.tokensTitle'),
+      className: 'text-xs text-muted-foreground',
+      sortKey: (l) => l.total_tokens,
+      cell: (l) => `${l.prompt_tokens}/${l.completion_tokens}`,
+    },
+    {
+      id: 'cost',
+      header: t('table.cost'),
+      className: 'whitespace-nowrap text-xs',
+      sortKey: (l) => l.cost_micros,
+      cell: (l) => fmtRequestCost(l.cost_micros, l.cost_status),
+    },
+    {
+      id: 'token',
+      header: t('table.token'),
+      className: 'hidden text-xs text-muted-foreground min-[1180px]:table-cell',
+      hideable: true,
+      cell: (l) => l.token_name || '—',
+    },
+    {
+      id: 'retry',
+      header: t('table.retry'),
+      className: 'hidden min-[1240px]:table-cell',
+      hideable: true,
+      sortKey: (l) => l.retry_trace?.length ?? 0,
+      cell: (l) =>
+        (l.retry_trace?.length ?? 0) > 1 ? <Badge tone="warning">{tf('logs.retryCount', { n: l.retry_trace!.length })}</Badge> : '—',
+    },
+    {
+      // 可见的详情入口：整行点击保留，按钮把事件截住，避免与行点击叠成两次打开
+      id: 'actions',
+      header: t('table.actions'),
+      className: 'w-12 text-right',
+      cell: (l) => (
+        <IconButton
+          label={t('logs.detail.open')}
+          side="top"
+          onClick={(event) => {
+            event.stopPropagation()
+            setSelected(l)
+          }}
+        >
+          <ScrollText size={14} />
+        </IconButton>
+      ),
+    },
   ]
 
   return (
@@ -181,11 +290,19 @@ export default function Logs() {
       <PageHeader
         title={t('page.logs.title')}
         description={t('page.logs.desc')}
-        actions={(
+        actions={
           <>
-            <DataTableColumnToggle columns={columns} visibility={columnVisibility} onChange={setColumnVisibility} label={t('table.columns')} />
+            <DataTableColumnToggle
+              columns={columns}
+              visibility={columnVisibility}
+              onChange={setColumnVisibility}
+              label={t('table.columns')}
+            />
             <Tooltip side="bottom" content={t('logs.autoRefreshHint')}>
-              <label htmlFor="logs-auto-refresh" className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-xs text-foreground-soft transition-colors hover:bg-surface-soft">
+              <label
+                htmlFor="logs-auto-refresh"
+                className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-xs text-foreground-soft transition-colors hover:bg-surface-soft"
+              >
                 <Switch id="logs-auto-refresh" checked={autoRefresh} onChange={setAutoRefresh} label={t('logs.autoRefresh')} />
                 {t('logs.autoRefresh')}
               </label>
@@ -200,7 +317,7 @@ export default function Logs() {
               {t('common.refresh')}
             </Button>
           </>
-        )}
+        }
       />
       {/* 筛选栏全部可选可重置：模型 / 渠道 / 令牌 / 状态用下拉，时间用快捷范围，不再让用户手敲精确值 */}
       <Card>
@@ -236,7 +353,10 @@ export default function Logs() {
               aria-label={t('logs.filter.channel')}
               options={[
                 { value: '', label: t('logs.filter.allChannels') },
-                ...(channels.data?.items ?? []).map((c) => ({ value: String(c.id), label: `${c.name}${tf('common.idSuffix', { id: c.id })}` })),
+                ...(channels.data?.items ?? []).map((c) => ({
+                  value: String(c.id),
+                  label: `${c.name}${tf('common.idSuffix', { id: c.id })}`,
+                })),
               ]}
             />
           </Field>
@@ -247,14 +367,20 @@ export default function Logs() {
               aria-label={t('logs.filter.token')}
               options={[
                 { value: '', label: t('logs.filter.allTokens') },
-                ...(tokens.data?.items ?? []).map((token) => ({ value: String(token.id), label: `${token.name}${tf('common.idSuffix', { id: token.id })}` })),
+                ...(tokens.data?.items ?? []).map((token) => ({
+                  value: String(token.id),
+                  label: `${token.name}${tf('common.idSuffix', { id: token.id })}`,
+                })),
               ]}
             />
           </Field>
           <Field label={t('logs.filter.range')}>
             <Select
               value={range}
-              onValueChange={(value) => { resetPage(setRange)(value as Range); if (value !== 'custom') setCustom(undefined) }}
+              onValueChange={(value) => {
+                resetPage(setRange)(value as Range)
+                if (value !== 'custom') setCustom(undefined)
+              }}
               aria-label={t('logs.filter.range')}
               options={[
                 { value: '', label: t('logs.filter.rangeAll') },
@@ -291,7 +417,13 @@ export default function Logs() {
               filtered={hasFilters}
               title={t(hasFilters ? 'empty.filtered.logs.title' : 'empty.logs.title')}
               hint={t(hasFilters ? 'empty.filtered.logs.hint' : 'empty.logs.hint')}
-              action={hasFilters ? <Button size="sm" variant="outline" onClick={reset}>{t('common.clearFilters')}</Button> : undefined}
+              action={
+                hasFilters ? (
+                  <Button size="sm" variant="outline" onClick={reset}>
+                    {t('common.clearFilters')}
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <DataTable
@@ -314,7 +446,10 @@ export default function Logs() {
           total={total}
           pageSize={pageSize}
           onPageChange={setPage}
-          onPageSizeChange={(size) => { setPageSize(size); setPage(1) }}
+          onPageSizeChange={(size) => {
+            setPageSize(size)
+            setPage(1)
+          }}
         />
       </Card>
 
@@ -339,36 +474,76 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
   const channelID = log.channel_id || last?.channel_id
   const keyID = log.key_id || last?.key_id
   // 失败请求没有命中渠道，摘要带直接给最后尝试的渠道并标注
-  const channelLabel = log.channel_name || (last?.channel_name ? tf('logs.detail.lastAttemptOf', { channel: last.channel_name, note: t('logs.detail.lastAttempt') }) : '')
+  const channelLabel =
+    log.channel_name ||
+    (last?.channel_name ? tf('logs.detail.lastAttemptOf', { channel: last.channel_name, note: t('logs.detail.lastAttempt') }) : '')
   const chain = modelChain(log)
   const upstream = describeUpstreamError(log.error_message)
   const priced = log.cost_status === 'priced'
   const attempts = log.retry_trace ?? []
-  const tint = tone === 'success' ? 'border-success-border bg-success-subtle' : tone === 'warning' ? 'border-warning-border bg-warning-subtle' : 'border-danger-border bg-danger-subtle'
+  const tint =
+    tone === 'success'
+      ? 'border-success-border bg-success-subtle'
+      : tone === 'warning'
+        ? 'border-warning-border bg-warning-subtle'
+        : 'border-danger-border bg-danger-subtle'
 
   return (
     <div className="space-y-[var(--eg-control-gap)]">
       <section className={`rounded-lg border p-3 ${tint}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={tone}>{log.status_code} {ok ? t('logs.detail.success') : t('logs.detail.failed')}</StatusBadge>
-          {log.stream && <Badge tone="neutral" compact>{t('log.field.stream')}</Badge>}
-          {log.source === 'playground' && <Badge tone="brand" compact>{t('log.source.playground')}</Badge>}
-          <span className="text-xs text-muted-foreground"><TimeText iso={log.created_at} /></span>
+          <StatusBadge tone={tone}>
+            {log.status_code} {ok ? t('logs.detail.success') : t('logs.detail.failed')}
+          </StatusBadge>
+          {log.stream && (
+            <Badge tone="neutral" compact>
+              {t('log.field.stream')}
+            </Badge>
+          )}
+          {log.source === 'playground' && (
+            <Badge tone="brand" compact>
+              {t('log.source.playground')}
+            </Badge>
+          )}
+          <span className="text-xs text-muted-foreground">
+            <TimeText iso={log.created_at} />
+          </span>
           <span className="ml-auto font-mono text-xs text-subtle">#{log.id}</span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {chain.map((seg, i) => (
             <span key={`${seg.role}-${seg.model}`} className="inline-flex items-center gap-1">
               {i > 0 && <ArrowRight size={12} className="text-subtle" aria-hidden="true" />}
-              <span title={seg.role === 'original' ? t('log.field.originalModel') : seg.role === 'upstream' ? t('table.upstreamModel') : t('table.model')} className={`break-all font-mono text-sm ${seg.role === 'public' ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{seg.model}</span>
+              <span
+                title={
+                  seg.role === 'original'
+                    ? t('log.field.originalModel')
+                    : seg.role === 'upstream'
+                      ? t('table.upstreamModel')
+                      : t('table.model')
+                }
+                className={`break-all font-mono text-sm ${seg.role === 'public' ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}
+              >
+                {seg.model}
+              </span>
             </span>
           ))}
           <CopyButton compact value={log.upstream_model || log.model} label={t('common.copy')} side="bottom" />
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>{t('table.channel')}{colon()}<span className="font-medium text-foreground-soft">{channelLabel || '—'}</span></span>
-          <span>{t('log.field.keyId')} <span className="font-medium text-foreground-soft">{keyID ? `#${keyID}` : '—'}</span></span>
-          <span>{t('table.token')}{colon()}<span className="font-medium text-foreground-soft">{log.token_name || '—'}</span></span>
+          <span>
+            {t('table.channel')}
+            {colon()}
+            <span className="font-medium text-foreground-soft">{channelLabel || '—'}</span>
+          </span>
+          <span>
+            {t('log.field.keyId')} <span className="font-medium text-foreground-soft">{keyID ? `#${keyID}` : '—'}</span>
+          </span>
+          <span>
+            {t('table.token')}
+            {colon()}
+            <span className="font-medium text-foreground-soft">{log.token_name || '—'}</span>
+          </span>
         </div>
         <dl className="mt-3 grid grid-cols-3 gap-2">
           <SummaryStat label={t('table.firstToken')} value={fmtMs(log.first_token_ms || undefined)} />
@@ -392,7 +567,16 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
         </div>
       </section>
 
-      <Disclosure title={t('logs.section.usage')} badge={priced ? undefined : <Badge tone="warning" compact>{fmtRequestCost(log.cost_micros, log.cost_status)}</Badge>}>
+      <Disclosure
+        title={t('logs.section.usage')}
+        badge={
+          priced ? undefined : (
+            <Badge tone="warning" compact>
+              {fmtRequestCost(log.cost_micros, log.cost_status)}
+            </Badge>
+          )
+        }
+      >
         <div className="grid grid-cols-3 gap-2">
           <TokenStat label={t('log.field.promptTokens')} value={fmtInt(log.prompt_tokens)} />
           <TokenStat label={t('log.field.completionTokens')} value={fmtInt(log.completion_tokens)} />
@@ -404,41 +588,82 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
         {/* 成本数值已在摘要带；这里只补来源与未计价原因 */}
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line-soft pt-3 text-xs">
           <span className="text-subtle">{t('usage.price.sourceLabel')}</span>
-          {log.price_source ? <PriceSourceBadge source={log.price_source} /> : <span className="text-foreground-soft">{t('cost.unknown')}</span>}
+          {log.price_source ? (
+            <PriceSourceBadge source={log.price_source} />
+          ) : (
+            <span className="text-foreground-soft">{t('cost.unknown')}</span>
+          )}
         </div>
         {!priced && (
           <Alert
             tone={log.cost_status === 'unpriced' ? 'warning' : 'neutral'}
             className="mt-2"
-            action={log.cost_status === 'unpriced' ? <Link to="/usage" className="text-xs font-medium underline underline-offset-2">{t('cost.setPrices')}</Link> : undefined}
+            action={
+              log.cost_status === 'unpriced' ? (
+                <Link to="/usage" className="text-xs font-medium underline underline-offset-2">
+                  {t('cost.setPrices')}
+                </Link>
+              ) : undefined
+            }
           >
-            {log.cost_status === 'unpriced' ? tf('cost.unpricedReason', { model: log.upstream_model || log.model })
-              : log.cost_status === 'no_usage' ? t('cost.noUsageReason')
+            {log.cost_status === 'unpriced'
+              ? tf('cost.unpricedReason', { model: log.upstream_model || log.model })
+              : log.cost_status === 'no_usage'
+                ? t('cost.noUsageReason')
                 : t('cost.unknownReason')}
           </Alert>
         )}
       </Disclosure>
 
       {(log.error_message || log.error_type) && (
-        <Disclosure title={t('logs.section.error')} badge={<Badge tone="danger" compact>{kindText(log.error_type)}</Badge>}>
-          <Alert tone="danger" data-upstream="true" title={upstreamSummary(upstream.text) ?? undefined} action={<CopyButton compact value={log.error_message} label={t('logs.error.copy')} />}>
-            {upstream.code && <div className="mb-1"><Badge tone="neutral" compact>{tf('retry.upstreamCode', { code: upstream.code })}</Badge></div>}
+        <Disclosure
+          title={t('logs.section.error')}
+          badge={
+            <Badge tone="danger" compact>
+              {kindText(log.error_type)}
+            </Badge>
+          }
+        >
+          <Alert
+            tone="danger"
+            data-upstream="true"
+            title={upstreamSummary(upstream.text) ?? undefined}
+            action={<CopyButton compact value={log.error_message} label={t('logs.error.copy')} />}
+          >
+            {upstream.code && (
+              <div className="mb-1">
+                <Badge tone="neutral" compact>
+                  {tf('retry.upstreamCode', { code: upstream.code })}
+                </Badge>
+              </div>
+            )}
             <ErrorBlock text={upstream.text} />
           </Alert>
         </Disclosure>
       )}
 
-      <Disclosure title={t('logs.trace.title')} badge={attempts.length > 1 ? <Badge tone="warning" compact>{tf('logs.retryCount', { n: attempts.length })}</Badge> : undefined}>
+      <Disclosure
+        title={t('logs.trace.title')}
+        badge={
+          attempts.length > 1 ? (
+            <Badge tone="warning" compact>
+              {tf('logs.retryCount', { n: attempts.length })}
+            </Badge>
+          ) : undefined
+        }
+      >
         <RetryTimeline attempts={log.retry_trace} />
       </Disclosure>
 
       <Disclosure title={t('logs.section.context')} defaultOpen={false}>
-        <FieldGrid rows={[
-          { label: t('log.field.clientIP'), value: log.ip || '—', mono: true, copy: log.ip || undefined },
-          { label: t('log.field.userAgent'), value: log.user_agent || '—', mono: true, copy: log.user_agent || undefined, wide: true },
-          { label: t('log.field.configOverride'), value: log.config_override || '—', mono: true, wide: true },
-          { label: t('log.field.tokenId'), value: log.token_id ? `#${log.token_id}` : '—' },
-        ]} />
+        <FieldGrid
+          rows={[
+            { label: t('log.field.clientIP'), value: log.ip || '—', mono: true, copy: log.ip || undefined },
+            { label: t('log.field.userAgent'), value: log.user_agent || '—', mono: true, copy: log.user_agent || undefined, wide: true },
+            { label: t('log.field.configOverride'), value: log.config_override || '—', mono: true, wide: true },
+            { label: t('log.field.tokenId'), value: log.token_id ? `#${log.token_id}` : '—' },
+          ]}
+        />
       </Disclosure>
     </div>
   )
@@ -476,11 +701,18 @@ function FieldGrid({ rows }: { rows: FieldRow[] }) {
   return (
     <dl className="grid grid-cols-1 gap-x-4 text-xs sm:grid-cols-2">
       {rows.map((row) => (
-        <div key={row.label} className={`group flex min-w-0 items-center justify-between gap-3 border-b border-line-soft py-1.5 ${row.wide ? 'sm:col-span-2' : ''}`}>
+        <div
+          key={row.label}
+          className={`group flex min-w-0 items-center justify-between gap-3 border-b border-line-soft py-1.5 ${row.wide ? 'sm:col-span-2' : ''}`}
+        >
           <dt className="shrink-0 text-subtle">{row.label}</dt>
           <dd className="flex min-w-0 items-center gap-1">
-            <span className={`min-w-0 break-all text-right text-foreground-soft ${row.mono ? 'font-mono text-[11px]' : 'tabular-nums'}`}>{row.value}</span>
-            {row.copy && <CopyButton compact value={row.copy} className="opacity-60 group-hover:opacity-100 group-focus-within:opacity-100" />}
+            <span className={`min-w-0 break-all text-right text-foreground-soft ${row.mono ? 'font-mono text-[11px]' : 'tabular-nums'}`}>
+              {row.value}
+            </span>
+            {row.copy && (
+              <CopyButton compact value={row.copy} className="opacity-60 group-hover:opacity-100 group-focus-within:opacity-100" />
+            )}
           </dd>
         </div>
       ))}
@@ -494,9 +726,17 @@ function ErrorBlock({ text }: { text: string }) {
   const long = text.length > 160
   return (
     <>
-      <div className={`whitespace-pre-wrap break-all font-mono text-[11px] leading-5 ${long && !expanded ? 'line-clamp-3' : ''}`}>{text}</div>
+      <div className={`whitespace-pre-wrap break-all font-mono text-[11px] leading-5 ${long && !expanded ? 'line-clamp-3' : ''}`}>
+        {text}
+      </div>
       {long && (
-        <Button size="sm" variant="ghost" className="mt-1 -ml-2 h-7 px-2 text-[11px]" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="mt-1 -ml-2 h-7 px-2 text-[11px]"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
           {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           {expanded ? t('logs.error.collapse') : t('logs.error.expand')}
         </Button>

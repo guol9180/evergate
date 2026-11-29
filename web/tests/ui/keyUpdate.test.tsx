@@ -8,10 +8,13 @@ afterEach(() => vi.unstubAllGlobals())
 /** 渲染一个只触发 key 更新的探针，返回抓到的请求体列表。 */
 function harness(input: KeyUpdateInput) {
   const bodies: Record<string, unknown>[] = []
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
-    bodies.push(JSON.parse(String(init?.body)))
-    return { ok: true, status: 200, json: async () => ({ ok: true, data: { updated: true } }) } as Response
-  }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return { ok: true, status: 200, json: async () => ({ ok: true, data: { updated: true } }) } as Response
+    }),
+  )
   const client = new QueryClient()
   let fire = () => {}
   function Probe() {
@@ -19,7 +22,11 @@ function harness(input: KeyUpdateInput) {
     fire = () => void update.mutate(input)
     return null
   }
-  render(<QueryClientProvider client={client}><Probe /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <Probe />
+    </QueryClientProvider>,
+  )
   return { fire: () => fire(), bodies }
 }
 

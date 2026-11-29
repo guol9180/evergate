@@ -12,7 +12,10 @@ const rules: [Exclude<UpstreamKind, 'unknown'>, RegExp][] = [
   ['rate_limited', /HTTP 429\b|rate.?limit|too many requests/i],
   ['server', /HTTP 5\d\d\b|bad gateway|service unavailable|internal server error/i],
   ['timeout', /deadline exceeded|timeout exceeded|timed out/i],
-  ['connect', /dial tcp|connection refused|actively refused|no such host|getaddrinfo|network is unreachable|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|failed to fetch/i],
+  [
+    'connect',
+    /dial tcp|connection refused|actively refused|no such host|getaddrinfo|network is unreachable|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|failed to fetch/i,
+  ],
   ['bad_response', /invalid character|unexpected EOF|unexpected end of JSON/i],
 ]
 

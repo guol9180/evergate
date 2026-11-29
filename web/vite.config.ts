@@ -13,16 +13,28 @@ const proxyTarget = process.env.EG_DEV_PROXY || 'http://127.0.0.1:18787'
 const vendorChunks: [RegExp, string][] = [
   [/node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|@remix-run[\\/]router)[\\/]/, 'react-vendor'],
   [/node_modules[\\/]@tanstack[\\/](react-query|query-core)[\\/]/, 'query'],
-  [/node_modules[\\/](react-aria|react-aria-components|react-stately|@internationalized|@react-aria|@react-stately|@react-types)[\\/]/, 'aria'],
+  [
+    /node_modules[\\/](react-aria|react-aria-components|react-stately|@internationalized|@react-aria|@react-stately|@react-types)[\\/]/,
+    'aria',
+  ],
   [/node_modules[\\/](zod|react-hook-form|@hookform)[\\/]/, 'forms'],
-  [/node_modules[\\/](recharts|@reduxjs|redux|redux-thunk|reselect|react-redux|immer|es-toolkit|decimal\.js-light|eventemitter3|victory-vendor|react-smooth|d3-[a-z-]+)[\\/]/, 'charts'],
+  [
+    /node_modules[\\/](recharts|@reduxjs|redux|redux-thunk|reselect|react-redux|immer|es-toolkit|decimal\.js-light|eventemitter3|victory-vendor|react-smooth|d3-[a-z-]+)[\\/]/,
+    'charts',
+  ],
   // 调试台 Markdown：streamdown 的 HTML 解析（parse5）与 shiki 高亮内核各自成块；
   // 语法文件（@shikijs/langs/*）不归组，每种语言保持独立 chunk，用到才加载
   [/node_modules[\\/](parse5|entities)[\\/]/, 'markdown-html'],
-  [/node_modules[\\/](shiki[\\/]dist[\\/](core|engine-javascript)|@shikijs[\\/](core|engine-javascript|vscode-textmate|themes|primitive)|oniguruma-to-es|oniguruma-parser)/, 'shiki'],
+  [
+    /node_modules[\\/](shiki[\\/]dist[\\/](core|engine-javascript)|@shikijs[\\/](core|engine-javascript|vscode-textmate|themes|primitive)|oniguruma-to-es|oniguruma-parser)/,
+    'shiki',
+  ],
   // use-sync-external-store 同时被 react-redux（charts）与 @tanstack/react-store（表格）使用，
   // 不归 vendor 会被 Rollup 并进 charts，任何用 DataTable 的页面都会被迫加载 Recharts
   [/node_modules[\\/](sonner|lucide-react|cn|clsx|use-sync-external-store)[\\/]/, 'vendor'],
+  // CodeMirror 内核与编辑器层各自成块（都是懒加载，单个块不超过 500KB）
+  [/node_modules[\\/](@codemirror[\\/](view|state)|@lezer)[\\/]/, 'codemirror-core'],
+  [/node_modules[\\/](@codemirror|@uiw|codemirror)[\\/]/, 'codemirror'],
 ]
 
 export default defineConfig({

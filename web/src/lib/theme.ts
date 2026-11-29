@@ -21,7 +21,11 @@ export function setTheme(theme: Theme): Theme {
 /** 解析 system 的实际值，用于切换按钮显示当前生效模式。 */
 export function resolvedTheme(theme: Theme = getTheme()): 'light' | 'dark' {
   if (theme === 'system') {
-    return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    return typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light'
   }
   return theme
 }
@@ -56,4 +60,3 @@ export function initTheme() {
     if (getTheme() === 'system') applyTheme('system')
   })
 }
-

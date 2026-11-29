@@ -128,7 +128,7 @@ async function readSSE(resp: Response, onDelta: (delta: string) => void): Promis
           try {
             meta = JSON.parse(data) as PlaygroundMeta
           } catch {
-      streamError = t('playground.metaFailed')
+            streamError = t('playground.metaFailed')
           }
         } else if (data.trim() !== '[DONE]') {
           let chunk: PlaygroundPayload | null = null

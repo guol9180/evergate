@@ -69,10 +69,7 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
     resetApply.current()
   }, [open])
 
-  const stages = useMemo(
-    () => ['downloading', 'verifying', 'installing', 'restarting'],
-    [],
-  )
+  const stages = useMemo(() => ['downloading', 'verifying', 'installing', 'restarting'], [])
 
   const begin = () => {
     setStarted(true)
@@ -95,7 +92,12 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-subtle">
             {status?.release_url && (
-              <a href={status.release_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-brand-text">
+              <a
+                href={status.release_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 hover:text-brand-text"
+              >
                 {t('update.notes')} <ExternalLink size={12} />
               </a>
             )}
@@ -106,8 +108,14 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
                 {t('update.cancel')}
               </Button>
             )}
-            <Button variant="outline" onClick={close} disabled={busy || restarting}>{t('common.close')}</Button>
-            <Button onClick={begin} loading={apply.isPending} disabled={busy || restarting || !status?.latest_version || capability?.available === false || !status?.update_available}>
+            <Button variant="outline" onClick={close} disabled={busy || restarting}>
+              {t('common.close')}
+            </Button>
+            <Button
+              onClick={begin}
+              loading={apply.isPending}
+              disabled={busy || restarting || !status?.latest_version || capability?.available === false || !status?.update_available}
+            >
               <Download size={14} /> {t('update.now')}
             </Button>
           </div>
@@ -128,7 +136,9 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
             <div className="mt-2 flex items-center justify-between gap-3">
               <span className="text-muted-foreground">{t('update.checkSource')}</span>
               <Badge tone="neutral">
-                <span className="max-w-[220px] truncate" title={sourceLabel(status.source)}>{sourceLabel(status.source)}</span>
+                <span className="max-w-[220px] truncate" title={sourceLabel(status.source)}>
+                  {sourceLabel(status.source)}
+                </span>
               </Badge>
             </div>
           )}
@@ -136,15 +146,15 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
             <div className="mt-2 flex items-center justify-between gap-3">
               <span className="text-muted-foreground">{t('update.channel')}</span>
               <Badge tone="brand">
-                <span className="max-w-[220px] truncate" title={sourceLabel(job.source)}>{sourceLabel(job.source)}</span>
+                <span className="max-w-[220px] truncate" title={sourceLabel(job.source)}>
+                  {sourceLabel(job.source)}
+                </span>
               </Badge>
             </div>
           )}
         </div>
 
-        {capability && !capability.available && (
-          <Alert tone="warning">{capability.reason || t('update.capability.unsupported')}</Alert>
-        )}
+        {capability && !capability.available && <Alert tone="warning">{capability.reason || t('update.capability.unsupported')}</Alert>}
 
         {!started && (
           <Field label={t('update.channel')} hint={t('update.channelHint')}>
@@ -175,23 +185,34 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
                 const active = job?.stage === stage
                 return (
                   <li key={stage} className="flex items-center gap-2 text-xs">
-                    {failedHere ? <AlertTriangle size={14} className="text-danger-text" />
-                      : done ? <CheckCircle2 size={14} className="text-success-text" />
-                      : active ? <Loader2 size={14} className="animate-spin text-brand-text" />
-                        : <span className="h-3.5 w-3.5 rounded-full border border-line-strong" />}
-                    <span className={failedHere ? 'font-medium text-danger-text' : active ? 'font-medium text-foreground-soft' : 'text-muted-foreground'}>{t(stageKey[stage] ?? 'update.stage.failed')}</span>
+                    {failedHere ? (
+                      <AlertTriangle size={14} className="text-danger-text" />
+                    ) : done ? (
+                      <CheckCircle2 size={14} className="text-success-text" />
+                    ) : active ? (
+                      <Loader2 size={14} className="animate-spin text-brand-text" />
+                    ) : (
+                      <span className="h-3.5 w-3.5 rounded-full border border-line-strong" />
+                    )}
+                    <span
+                      className={
+                        failedHere ? 'font-medium text-danger-text' : active ? 'font-medium text-foreground-soft' : 'text-muted-foreground'
+                      }
+                    >
+                      {t(stageKey[stage] ?? 'update.stage.failed')}
+                    </span>
                   </li>
                 )
               })}
             </ol>
             <div className="flex items-start gap-2 rounded-lg bg-surface-soft px-3 py-2 text-xs text-muted-foreground">
-              {restarting ? <RefreshCw size={14} className="mt-0.5 shrink-0 animate-spin text-brand-text" /> : <ShieldCheck size={14} className="mt-0.5 shrink-0 text-success-text" />}
+              {restarting ? (
+                <RefreshCw size={14} className="mt-0.5 shrink-0 animate-spin text-brand-text" />
+              ) : (
+                <ShieldCheck size={14} className="mt-0.5 shrink-0 text-success-text" />
+              )}
               <div className="min-w-0 space-y-1">
-                <div>
-                  {restarting
-                    ? t('update.restarting')
-                    : job?.message || t('update.installing')}
-                </div>
+                <div>{restarting ? t('update.restarting') : job?.message || t('update.installing')}</div>
                 {job?.backup_path && <div className="break-all text-subtle">{tf('update.backupPath', { path: job.backup_path })}</div>}
               </div>
             </div>
@@ -200,16 +221,14 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
 
         {failed && (
           <Alert tone="danger" title={t('update.incomplete')}>
-            <div className="max-h-28 overflow-auto break-words">{job?.error || (apply.error as Error)?.message || t('update.unknownError')}</div>
-            {job?.backup_path && (
-              <div className="mt-1 break-all">{tf('update.backupPath', { path: job.backup_path })}</div>
-            )}
+            <div className="max-h-28 overflow-auto break-words">
+              {job?.error || (apply.error as Error)?.message || t('update.unknownError')}
+            </div>
+            {job?.backup_path && <div className="mt-1 break-all">{tf('update.backupPath', { path: job.backup_path })}</div>}
           </Alert>
         )}
 
-        {restartTimedOut && restarting && (
-          <Alert tone="warning">{t('update.restartTimeout')}</Alert>
-        )}
+        {restartTimedOut && restarting && <Alert tone="warning">{t('update.restartTimeout')}</Alert>}
       </div>
     </Dialog>
   )

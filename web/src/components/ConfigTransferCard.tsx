@@ -35,9 +35,8 @@ export default function ConfigTransferCard() {
     try {
       const text = await file.text()
       const parsed: unknown = JSON.parse(text)
-      const payload = parsed && typeof parsed === 'object' && 'data' in (parsed as Record<string, unknown>)
-        ? (parsed as { data: unknown }).data
-        : parsed
+      const payload =
+        parsed && typeof parsed === 'object' && 'data' in (parsed as Record<string, unknown>) ? (parsed as { data: unknown }).data : parsed
       const version = (payload as { version?: number } | null)?.version
       if (version !== 1) throw new Error(t('config.notEverGate'))
       setPending(payload)
@@ -91,7 +90,9 @@ export default function ConfigTransferCard() {
         >
           {result.errors && result.errors.length > 0 && (
             <ul className="list-disc space-y-0.5 pl-4">
-              {result.errors.map((line, i) => <li key={i}>{line}</li>)}
+              {result.errors.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
             </ul>
           )}
         </Alert>

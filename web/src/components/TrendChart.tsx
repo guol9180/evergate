@@ -1,15 +1,5 @@
 import { useMemo } from 'react'
-import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type TooltipContentProps,
-} from 'recharts'
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import type { UsageDailyPoint } from '../api/types'
 import { fmtInt, fmtMoney, fmtMs } from '../lib/format'
 import { t, tf } from '../lib/i18n'
@@ -40,19 +30,27 @@ function compactNumber(value: number): string {
 
 function metricDataKey(metric: TrendMetric): keyof TrendRow {
   switch (metric) {
-    case 'tokens': return 'totalTokens'
-    case 'cost': return 'cost_micros'
-    case 'firstToken': return 'first_token_avg_ms'
-    default: return 'requests'
+    case 'tokens':
+      return 'totalTokens'
+    case 'cost':
+      return 'cost_micros'
+    case 'firstToken':
+      return 'first_token_avg_ms'
+    default:
+      return 'requests'
   }
 }
 
 function formatMetricValue(metric: TrendMetric, row: TrendRow): string {
   switch (metric) {
-    case 'tokens': return row.totalTokens == null ? '—' : fmtInt(row.totalTokens)
-    case 'cost': return fmtMoney(row.cost_micros)
-    case 'firstToken': return row.first_token_avg_ms == null ? '—' : fmtMs(row.first_token_avg_ms)
-    default: return fmtInt(row.requests)
+    case 'tokens':
+      return row.totalTokens == null ? '—' : fmtInt(row.totalTokens)
+    case 'cost':
+      return fmtMoney(row.cost_micros)
+    case 'firstToken':
+      return row.first_token_avg_ms == null ? '—' : fmtMs(row.first_token_avg_ms)
+    default:
+      return fmtInt(row.requests)
   }
 }
 
@@ -60,7 +58,15 @@ function formatMetricValue(metric: TrendMetric, row: TrendRow): string {
  * 用量趋势：柱 = 所选指标（请求 / Token / 成本 / 首 token 延迟），线 = 成功率。
  * 使用 Recharts ComposedChart，数据量固定为按天聚合，SVG 渲染足够且交互/主题一致。
  */
-export function TrendChart({ data, metric = 'requests', className = 'h-56' }: { data: UsageDailyPoint[]; metric?: TrendMetric; className?: string }) {
+export function TrendChart({
+  data,
+  metric = 'requests',
+  className = 'h-56',
+}: {
+  data: UsageDailyPoint[]
+  metric?: TrendMetric
+  className?: string
+}) {
   const rows = useMemo<TrendRow[]>(
     () =>
       data.map((point) => ({
@@ -107,10 +113,7 @@ export function TrendChart({ data, metric = 'requests', className = 'h-56' }: { 
             axisLine={false}
             tick={{ fontSize: 11, fill: 'var(--color-subtle)' }}
           />
-          <Tooltip
-            content={(props) => <ChartTooltip {...props} metric={metric} />}
-            cursor={{ fill: 'rgba(99, 102, 241, 0.06)' }}
-          />
+          <Tooltip content={(props) => <ChartTooltip {...props} metric={metric} />} cursor={{ fill: 'rgba(99, 102, 241, 0.06)' }} />
           <Bar
             yAxisId="metric"
             dataKey={dataKey}

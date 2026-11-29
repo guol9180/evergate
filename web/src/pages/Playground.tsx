@@ -6,8 +6,25 @@ import { Code2, FlaskConical, Play, Square, Trash2 } from 'lucide-react'
 import { useChannels } from '../api/hooks'
 import { runPlayground, type PlaygroundMeta, type PlaygroundTurn } from '../api/playground'
 import RetryTimeline from '../components/RetryTimeline'
-import { Alert, Badge, Button, Card, CopyButton, Disclosure, Empty, Field, IconButton, PageHeader, SegmentedControl, Select, SettingRow, Spinner, Textarea, UpstreamError } from '../components/ui'
-import { NumberField } from '../components/ui-ext'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CopyButton,
+  Disclosure,
+  Empty,
+  Field,
+  IconButton,
+  PageHeader,
+  SegmentedControl,
+  Select,
+  SettingRow,
+  Spinner,
+  Textarea,
+  UpstreamError,
+} from '../components/ui'
+import { CodeEditor, NumberField } from '../components/ui-ext'
 import { fmtInt, fmtMs, fmtRequestCost, httpStatusTone } from '../lib/format'
 import { errorMessage } from '../lib/errors'
 import { code } from '../lib/codeHighlighter'
@@ -93,7 +110,10 @@ export default function Playground() {
       const result = await runPlayground(
         { protocol, model, system: system.trim(), history, prompt: userText, stream, ...params() },
         {
-          onDelta: (delta) => { acc += delta; live.append(delta) },
+          onDelta: (delta) => {
+            acc += delta
+            live.append(delta)
+          },
           signal: controller.signal,
         },
       )
@@ -134,7 +154,11 @@ export default function Playground() {
   return (
     <div className="eg-page-stack">
       <PageHeader
-        title={<span className="flex items-center gap-2"><FlaskConical size={18} /> {t('page.playground.title')}</span>}
+        title={
+          <span className="flex items-center gap-2">
+            <FlaskConical size={18} /> {t('page.playground.title')}
+          </span>
+        }
         description={t('page.playground.desc')}
         actions={<Badge tone="brand">{t('playground.adminOnly')}</Badge>}
       />
@@ -159,14 +183,22 @@ export default function Playground() {
                 value={model}
                 onValueChange={setModel}
                 disabled={running || models.length === 0}
-                options={models.length === 0 ? [{ value: '', label: t('playground.noModels') }] : models.map((item) => ({ value: item, label: item }))}
+                options={
+                  models.length === 0
+                    ? [{ value: '', label: t('playground.noModels') }]
+                    : models.map((item) => ({ value: item, label: item }))
+                }
               />
             </Field>
 
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between">
-                <span className="text-sm font-medium text-foreground-soft">{t('playground.system')} <span className="font-normal text-subtle">{t('common.optional')}</span></span>
-                <span className="text-[11px] tabular-nums text-subtle">{system.length}/{MAX_SYSTEM}</span>
+                <span className="text-sm font-medium text-foreground-soft">
+                  {t('playground.system')} <span className="font-normal text-subtle">{t('common.optional')}</span>
+                </span>
+                <span className="text-[11px] tabular-nums text-subtle">
+                  {system.length}/{MAX_SYSTEM}
+                </span>
               </div>
               <Textarea
                 rows={3}
@@ -181,9 +213,36 @@ export default function Playground() {
 
             <Disclosure title={t('playground.params')} defaultOpen={false}>
               <div className="eg-grid eg-grid-auto-wide">
-                <ParamField label={t('playground.temperature')} hint="0 – 2" value={temperature} onChange={setTemperature} disabled={running} minValue={0} maxValue={2} step={0.1} />
-                <ParamField label={t('playground.topP')} hint="0 – 1" value={topP} onChange={setTopP} disabled={running} minValue={0} maxValue={1} step={0.05} />
-                <ParamField label={t('playground.maxTokens')} hint="1 – 32768" value={maxTokens} onChange={setMaxTokens} disabled={running} minValue={1} maxValue={32768} step={1} />
+                <ParamField
+                  label={t('playground.temperature')}
+                  hint="0 – 2"
+                  value={temperature}
+                  onChange={setTemperature}
+                  disabled={running}
+                  minValue={0}
+                  maxValue={2}
+                  step={0.1}
+                />
+                <ParamField
+                  label={t('playground.topP')}
+                  hint="0 – 1"
+                  value={topP}
+                  onChange={setTopP}
+                  disabled={running}
+                  minValue={0}
+                  maxValue={1}
+                  step={0.05}
+                />
+                <ParamField
+                  label={t('playground.maxTokens')}
+                  hint="1 – 32768"
+                  value={maxTokens}
+                  onChange={setMaxTokens}
+                  disabled={running}
+                  minValue={1}
+                  maxValue={32768}
+                  step={1}
+                />
               </div>
             </Disclosure>
 
@@ -199,7 +258,9 @@ export default function Playground() {
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between">
                 <span className="text-sm font-medium text-foreground-soft">{t('playground.user')}</span>
-                <span className="text-[11px] tabular-nums text-subtle">{prompt.length}/{MAX_PROMPT}</span>
+                <span className="text-[11px] tabular-nums text-subtle">
+                  {prompt.length}/{MAX_PROMPT}
+                </span>
               </div>
               <Textarea
                 rows={5}
@@ -232,12 +293,17 @@ export default function Playground() {
         </Card>
 
         <Card flush className="flex min-w-0 flex-col overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2 border-b border-line-soft" style={{ padding: 'var(--eg-cell-y) var(--eg-card-pad)' }}>
+          <div
+            className="flex flex-wrap items-center gap-2 border-b border-line-soft"
+            style={{ padding: 'var(--eg-cell-y) var(--eg-card-pad)' }}
+          >
             <h2 className="text-sm font-semibold text-foreground-soft">{t('playground.conversation')}</h2>
             <Badge tone="neutral">{protocolLabel(protocol)}</Badge>
             {meta && (
               <div className="ml-auto flex items-center gap-2">
-                <Badge tone={httpStatusTone(meta.status)} className="font-semibold">HTTP {meta.status}</Badge>
+                <Badge tone={httpStatusTone(meta.status)} className="font-semibold">
+                  HTTP {meta.status}
+                </Badge>
                 <span className="text-[11px] text-subtle">{tf('playground.attempts', { n: meta.retry_trace.length })}</span>
               </div>
             )}
@@ -262,7 +328,13 @@ export default function Playground() {
 }
 
 /** 对话区：唯一订阅流式文本的地方（每帧最多重渲染一次），新内容到达时贴底滚动。 */
-const ConversationThread = memo(function ConversationThread({ live, turns, error, running, empty }: {
+const ConversationThread = memo(function ConversationThread({
+  live,
+  turns,
+  error,
+  running,
+  empty,
+}: {
   live: LiveText
   turns: PlaygroundTurn[]
   error: string
@@ -283,12 +355,14 @@ const ConversationThread = memo(function ConversationThread({ live, turns, error
         </Alert>
       )}
       {turns.map((turn, index) => (
-        <TurnBubble key={index} role={turn.role} content={turn.content} />
+        <TurnBubble key={index} author={turn.role} content={turn.content} />
       ))}
       {/* 流式气泡只在请求进行中显示：结束后缓冲不清空（避免同步通知与 setTurns 分成两次提交），由 running 隐藏 */}
-      {output && running && <TurnBubble role="assistant" content={output} streaming />}
+      {output && running && <TurnBubble author="assistant" content={output} streaming />}
       {!output && running && (
-        <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Spinner /> {t('playground.waiting')}</div>
+        <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+          <Spinner /> {t('playground.waiting')}
+        </div>
       )}
       {empty && (
         <div className="py-6">
@@ -336,7 +410,11 @@ const TracePanel = memo(function TracePanel({ meta }: { meta: PlaygroundMeta }) 
       </div>
       {meta.upstream_request && (
         <Disclosure
-          title={<span className="flex items-center gap-1.5"><Code2 size={13} /> {t('playground.upstreamRequest')}</span>}
+          title={
+            <span className="flex items-center gap-1.5">
+              <Code2 size={13} /> {t('playground.upstreamRequest')}
+            </span>
+          }
           badge={meta.upstream_request.truncated ? <Badge tone="warning">{t('playground.upstreamTruncated')}</Badge> : undefined}
           defaultOpen={false}
           className="mt-4 border-t border-line pt-3"
@@ -344,9 +422,13 @@ const TracePanel = memo(function TracePanel({ meta }: { meta: PlaygroundMeta }) 
           <div className="mb-2 break-all font-mono text-[11px] text-subtle">
             <span className="font-semibold text-foreground-soft">{meta.upstream_request.method}</span> {meta.upstream_request.url}
           </div>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-surface p-3 font-mono text-[11px] leading-5 text-foreground-soft">
-            {prettyJSON(meta.upstream_request.body)}
-          </pre>
+          <CodeEditor
+            value={prettyJSON(meta.upstream_request.body)}
+            readOnly
+            minHeight={80}
+            maxHeight={256}
+            ariaLabel={t('playground.upstreamRequest')}
+          />
         </Disclosure>
       )}
       <div className="mt-4 border-t border-line pt-3">
@@ -358,17 +440,36 @@ const TracePanel = memo(function TracePanel({ meta }: { meta: PlaygroundMeta }) 
 })
 
 /** 对话轮次：左侧角色标签 + 正文。assistant 用 streamdown 渲染 Markdown（流式光标、代码高亮、代码块复制），user 保持原文。 */
-const TurnBubble = memo(function TurnBubble({ role, content, streaming }: { role: PlaygroundTurn['role']; content: string; streaming?: boolean }) {
-  const assistant = role === 'assistant'
+// author 决定气泡样式与渲染方式（assistant 走 Markdown）；它不是 ARIA role，别叫 role
+const TurnBubble = memo(function TurnBubble({
+  author,
+  content,
+  streaming,
+}: {
+  author: PlaygroundTurn['role']
+  content: string
+  streaming?: boolean
+}) {
+  const assistant = author === 'assistant'
   return (
     <div className={`mb-4 flex gap-3 ${assistant ? '' : 'flex-row-reverse'}`}>
-      <span className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${assistant ? 'bg-brand/10 text-brand' : 'bg-surface-soft text-muted-foreground ring-1 ring-inset ring-line'}`}>
+      <span
+        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${assistant ? 'bg-brand/10 text-brand' : 'bg-surface-soft text-muted-foreground ring-1 ring-inset ring-line'}`}
+      >
         {assistant ? 'A' : 'U'}
       </span>
       <div className={`group min-w-0 max-w-[88%] rounded-xl px-3.5 py-2.5 ${assistant ? 'bg-surface-soft' : 'bg-brand/10'}`}>
         <div className="mb-1 flex items-center gap-1 text-[11px] font-medium text-subtle">
           <span className="flex-1">{assistant ? t('playground.assistant') : t('playground.user')}</span>
-          {assistant && !streaming && content && <CopyButton compact value={content} label={t('common.copy')} side="top" className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" />}
+          {assistant && !streaming && content && (
+            <CopyButton
+              compact
+              value={content}
+              label={t('common.copy')}
+              side="top"
+              className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+            />
+          )}
         </div>
         {assistant ? (
           <Streamdown
@@ -396,7 +497,14 @@ const TurnBubble = memo(function TurnBubble({ role, content, streaming }: { role
   )
 })
 
-function ParamField({ label, hint, value, onChange, disabled, ...limits }: {
+function ParamField({
+  label,
+  hint,
+  value,
+  onChange,
+  disabled,
+  ...limits
+}: {
   label: string
   hint: string
   value: number | null
@@ -424,10 +532,14 @@ function prettyJSON(text: string): string {
 
 function protocolLabel(protocol: Protocol): string {
   switch (protocol) {
-    case 'responses': return 'Responses API'
-    case 'anthropic': return 'Anthropic Messages'
-    case 'gemini': return 'Gemini API'
-    default: return 'Chat Completions'
+    case 'responses':
+      return 'Responses API'
+    case 'anthropic':
+      return 'Anthropic Messages'
+    case 'gemini':
+      return 'Gemini API'
+    default:
+      return 'Chat Completions'
   }
 }
 

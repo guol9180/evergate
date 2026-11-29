@@ -23,7 +23,9 @@ export default function RetryTimeline({ attempts }: { attempts: RetryAttempt[] |
       {attempts.map((a, i) => (
         <li key={i} className="flex gap-3">
           <div className="flex flex-col items-center">
-            <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${a.reason ? 'bg-warning-solid' : !a.error_type && !a.error_message ? 'bg-success-solid' : 'bg-danger-solid'}`} />
+            <span
+              className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${a.reason ? 'bg-warning-solid' : !a.error_type && !a.error_message ? 'bg-success-solid' : 'bg-danger-solid'}`}
+            />
             {i < attempts.length - 1 && <span className="w-px flex-1 bg-line" />}
           </div>
           {a.reason ? <FallbackBoundary a={a} /> : <AttemptRow a={a} last={i === attempts.length - 1} />}
@@ -42,7 +44,9 @@ function FallbackBoundary({ a }: { a: RetryAttempt }) {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold text-warning-text">{t('fallback.title')}</span>
           {/* 边界原因走分类字典本地化，不回显数据层写入的展示文案 */}
-          <Badge tone="warning" compact>{kindText(a.reason ?? '')}</Badge>
+          <Badge tone="warning" compact>
+            {kindText(a.reason ?? '')}
+          </Badge>
           {/* 边界不是真实请求，耗时为 0 时不显示，避免出现一列「—」 */}
           {a.elapsed_ms > 0 && <span className="ml-auto tabular-nums text-subtle">{fmtMs(a.elapsed_ms)}</span>}
         </div>
@@ -65,16 +69,28 @@ function AttemptRow({ a, last }: { a: RetryAttempt; last: boolean }) {
         <span className="font-semibold text-foreground-soft">{tf('retry.attempt', { n: a.attempt })}</span>
         <span className="font-medium text-foreground">{a.channel_name || '—'}</span>
         <span className="text-subtle">key #{a.key_id}</span>
-        {!!a.status_code && <Badge tone={httpStatusTone(a.status_code)} compact>HTTP {a.status_code}</Badge>}
+        {!!a.status_code && (
+          <Badge tone={httpStatusTone(a.status_code)} compact>
+            HTTP {a.status_code}
+          </Badge>
+        )}
         <span className="ml-auto tabular-nums text-subtle">{fmtMs(a.elapsed_ms)}</span>
       </div>
       {ok ? (
         <div className="mt-0.5 text-xs text-success-text">{t('retry.success')}</div>
       ) : (
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-          <Badge tone="danger" compact>{kindText(a.error_type)}</Badge>
-          {upstream.code && <Badge tone="neutral" compact>{tf('retry.upstreamCode', { code: upstream.code })}</Badge>}
-          <span className="line-clamp-2 min-w-0 break-all text-muted-foreground" data-upstream="true" title={upstream.text}>{upstream.text}</span>
+          <Badge tone="danger" compact>
+            {kindText(a.error_type)}
+          </Badge>
+          {upstream.code && (
+            <Badge tone="neutral" compact>
+              {tf('retry.upstreamCode', { code: upstream.code })}
+            </Badge>
+          )}
+          <span className="line-clamp-2 min-w-0 break-all text-muted-foreground" data-upstream="true" title={upstream.text}>
+            {upstream.text}
+          </span>
         </div>
       )}
     </div>

@@ -23,7 +23,10 @@ export function ErrorBoundary({ children, scope }: Props) {
 function CrashFallback({ error, scope, resetErrorBoundary }: { error: unknown; scope: Props['scope']; resetErrorBoundary: () => void }) {
   const message = error instanceof Error ? error.message : String(error)
   return (
-    <div role="alert" className={scope === 'app' ? 'flex h-full items-center justify-center p-6' : 'rounded-xl border border-line bg-surface p-6'}>
+    <div
+      role="alert"
+      className={scope === 'app' ? 'flex h-full items-center justify-center p-6' : 'rounded-xl border border-line bg-surface p-6'}
+    >
       <div className="mx-auto w-full max-w-md">
         <div className="flex items-center gap-2 text-sm font-semibold text-danger-text">
           <CircleAlert size={16} aria-hidden="true" />
@@ -36,7 +39,9 @@ function CrashFallback({ error, scope, resetErrorBoundary }: { error: unknown; s
           </pre>
         )}
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="outline" onClick={() => window.location.reload()}>{t('crash.reload')}</Button>
+          <Button variant="outline" onClick={() => window.location.reload()}>
+            {t('crash.reload')}
+          </Button>
           <Button onClick={resetErrorBoundary}>{t('common.retry')}</Button>
         </div>
       </div>

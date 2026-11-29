@@ -29,30 +29,64 @@ export default function AlertCard() {
   const saved = alerts.data?.setting
   const payloadOf = (value: AlertSetting) => ({ enabled: value.enabled, preset: value.preset, url: value.url, events: value.events })
   // 与已保存配置比较（事件按集合比）：URL 以保存后的去空格口径为准
-  const dirty = Boolean(draft && saved && (draft.enabled !== saved.enabled || draft.preset !== saved.preset
-    || draft.url.trim() !== saved.url || !sameEventSet(draft.events, saved.events)))
+  const dirty = Boolean(
+    draft &&
+    saved &&
+    (draft.enabled !== saved.enabled ||
+      draft.preset !== saved.preset ||
+      draft.url.trim() !== saved.url ||
+      !sameEventSet(draft.events, saved.events)),
+  )
   useUnsavedChanges({
     dirty,
     label: t('alerts.title'),
     onSave: () => {
-      if (draft) save.mutate(payloadOf(draft), { onSuccess: (resp) => { setDraft(resp.setting); notify.success(t('alerts.saved')) } })
+      if (draft)
+        save.mutate(payloadOf(draft), {
+          onSuccess: (resp) => {
+            setDraft(resp.setting)
+            notify.success(t('alerts.saved'))
+          },
+        })
     },
-    onDiscard: () => { if (saved) setDraft(saved) },
+    onDiscard: () => {
+      if (saved) setDraft(saved)
+    },
     saving: save.isPending,
   })
 
   if (alerts.isPending) {
-    return <Card><SkeletonRows rows={3} /></Card>
+    return (
+      <Card>
+        <SkeletonRows rows={3} />
+      </Card>
+    )
   }
   if (alerts.isError || !draft) {
-    return <Card><Alert tone="danger">{errorMessage(alerts.error)}</Alert></Card>
+    return (
+      <Card>
+        <Alert tone="danger">{errorMessage(alerts.error)}</Alert>
+      </Card>
+    )
   }
 
   const events = alerts.data?.events ?? []
   const records = alerts.data?.records ?? []
   const columns: DataTableColumn<AlertRecord>[] = [
-    { id: 'time', header: t('alerts.record.time'), className: 'whitespace-nowrap text-xs text-subtle', sortKey: (record) => record.created_at, cell: (record) => <TimeText iso={record.created_at} /> },
-    { id: 'event', header: t('alerts.record.event'), className: 'text-xs', sortKey: (record) => record.event, cell: (record) => eventLabel(record.event) },
+    {
+      id: 'time',
+      header: t('alerts.record.time'),
+      className: 'whitespace-nowrap text-xs text-subtle',
+      sortKey: (record) => record.created_at,
+      cell: (record) => <TimeText iso={record.created_at} />,
+    },
+    {
+      id: 'event',
+      header: t('alerts.record.event'),
+      className: 'text-xs',
+      sortKey: (record) => record.event,
+      cell: (record) => eventLabel(record.event),
+    },
     {
       id: 'result',
       header: t('alerts.record.result'),
@@ -62,11 +96,24 @@ export default function AlertCard() {
           <Badge tone={record.result === 'failed' ? 'danger' : record.result === 'test' ? 'brand' : 'success'}>
             {resultLabel(record.result)}
           </Badge>
-          {record.draft && <Badge compact tone="neutral">{t('alerts.record.draft')}</Badge>}
+          {record.draft && (
+            <Badge compact tone="neutral">
+              {t('alerts.record.draft')}
+            </Badge>
+          )}
         </span>
       ),
     },
-    { id: 'detail', header: t('alerts.record.detail'), className: 'max-w-72 text-xs text-muted-foreground', cell: (record) => <span className="block truncate" title={record.error || record.message}>{record.error || record.message || '—'}</span> },
+    {
+      id: 'detail',
+      header: t('alerts.record.detail'),
+      className: 'max-w-72 text-xs text-muted-foreground',
+      cell: (record) => (
+        <span className="block truncate" title={record.error || record.message}>
+          {record.error || record.message || '—'}
+        </span>
+      ),
+    },
   ]
   const toggleEvent = (event: string) => {
     setDraft({
@@ -75,20 +122,21 @@ export default function AlertCard() {
     })
   }
   const payload = payloadOf(draft)
-  const onSave = () => save.mutate(payload, {
-    onSuccess: (resp) => {
-      setDraft(resp.setting)
-      notify.success(t('alerts.saved'))
-    },
-  })
+  const onSave = () =>
+    save.mutate(payload, {
+      onSuccess: (resp) => {
+        setDraft(resp.setting)
+        notify.success(t('alerts.saved'))
+      },
+    })
 
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold"><BellRing size={15} /> {t('alerts.title')}</h2>
-        <Badge tone={draft.enabled ? 'success' : 'neutral'}>
-          {draft.enabled ? t('alerts.enabled') : t('alerts.disabled')}
-        </Badge>
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <BellRing size={15} /> {t('alerts.title')}
+        </h2>
+        <Badge tone={draft.enabled ? 'success' : 'neutral'}>{draft.enabled ? t('alerts.enabled') : t('alerts.disabled')}</Badge>
       </div>
       <p className="mb-4 text-xs text-muted-foreground">{t('alerts.desc')}</p>
 
@@ -123,7 +171,11 @@ export default function AlertCard() {
           <div className="eg-grid eg-grid-auto-wide gap-2">
             {events.map((event) => (
               <label key={event} className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Checkbox checked={draft.events.includes(event)} onCheckedChange={() => toggleEvent(event)} aria-label={eventLabel(event)} />
+                <Checkbox
+                  checked={draft.events.includes(event)}
+                  onCheckedChange={() => toggleEvent(event)}
+                  aria-label={eventLabel(event)}
+                />
                 {eventLabel(event)}
               </label>
             ))}
@@ -133,12 +185,20 @@ export default function AlertCard() {
         {test.isError && <Alert tone="danger">{errorMessage(test.error)}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           {/* 按当前草稿发送：未保存的地址 / 预设也能先测，不会顺带保存 */}
-          <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(payload, {
-            onSuccess: () => notify.success(t('alerts.testSent')),
-          })}>
+          <Button
+            variant="outline"
+            loading={test.isPending}
+            onClick={() =>
+              test.mutate(payload, {
+                onSuccess: () => notify.success(t('alerts.testSent')),
+              })
+            }
+          >
             <Send size={14} /> {t('alerts.test')}
           </Button>
-          <Button loading={save.isPending} onClick={onSave}>{t('common.save')}</Button>
+          <Button loading={save.isPending} onClick={onSave}>
+            {t('common.save')}
+          </Button>
         </div>
 
         <div>

@@ -40,7 +40,8 @@ export default function Login() {
       login.mutate(
         { username: values.username.trim(), password: values.password },
         {
-          onSuccess: (data) => navigate(data.must_change_password ? '/change-password' : nextPath, { replace: true, state: { next: nextPath } }),
+          onSuccess: (data) =>
+            navigate(data.must_change_password ? '/change-password' : nextPath, { replace: true, state: { next: nextPath } }),
           // 凭据错误最常见的原因是密码：选中密码框，直接重输即可（错误本身走顶部 Alert）
           onError: () => setFocus('password', { shouldSelect: true }),
         },
