@@ -94,7 +94,8 @@ export default function Channels() {
         ),
       },
       { id: 'priority', header: t('table.priority'), className: 'hidden min-[1180px]:table-cell', hideable: true, sortKey: (c) => c.priority, cell: (c) => c.priority },
-      { id: 'weight', header: t('table.weight'), className: 'hidden min-[1220px]:table-cell', hideable: true, sortKey: (c) => c.weight, cell: (c) => c.weight },
+  // 权重只在同优先级多渠道间分流时才有意义；11 列在英文 1440 下最小内容宽已超出容器 21px，故放到 1500 起显示（列开关仍可手动打开）
+  { id: 'weight', header: t('table.weight'), className: 'hidden min-[1500px]:table-cell', hideable: true, sortKey: (c) => c.weight, cell: (c) => c.weight },
       {
         id: 'models',
         header: t('table.model'),
