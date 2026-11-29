@@ -1,4 +1,6 @@
-// 全站 UI 原语唯一入口（barrel）：shadcn/ui（Radix 变体）的实现放在 components/ui/，这里保留项目特有的组合组件。
+// 全站 UI 原语唯一入口（barrel）· 轻量层：shadcn/ui（Radix 变体）的实现放在 components/ui/，这里保留项目特有的组合组件。
+// 壳层（main / Layout / 根部组件）不碰本文件：入口 chunk 会被整套 Radix 原语撑大，壳层只从 ui/shell.tsx 与具体 ui/<file> 取；
+// 会拉入 react-aria / day-picker / cmdk / table-core / date-fns 的组件放 ui-ext.tsx，接 react-hook-form 的放 ui-forms.tsx，都随页面按需加载（守卫见 tests/ui/uiBarrel.test.tsx）。
 // 颜色一律走 index.css 语义 token（T76），禁止在此出现调色板类名。
 import {
   forwardRef,
@@ -11,37 +13,28 @@ import {
   useState,
 } from 'react'
 import { Checkbox as CheckboxPrimitive, Dialog as DialogPrimitive, Select as SelectPrimitive, Switch as SwitchPrimitive } from 'radix-ui'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, CircleAlert, CircleCheck, Copy, Inbox, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, CircleAlert, Copy, Inbox, X } from 'lucide-react'
 import type { Tone } from '../lib/tone'
 import { t, tf } from '../lib/i18n'
 import { copyText } from '../lib/clipboard'
 import { describeError, errorMessage } from '../lib/errors'
-import { fmtDateTimeFull, fmtTime } from '../lib/format'
 import { cn } from '../lib/utils'
 import { Button, type ButtonProps } from './ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog'
 import { Badge as BadgePrimitive } from './ui/badge'
-import { Calendar } from './ui/calendar'
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from './ui/command'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from './ui/dropdown-menu'
-import { DatePicker, DateRangePicker } from './ui/date-picker'
 import { Field as FieldPrimitive, FieldDescription, FieldError as FieldErrorPrimitive, FieldLabel } from './ui/field'
 import { Input } from './ui/input'
 import { Kbd, KbdGroup } from './ui/kbd'
-import { NumberField, type NumberFieldProps } from './ui/number-field'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Progress as ProgressPrimitive } from './ui/progress'
 import { Separator } from './ui/separator'
-import { Skeleton as SkeletonPrimitive } from './ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { Textarea } from './ui/textarea'
-import { TooltipProvider as TooltipRootProvider, TooltipWrap } from './ui/tooltip'
-import { Th, Td } from './ui/table-cells'
-import { DataTable, DataTableColumnToggle, type DataTableColumn, type DataTableProps } from './ui/data-table'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
-import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form'
+import { Alert, ConfirmDialog, PageSkeleton, Skeleton, SkeletonRows, Tooltip, TooltipProvider, useRestoreFocus } from './ui/shell'
 
 export type { Tone }
 
@@ -59,22 +52,13 @@ export { Button, buttonVariants } from './ui/button'
 export type { ButtonProps } from './ui/button'
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger }
 export { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle }
-export { Calendar }
-export { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut }
 export { Collapsible, CollapsibleContent, CollapsibleTrigger }
-export { DatePicker, DateRangePicker }
 export { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger }
 export { Input }
 export { Kbd, KbdGroup }
-export { NumberField }
-export type { NumberFieldProps }
-export type { DatePickerProps, DateRangePickerProps } from './ui/date-picker'
 export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger }
 export { Separator }
 export { Tabs, TabsContent, TabsList, TabsTrigger }
-export { Th, Td }
-export { DataTable, DataTableColumnToggle }
-export type { DataTableColumn, DataTableProps }
 export { Textarea }
 
 export interface SelectOption { value: string; label: ReactNode; disabled?: boolean }
@@ -163,11 +147,6 @@ export function Checkbox({ className = '', ...props }: React.ComponentProps<type
     </CheckboxPrimitive.Root>
   )
 }
-
-/** 应用根部的 Tooltip Provider（main.tsx 挂一次），统一延迟与跳过重叠交互的设置。 */
-const Tooltip = TooltipWrap
-const TooltipProvider = TooltipRootProvider
-export { Tooltip, TooltipProvider }
 
 /** 图标按钮：Button + Tooltip + aria-label 只在这里组合；表格行操作 / 分页箭头 / 侧栏共用。 */
 export function IconButton({ label, danger = false, side, variant = 'ghost', loading = false, size = 'icon-sm', className = '', children, ...props }: React.ComponentProps<'button'> & { label: string; danger?: boolean; side?: 'top' | 'right' | 'bottom' | 'left'; variant?: ButtonProps['variant']; loading?: boolean; size?: 'icon' | 'icon-sm' | 'icon-xs' }) {
@@ -268,37 +247,6 @@ export function FieldError({ id, children, className }: { id?: string; children:
   )
 }
 
-/**
- * react-hook-form 的数字字段：Controller 接表单（值类型 number | null），Field 负责标签 / 说明 / 错误关联，
- * NumberField 负责输入。ref 交给表单，setFocus(name) 才能落到输入框。
- */
-export function NumberFormField<T extends FieldValues>({
-  control,
-  name,
-  label,
-  hint,
-  className,
-  ...numberProps
-}: Omit<NumberFieldProps, 'value' | 'onChange' | 'ref' | 'aria-invalid' | 'aria-describedby' | 'id'> & {
-  control: Control<T>
-  name: Path<T>
-  label: ReactNode
-  hint?: ReactNode
-  className?: string
-}) {
-  return (
-    <Controller
-      control={control}
-      name={name}
-      render={({ field, fieldState }) => (
-        <Field label={label} hint={hint} error={fieldState.error?.message} className={className}>
-          <NumberField {...numberProps} ref={field.ref} value={(field.value as number | null | undefined) ?? null} onChange={field.onChange} onBlur={field.onBlur} />
-        </Field>
-      )}
-    />
-  )
-}
-
 export type BadgeProps = React.ComponentProps<'span'> & { tone?: Tone; compact?: boolean }
 
 /** 徽标（shadcn Badge）：tone 只换底色 / 文字色；透传 ref 与 rest props，可直接当 Radix Trigger（asChild）用。 */
@@ -353,62 +301,8 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
 }
 
 export { Spinner } from './ui/spinner'
-
-type AlertTone = 'info' | 'success' | 'warning' | 'danger' | 'neutral'
-
-const alertIcons: Record<AlertTone, LucideIcon> = {
-  info: Info,
-  success: CircleCheck,
-  warning: TriangleAlert,
-  danger: CircleAlert,
-  neutral: Info,
-}
-
-const alertStyles: Record<AlertTone, string> = {
-  info: 'border-brand-border bg-brand-subtle text-brand-text',
-  success: 'border-success-border bg-success-subtle text-success-text',
-  warning: 'border-warning-border bg-warning-subtle text-warning-text',
-  danger: 'border-danger-border bg-danger-subtle text-danger-text',
-  neutral: 'border-line bg-surface-soft text-foreground-soft',
-}
-
-/**
- * 行内提示框，只用于需要持续阅读的内容：页头下方的页面级横幅、表单 / 弹窗顶部的提交错误、详情里的上游错误。
- * 瞬时操作结果走 Toaster；可归因到字段的校验走 Field error。危险与警告用 role=alert，其余用 status。
- */
-export function Alert({
-  tone = 'info',
-  title,
-  action,
-  children,
-  className = '',
-  ...props
-}: React.HTMLAttributes<HTMLDivElement> & {
-  tone?: AlertTone
-  title?: ReactNode
-  action?: ReactNode
-}) {
-  const Icon = alertIcons[tone]
-  return (
-    <div
-      role={tone === 'danger' || tone === 'warning' ? 'alert' : 'status'}
-      className={`eg-alert-in flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs leading-5 ${alertStyles[tone]} ${className}`}
-      {...props}
-    >
-      <Icon size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        {title && <div className="font-semibold">{title}</div>}
-        {children && <div className={title ? 'mt-0.5' : ''}>{children}</div>}
-      </div>
-      {action && <div className="shrink-0 self-center">{action}</div>}
-    </div>
-  )
-}
-
-/** 骨架块（shadcn Skeleton）：首次加载时替代 Spinner，保持布局稳定；外观由 eg-skeleton 令牌类负责。 */
-export function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
-  return <SkeletonPrimitive aria-hidden="true" className={cn('eg-skeleton', className)} {...props} />
-}
+// 壳层原语在 ui/shell.tsx（壳层直接从那里取）；页面仍从本文件取同名组件
+export { Alert, ConfirmDialog, PageSkeleton, Skeleton, SkeletonRows, Tooltip, TooltipProvider }
 
 /**
  * 加载失败态（列表 / 概览 / 卡片）：危险 Alert + 重试。
@@ -427,47 +321,7 @@ export function LoadError({ error, onRetry, title, className = '' }: { error: un
   )
 }
 
-/** 表格骨架：header 行 + n 数据行。 */
-export function SkeletonRows({ rows = 5, className = '' }: { rows?: number; className?: string }) {
-  return (
-    <div className={`space-y-3 ${className}`} role="status" aria-label={t('common.loading')}>
-      <Skeleton className="h-8 w-full" />
-      {Array.from({ length: rows }).map((_, i) => (
-        <Skeleton key={i} className="h-7 w-full" style={{ opacity: 1 - i * 0.08 }} />
-      ))}
-    </div>
-  )
-}
-
-export function PageSkeleton() {
-  return (
-    <div className="eg-page-stack" role="status" aria-label={t('common.loading')}>
-      <Skeleton className="h-10 w-64" />
-      <div className="eg-grid eg-grid-auto">
-        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20" />)}
-      </div>
-      <Skeleton className="h-64" />
-    </div>
-  )
-}
-
 const dialogBody = 'eg-dialog-body'
-
-/**
- * 记录打开对话框前的焦点元素：Radix 默认把焦点还给 DialogTrigger，而这里的触发器是页面里的任意按钮
- * （没有 Trigger 组件），所以要自己捕获。必须在 open 翻转为 true 的那次渲染里取，
- * 等 effect 阶段焦点已经被移进对话框了。
- */
-function useRestoreFocus(open: boolean) {
-  const wasOpen = useRef(false)
-  const target = useRef<HTMLElement | null>(null)
-  if (open && !wasOpen.current) target.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  wasOpen.current = open
-  return (event: Event) => {
-    event.preventDefault()
-    target.current?.focus()
-  }
-}
 
 /**
  * 模态对话框（Radix Dialog）：Portal、焦点陷阱、Esc、点击遮罩关闭、焦点归还、滚动锁由 Radix 负责；
@@ -543,46 +397,6 @@ function CloseButton() {
 }
 
 /** 危险/确认操作对话框：替代浏览器原生 confirm()，文案必须说明后果。 */
-export function ConfirmDialog({ open, title, message, confirmText, cancelText, danger = false, loading = false, onConfirm, onCancel }: {
-  open: boolean
-  title: ReactNode
-  message: ReactNode
-  confirmText?: string
-  cancelText?: string
-  danger?: boolean
-  loading?: boolean
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  const restoreFocus = useRestoreFocus(open)
-  return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onCancel()
-      }}
-    >
-      <AlertDialogContent onCloseAutoFocus={restoreFocus}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-        </AlertDialogHeader>
-        <AlertDialogDescription asChild>
-          <div className="space-y-3 text-sm text-foreground-soft">{typeof message === 'string' ? <p>{message}</p> : message}</div>
-        </AlertDialogDescription>
-        <AlertDialogFooter>
-          {/* 按钮不自动关闭：确认后是否关闭由调用方按请求结果决定，取消只走 onCancel 一个出口（Esc 同样落到 onCancel） */}
-          <AlertDialogCancel variant="outline" disabled={loading} onClick={onCancel}>
-            {cancelText ?? t('common.cancel')}
-          </AlertDialogCancel>
-          <AlertDialogAction variant={danger ? 'destructive' : 'default'} loading={loading} autoFocus onClick={onConfirm}>
-            {confirmText ?? t('common.confirm')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  )
-}
-
 /** 设置行：标题 + 说明 + 右侧开关，整块为 label 可点击切换；替代各页面重复的开关卡片块。 */
 export function SettingRow({ title, description, checked, onChange, label, disabled }: {
   title: ReactNode
@@ -683,11 +497,6 @@ export function Empty({ icon, title, hint, action, filtered = false, compact = f
       {action && <div className="mt-2">{action}</div>}
     </div>
   )
-}
-
-/** 列表里的时间：今天只显时刻、同年显月日、跨年带年份（fmtTime），title 给完整本地时间。各页时间列统一走这里。 */
-export function TimeText({ iso, className = '' }: { iso: string | null | undefined; className?: string }) {
-  return <span className={className} title={fmtDateTimeFull(iso)}>{fmtTime(iso)}</span>
 }
 
 /**

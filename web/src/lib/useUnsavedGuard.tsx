@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from 'react-router-dom'
-import { Button, ConfirmDialog } from '../components/ui'
+import { ConfirmDialog } from '../components/ui/shell'
+import { Button } from '../components/ui/button'
 import { t } from './i18n'
 
 /**

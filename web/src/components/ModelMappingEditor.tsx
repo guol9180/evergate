@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { Button, DataTable, FieldError, IconButton, Input, Textarea, Tooltip } from './ui'
+import { Button, FieldError, IconButton, Input, Textarea, Tooltip } from './ui'
+import { DataTable } from './ui-ext'
 import { t, tf } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
 

@@ -1,5 +1,6 @@
 import type { EffectivePrice } from '../api/types'
-import { Badge, DataTable, type DataTableColumn } from './ui'
+import { Badge } from './ui'
+import { DataTable, type DataTableColumn } from './ui-ext'
 import { t, tf } from '../lib/i18n'
 
 /** 微美元 / 百万 token → 美元展示；常规价格固定两位小数，低于 $0.01 才展开到 4 位。 */

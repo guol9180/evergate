@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ExternalLink, LayoutDashboard, Waypoints, KeyRound, ScrollText, Settings, LogOut, BarChart3, FlaskConical, UserRound, Sun, Moon, Monitor, Languages } from 'lucide-react'
 import { useLogout, useMe, useUpdateStatus } from '../api/hooks'
 import { ApiError } from '../api/client'
-import { Alert, Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PageSkeleton, Spinner, Tooltip } from './ui'
+// 壳层不碰 barrel（会把整套 Radix 原语带进入口 chunk）：只从 ui/shell 与具体实现文件取
+import { Alert, PageSkeleton, Tooltip } from './ui/shell'
+import { Button } from './ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { Spinner } from './ui/spinner'
 import { ErrorBoundary } from './ErrorBoundary'
 import { withBasePath } from '../lib/runtime'
 import { loginUrl } from '../lib/session'
@@ -180,7 +184,10 @@ export default function Layout() {
             )}
             {/* 未保存保护包住页面：脏表单登记后在内容区底部出现保存 / 放弃条，并拦截路由切换 */}
             <UnsavedChangesProvider>
-              <Outlet />
+              {/* 页面按路由懒加载：挂起时只有内容区显示骨架屏，侧栏与页头保持不动 */}
+              <Suspense fallback={<PageSkeleton />}>
+                <Outlet />
+              </Suspense>
             </UnsavedChangesProvider>
           </ErrorBoundary>
         </div>

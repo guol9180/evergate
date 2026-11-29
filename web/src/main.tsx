@@ -10,21 +10,22 @@ import { initTheme } from './lib/theme'
 import { t } from './lib/i18n'
 import { setUnauthorizedHandler } from './api/client'
 import Layout from './components/Layout'
-import { PageSkeleton, TooltipProvider } from './components/ui'
+import { PageSkeleton, TooltipProvider } from './components/ui/shell'
 import { Toaster } from './components/Toaster'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import Login from './pages/Login'
-import Setup from './pages/Setup'
-import ChangePassword from './pages/ChangePassword'
-import Dashboard from './pages/Dashboard'
-import Channels from './pages/Channels'
-import Tokens from './pages/Tokens'
-import Logs from './pages/Logs'
-import Settings from './pages/Settings'
-import Playground from './pages/Playground'
 
-// Usage 页面依赖图表库，按路由懒加载，避免给首屏 bundle 增加体积。
+// 页面全部按路由懒加载：首屏只带壳层（Layout + 轻量原语），页面与其重依赖
+//（表格 / 日期 / 表单 / 图表库）随导航加载；Suspense 在 Layout 内容区内，壳层不闪。
+const Login = lazy(() => import('./pages/Login'))
+const Setup = lazy(() => import('./pages/Setup'))
+const ChangePassword = lazy(() => import('./pages/ChangePassword'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Channels = lazy(() => import('./pages/Channels'))
+const Tokens = lazy(() => import('./pages/Tokens'))
+const Logs = lazy(() => import('./pages/Logs'))
+const Playground = lazy(() => import('./pages/Playground'))
 const Usage = lazy(() => import('./pages/Usage'))
+const Settings = lazy(() => import('./pages/Settings'))
 
 // 首帧前应用主题，避免暗色用户看到白闪。
 initTheme()
@@ -67,7 +68,8 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary scope="app">
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          {/* 懒加载的 Usage 在 RouterProvider 内部挂起，Suspense 要包在它外面 */}
+          {/* 顶层路由（登录 / 初始化 / 改密）的懒加载在 RouterProvider 内部挂起，Suspense 要包在它外面；
+              Layout 内的路由由 Layout 内容区自己的 Suspense 接住，侧栏与页头保持不动 */}
           <Suspense fallback={<div className="eg-page" role="status" aria-label={t('common.loading')}><PageSkeleton /></div>}>
             <RouterProvider router={router} />
           </Suspense>

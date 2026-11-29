@@ -519,6 +519,8 @@ func (r *Relay) requestCost(status int, hit *hitRecord) (int64, string, string) 
 
 // enforceTokenGovernance 在调用上游前执行模型白名单与额度预检。
 // TokenAuth 已负责身份、停用、过期与 IP 白名单；这里需要请求体中的 model。
+// 额度预检只看鉴权快照，不逐请求回查 used_quota：并发下快照可能略旧，
+// 真正的上限由 settleTokenUsage 的条件 UPDATE 兜底（越过额度的那次不扣费）。
 func (r *Relay) enforceTokenGovernance(c *gin.Context, model string) (int, string, string, bool) {
 	token := tokenSnapshotFromContext(c)
 	if token == nil {
@@ -528,16 +530,9 @@ func (r *Relay) enforceTokenGovernance(c *gin.Context, model string) (int, strin
 		return http.StatusForbidden, "model_not_allowed", "model is not allowed for this token", false
 	}
 	if token.Quota > 0 {
-		var used int64
-		if err := r.opt.DB.
-			Model(&store.Token{}).
-			Where("id = ?", token.ID).
-			Select("used_quota").
-			Scan(&used).Error; err != nil {
-			return http.StatusInternalServerError, "server_error", "query token quota failed", false
-		}
-		c.Set(ctxQuotaRemaining, token.Quota-used)
-		if used >= token.Quota {
+		remaining := token.Quota - token.UsedQuota
+		c.Set(ctxQuotaRemaining, remaining)
+		if remaining <= 0 {
 			return http.StatusTooManyRequests, "quota_exceeded", "token quota exceeded", false
 		}
 	}

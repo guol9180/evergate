@@ -1,0 +1,1 @@
+import{j as e}from"./react-vendor-C6FHDdWW.js";import{d as r,I as i}from"./format-CsMSUzkF.js";import"./index-Cd69PfGQ.js";function n({iso:t,className:m=""}){return e.jsx("span",{className:m,title:i(t),children:r(t)})}export{n as T};

@@ -10,9 +10,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"evergate/internal/store"
 )
@@ -145,6 +147,43 @@ func TestTokenQuotaPrefetchAndSuccessfulUsageDeduction(t *testing.T) {
 	}
 	if logs[0].TotalTokens != 10 || logs[0].ErrorType != "" || logs[1].ErrorType != "quota_exceeded" {
 		t.Fatalf("quota logs = %#v", logs)
+	}
+}
+
+// 额度预检不再回查 used_quota：有额度的令牌一次请求里 tokens 表只允许 TokenAuth 读一次。
+func TestTokenQuotaPrecheckUsesAuthSnapshot(t *testing.T) {
+	env := newEnv(t)
+	up := newUpstream(t, chatOKHandler("ok"))
+	env.addChannel(t, "quota-snapshot", up.server.URL, 0, []string{"m"}, nil, "sk")
+	_, plain := env.addToken(t, "quota-snapshot", func(token *store.Token) {
+		token.Quota = 1000
+	})
+	gateway := env.authGateway(t)
+	body := `{"model":"m","messages":[]}`
+
+	var tokenQueries int32
+	countTokens := func(db *gorm.DB) {
+		if db.Statement.Table == "tokens" {
+			atomic.AddInt32(&tokenQueries, 1)
+		}
+	}
+	// First 走 Query 处理器，Scan 走 Row 处理器，两处都要盯住
+	if err := env.db.Callback().Query().After("gorm:query").Register("test:count_tokens", countTokens); err != nil {
+		t.Fatalf("register query callback: %v", err)
+	}
+	if err := env.db.Callback().Row().After("gorm:row").Register("test:count_tokens", countTokens); err != nil {
+		t.Fatalf("register callback: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = env.db.Callback().Query().Remove("test:count_tokens")
+		_ = env.db.Callback().Row().Remove("test:count_tokens")
+	})
+
+	if resp, respBody := postWithSession(t, gateway, "/v1/chat/completions", plain, "warm", body); resp.StatusCode != 200 {
+		t.Fatalf("request: %d %s", resp.StatusCode, respBody)
+	}
+	if got := atomic.LoadInt32(&tokenQueries); got != 1 {
+		t.Fatalf("quota precheck should reuse the auth snapshot, tokens queries = %d, want 1", got)
 	}
 }
 

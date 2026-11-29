@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { ScrollText } from 'lucide-react'
 import { useAuditLogs } from '../api/hooks'
 import type { AuditLog } from '../api/types'
-import { Card, ContentSwap, DataTable, type DataTableColumn, Empty, Field, LoadError, Pagination, Select, SkeletonRows, TimeText } from './ui'
+import { Card, ContentSwap, Empty, Field, LoadError, Pagination, Select, SkeletonRows } from './ui'
+import { TimeText } from './ui-ext'
+import { DataTable, type DataTableColumn } from './ui-ext'
 import { t, type MessageKey } from '../lib/i18n'
 
 // 动作名 → 文案键；未知动作原样显示，保证新增审计动作不会显示为空白。

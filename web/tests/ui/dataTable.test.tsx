@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ColumnVisibilityState } from '@tanstack/react-table'
-import { DataTable, DataTableColumnToggle, type DataTableColumn } from '../../src/components/ui'
+import { DataTable, DataTableColumnToggle, type DataTableColumn } from '../../src/components/ui-ext'
 
 type Row = { id: number; name: string; ms: number; note?: string }
 

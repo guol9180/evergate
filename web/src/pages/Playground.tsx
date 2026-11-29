@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Code2, FlaskConical, Play, Square, Trash2 } from 'lucide-react'
 import { useChannels } from '../api/hooks'
 import { runPlayground, type PlaygroundMeta, type PlaygroundTurn } from '../api/playground'
 import RetryTimeline from '../components/RetryTimeline'
-import { Alert, Badge, Button, Card, Disclosure, Empty, Field, IconButton, NumberField, PageHeader, SegmentedControl, Select, SettingRow, Spinner, Textarea, UpstreamError } from '../components/ui'
+import { Alert, Badge, Button, Card, Disclosure, Empty, Field, IconButton, PageHeader, SegmentedControl, Select, SettingRow, Spinner, Textarea, UpstreamError } from '../components/ui'
+import { NumberField } from '../components/ui-ext'
 import { fmtInt, fmtMs, fmtRequestCost, httpStatusTone } from '../lib/format'
 import { errorMessage } from '../lib/errors'
+import { createLiveText, useLiveText, type LiveText } from '../lib/liveText'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
 
@@ -34,12 +36,12 @@ export default function Playground() {
   const [topP, setTopP] = useState<number | null>(null)
   const [maxTokens, setMaxTokens] = useState<number | null>(null)
   const [turns, setTurns] = useState<PlaygroundTurn[]>([])
-  const [output, setOutput] = useState('')
+  // 流式文本走外部缓冲：token 到达只追加，对话区每帧最多重渲染一次，页面本身（左侧表单）不重渲染
+  const [live] = useState(createLiveText)
   const [meta, setMeta] = useState<PlaygroundMeta | null>(null)
   const [error, setError] = useState('')
   const [running, setRunning] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
-  const threadRef = useRef<HTMLDivElement>(null)
 
   const models = useMemo(() => {
     const set = new Set<string>()
@@ -55,20 +57,15 @@ export default function Playground() {
     if (!model || !models.includes(model)) setModel(models[0])
   }, [models, model])
 
-  useEffect(() => {
-    const box = threadRef.current
-    if (box) box.scrollTop = box.scrollHeight
-  }, [output, turns])
-
   // 离开页面自动中止在途请求，避免后台继续消耗上游额度
   useEffect(() => () => abortRef.current?.abort(), [])
 
-  function resetConversation() {
+  const resetConversation = useCallback(() => {
     setTurns([])
-    setOutput('')
+    live.reset()
     setMeta(null)
     setError('')
-  }
+  }, [live])
 
   // 采样参数留空即不传；NumberField 已经保证是数字，不再做字符串换算
   function params(): { temperature?: number; top_p?: number; max_tokens?: number } {
@@ -83,7 +80,7 @@ export default function Playground() {
     abortRef.current = controller
     setRunning(true)
     setError('')
-    setOutput('')
+    live.reset()
     setMeta(null)
     setTurns([...history, { role: 'user', content: userText }])
     setPrompt('')
@@ -92,14 +89,15 @@ export default function Playground() {
       const result = await runPlayground(
         { protocol, model, system: system.trim(), history, prompt: userText, stream, ...params() },
         {
-          onDelta: (delta) => { acc += delta; setOutput(acc) },
+          onDelta: (delta) => { acc += delta; live.append(delta) },
           signal: controller.signal,
         },
       )
       setMeta(result.meta)
       const text = result.text || acc
       setTurns((current) => [...current, { role: 'assistant', content: text }])
-      setOutput('')
+      // 不在这里清空 live：store 通知走同步车道，会和 setTurns 分成两次提交；
+      // 流式气泡改由 running 门控隐藏，缓冲留到下一次 send 开头再清
       if (result.streamError) {
         setError(result.streamError)
       } else if (result.meta && result.meta.status >= 400) {
@@ -110,7 +108,6 @@ export default function Playground() {
     } catch (err) {
       // 中断 / 失败时保留已生成的部分，作为一轮 assistant 消息留在对话里
       if (acc) setTurns((current) => [...current, { role: 'assistant', content: acc }])
-      setOutput('')
       // 中止判定看信号与 AbortError，不依赖浏览器各自的英文报错串；其余错误按稳定 code 本地化
       if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
         setError(t('playground.aborted'))
@@ -127,7 +124,8 @@ export default function Playground() {
     abortRef.current?.abort()
   }
 
-  const showEmpty = turns.length === 0 && !output && !error
+  // 流式期间至少有本轮 user 消息，turns 不会为空
+  const showEmpty = turns.length === 0 && !error
 
   return (
     <div className="eg-page-stack">
@@ -250,81 +248,106 @@ export default function Playground() {
             </IconButton>
           </div>
 
-          <div ref={threadRef} aria-live="polite" className="max-h-[52vh] min-h-[160px] overflow-auto" style={{ padding: 'var(--eg-card-pad)' }}>
-            {error && (
-              <Alert tone="danger" className="mb-3">
-                <UpstreamError error={error} icon={false} />
-              </Alert>
-            )}
-            {turns.map((turn, index) => (
-              <TurnBubble key={index} role={turn.role} content={turn.content} />
-            ))}
-            {output && <TurnBubble role="assistant" content={output} streaming />}
-            {!output && running && (
-              <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Spinner /> {t('playground.waiting')}</div>
-            )}
-            {showEmpty && (
-              <div className="py-6">
-                <Empty icon={<FlaskConical size={34} />} title={t('empty.playground.title')} hint={t('empty.playground.hint')} />
-              </div>
-            )}
-          </div>
+          <ConversationThread live={live} turns={turns} error={error} running={running} empty={showEmpty} />
 
-          {meta && (
-            <div className="border-t border-line-soft bg-surface-soft" style={{ padding: 'var(--eg-card-pad)' }}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('playground.trace')}</h3>
-                <span className="text-[11px] text-subtle">{t('playground.loggedFrom')}</span>
-              </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-                <MetaItem label={t('table.channel')} value={meta.channel_name || '—'} hint={meta.channel_id ? `#${meta.channel_id}` : ''} />
-                <MetaItem label={t('table.upstreamModel')} value={meta.upstream_model || '—'} />
-                <MetaItem label={t('table.firstToken')} value={fmtMs(meta.first_token_ms || undefined)} />
-                <MetaItem label={t('table.totalMs')} value={fmtMs(meta.total_ms || undefined)} />
-              </div>
-              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
-                {meta.usage.usage_seen ? (
-                  <>
-                    <UsageChip label={t('usage.input')} value={fmtInt(meta.usage.prompt_tokens)} />
-                    <UsageChip label={t('usage.output')} value={fmtInt(meta.usage.completion_tokens)} />
-                    <UsageChip label={t('usage.total')} value={fmtInt(meta.usage.total_tokens)} />
-                    <UsageChip label={t('table.cost')} value={fmtRequestCost(meta.cost_micros, meta.cost_status)} />
-                    {meta.usage.cached_tokens > 0 && <UsageChip label={t('usage.cached')} value={fmtInt(meta.usage.cached_tokens)} />}
-                    {meta.usage.reasoning_tokens > 0 && <UsageChip label={t('usage.reasoning')} value={fmtInt(meta.usage.reasoning_tokens)} />}
-                  </>
-                ) : (
-                  <span className="text-subtle">{t('playground.noUsage')}</span>
-                )}
-              </div>
-              {meta.upstream_request && (
-                <Disclosure
-                  title={<span className="flex items-center gap-1.5"><Code2 size={13} /> {t('playground.upstreamRequest')}</span>}
-                  badge={meta.upstream_request.truncated ? <Badge tone="warning">{t('playground.upstreamTruncated')}</Badge> : undefined}
-                  defaultOpen={false}
-                  className="mt-4 border-t border-line pt-3"
-                >
-                  <div className="mb-2 break-all font-mono text-[11px] text-subtle">
-                    <span className="font-semibold text-foreground-soft">{meta.upstream_request.method}</span> {meta.upstream_request.url}
-                  </div>
-                  <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-surface p-3 font-mono text-[11px] leading-5 text-foreground-soft">
-                    {prettyJSON(meta.upstream_request.body)}
-                  </pre>
-                </Disclosure>
-              )}
-              <div className="mt-4 border-t border-line pt-3">
-                <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('logs.trace.title')}</h4>
-                <RetryTimeline attempts={meta.retry_trace} />
-              </div>
-            </div>
-          )}
+          {meta && <TracePanel meta={meta} />}
         </Card>
       </div>
     </div>
   )
 }
 
+/** 对话区：唯一订阅流式文本的地方（每帧最多重渲染一次），新内容到达时贴底滚动。 */
+const ConversationThread = memo(function ConversationThread({ live, turns, error, running, empty }: {
+  live: LiveText
+  turns: PlaygroundTurn[]
+  error: string
+  running: boolean
+  empty: boolean
+}) {
+  const output = useLiveText(live)
+  const boxRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = boxRef.current
+    if (box) box.scrollTop = box.scrollHeight
+  }, [output, turns])
+  return (
+    <div ref={boxRef} aria-live="polite" className="max-h-[52vh] min-h-[160px] overflow-auto" style={{ padding: 'var(--eg-card-pad)' }}>
+      {error && (
+        <Alert tone="danger" className="mb-3">
+          <UpstreamError error={error} icon={false} />
+        </Alert>
+      )}
+      {turns.map((turn, index) => (
+        <TurnBubble key={index} role={turn.role} content={turn.content} />
+      ))}
+      {/* 流式气泡只在请求进行中显示：结束后缓冲不清空（避免同步通知与 setTurns 分成两次提交），由 running 隐藏 */}
+      {output && running && <TurnBubble role="assistant" content={output} streaming />}
+      {!output && running && (
+        <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Spinner /> {t('playground.waiting')}</div>
+      )}
+      {empty && (
+        <div className="py-6">
+          <Empty icon={<FlaskConical size={34} />} title={t('empty.playground.title')} hint={t('empty.playground.hint')} />
+        </div>
+      )}
+    </div>
+  )
+})
+
+/** 追踪卡：用量 / 上游请求 / 重试时间线。memo 让左侧表单敲键时不重复做请求体 JSON 美化。 */
+const TracePanel = memo(function TracePanel({ meta }: { meta: PlaygroundMeta }) {
+  return (
+    <div className="border-t border-line-soft bg-surface-soft" style={{ padding: 'var(--eg-card-pad)' }}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('playground.trace')}</h3>
+        <span className="text-[11px] text-subtle">{t('playground.loggedFrom')}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+        <MetaItem label={t('table.channel')} value={meta.channel_name || '—'} hint={meta.channel_id ? `#${meta.channel_id}` : ''} />
+        <MetaItem label={t('table.upstreamModel')} value={meta.upstream_model || '—'} />
+        <MetaItem label={t('table.firstToken')} value={fmtMs(meta.first_token_ms || undefined)} />
+        <MetaItem label={t('table.totalMs')} value={fmtMs(meta.total_ms || undefined)} />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+        {meta.usage.usage_seen ? (
+          <>
+            <UsageChip label={t('usage.input')} value={fmtInt(meta.usage.prompt_tokens)} />
+            <UsageChip label={t('usage.output')} value={fmtInt(meta.usage.completion_tokens)} />
+            <UsageChip label={t('usage.total')} value={fmtInt(meta.usage.total_tokens)} />
+            <UsageChip label={t('table.cost')} value={fmtRequestCost(meta.cost_micros, meta.cost_status)} />
+            {meta.usage.cached_tokens > 0 && <UsageChip label={t('usage.cached')} value={fmtInt(meta.usage.cached_tokens)} />}
+            {meta.usage.reasoning_tokens > 0 && <UsageChip label={t('usage.reasoning')} value={fmtInt(meta.usage.reasoning_tokens)} />}
+          </>
+        ) : (
+          <span className="text-subtle">{t('playground.noUsage')}</span>
+        )}
+      </div>
+      {meta.upstream_request && (
+        <Disclosure
+          title={<span className="flex items-center gap-1.5"><Code2 size={13} /> {t('playground.upstreamRequest')}</span>}
+          badge={meta.upstream_request.truncated ? <Badge tone="warning">{t('playground.upstreamTruncated')}</Badge> : undefined}
+          defaultOpen={false}
+          className="mt-4 border-t border-line pt-3"
+        >
+          <div className="mb-2 break-all font-mono text-[11px] text-subtle">
+            <span className="font-semibold text-foreground-soft">{meta.upstream_request.method}</span> {meta.upstream_request.url}
+          </div>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-line bg-surface p-3 font-mono text-[11px] leading-5 text-foreground-soft">
+            {prettyJSON(meta.upstream_request.body)}
+          </pre>
+        </Disclosure>
+      )}
+      <div className="mt-4 border-t border-line pt-3">
+        <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('logs.trace.title')}</h4>
+        <RetryTimeline attempts={meta.retry_trace} />
+      </div>
+    </div>
+  )
+})
+
 /** 对话轮次：左侧角色标签 + 正文；assistant 流式输出时末尾带闪烁光标。 */
-function TurnBubble({ role, content, streaming }: { role: PlaygroundTurn['role']; content: string; streaming?: boolean }) {
+const TurnBubble = memo(function TurnBubble({ role, content, streaming }: { role: PlaygroundTurn['role']; content: string; streaming?: boolean }) {
   const assistant = role === 'assistant'
   return (
     <div className={`mb-4 flex gap-3 ${assistant ? '' : 'flex-row-reverse'}`}>
@@ -340,7 +363,7 @@ function TurnBubble({ role, content, streaming }: { role: PlaygroundTurn['role']
       </div>
     </div>
   )
-}
+})
 
 function ParamField({ label, hint, value, onChange, disabled, ...limits }: {
   label: string
