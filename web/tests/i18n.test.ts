@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { dictionaryDiff, dict, getLocale, localeFor, setLocale, t } from '../src/lib/i18n.ts'
+import { dictionaryDiff, dict, getLocale, localeFor, setLocale, t, tf } from '../src/lib/i18n.ts'
 
 const CJK = /[\u4e00-\u9fff]/
 
@@ -11,7 +11,8 @@ function sourceFiles(dir: string): string[] {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name)
     if (statSync(full).isDirectory()) out.push(...sourceFiles(full))
-    else if (/\.(ts|tsx)$/.test(name) && !full.endsWith('i18n.ts')) out.push(full)
+    // 字典（lib/locales）与适配层（lib/i18n.ts）是唯一允许出现中文的地方
+    else if (/\.(ts|tsx)$/.test(name) && !/[\\/]lib[\\/](i18n\.ts|locales[\\/])/.test(full)) out.push(full)
   }
   return out
 }
@@ -54,4 +55,25 @@ test('first visit picks the UI language from the browser language', () => {
   assert.equal(localeFor('en-US'), 'en')
   assert.equal(localeFor('fr'), 'en')
   assert.equal(localeFor(undefined), 'en')
+})
+
+test('tf() interpolates {name} placeholders and keeps missing ones', () => {
+  setLocale('zh-CN')
+  assert.equal(tf('update.get', { version: 'v1.2.3' }), t('update.get').replace('{version}', 'v1.2.3'))
+  assert.ok(t('update.get').includes('{version}'))
+  assert.equal(tf('update.get', {}), t('update.get'))
+})
+
+test('en resources are typed against zh-CN: every zh key has an en value and vice versa', () => {
+  const zh = Object.keys(dict['zh-CN']).sort()
+  const en = Object.keys(dict.en).sort()
+  assert.deepEqual(en, zh)
+})
+
+test('tf() treats a "count" param as plain interpolation (no plural lookup side effects)', () => {
+  setLocale('zh-CN')
+  assert.equal(tf('chart.costIssues', { count: 3 }), '3 条未完整计价')
+  setLocale('en')
+  assert.equal(tf('chart.costIssues', { count: 1 }), '1 not fully priced')
+  setLocale('zh-CN')
 })

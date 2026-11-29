@@ -149,12 +149,12 @@ export default function AlertCard() {
           label={t('alerts.enable')}
         />
         <div className="eg-grid eg-grid-auto-wide">
-          <Field label={t('alerts.preset')} hint={t('alerts.presetHint')}>
+          <Field label={t('alerts.preset.label')} hint={t('alerts.presetHint')}>
             <Select
               value={draft.preset}
               onValueChange={(preset) => setDraft({ ...draft, preset: preset as AlertSetting['preset'] })}
               options={PRESETS.map((preset) => ({ value: preset, label: t(`alerts.preset.${preset}`) }))}
-              aria-label={t('alerts.preset')}
+              aria-label={t('alerts.preset.label')}
             />
           </Field>
           <Field label={t('alerts.url')} hint={t('alerts.urlHint')}>

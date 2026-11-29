@@ -144,7 +144,7 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
           )}
           {job?.source && (
             <div className="mt-2 flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">{t('update.channel')}</span>
+              <span className="text-muted-foreground">{t('update.channel.label')}</span>
               <Badge tone="brand">
                 <span className="max-w-[220px] truncate" title={sourceLabel(job.source)}>
                   {sourceLabel(job.source)}
@@ -157,7 +157,7 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
         {capability && !capability.available && <Alert tone="warning">{capability.reason || t('update.capability.unsupported')}</Alert>}
 
         {!started && (
-          <Field label={t('update.channel')} hint={t('update.channelHint')}>
+          <Field label={t('update.channel.label')} hint={t('update.channelHint')}>
             <Select
               value={source}
               onValueChange={setSource}

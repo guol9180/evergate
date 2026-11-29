@@ -205,7 +205,7 @@ function TrendCard({ daily }: { daily: UsageDailyPoint[] }) {
           <BarChart3 size={15} className="text-brand-text" /> {t('usage.trend')}
         </h3>
         <SegmentedControl
-          label={t('chart.metric')}
+          label={t('chart.metric.label')}
           value={metric}
           onChange={setMetric}
           options={TREND_METRICS.map((item) => ({ value: item.value, label: t(item.label) }))}

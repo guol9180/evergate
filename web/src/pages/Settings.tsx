@@ -99,7 +99,7 @@ export default function Settings() {
         actions={
           <div className="text-left text-xs text-muted-foreground sm:text-right">
             <div>
-              {t('settings.source')}{' '}
+              {t('settings.source.label')}{' '}
               <Badge tone="brand">{current?.source === 'database' ? t('settings.source.database') : 'evergate.yml'}</Badge>
             </div>
             <div className="mt-1 break-words">
