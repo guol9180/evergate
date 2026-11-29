@@ -2,6 +2,18 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.8.0
+
+- 本版本为 `v0.8.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含 2026-11-26 代码质量审查整改（P6）与 2026-11-27 第二次全量审查整改、组件化迁移、性能与国际化（P7）两个批次
+- 组件体系：管理台原语迁到 shadcn/ui（Radix 变体）+ TanStack Table + cmdk + React Aria + react-day-picker + vaul + streamdown + motion + number-flow；手写表格、模型多选、数字 / 日期输入、抽屉、调试台 Markdown 输出全部替换为成熟组件；侧栏改为可折叠 shadcn Sidebar（折叠按钮 / 边缘点击 / Ctrl+⌘+B，状态持久化）；调试台输出支持 Markdown、代码高亮、代码块与消息复制
+- 新能力：渠道优先级与降级链候选可拖拽排序（dnd-kit；渠道拖拽后按 10 为步长重写优先级，新增 `POST /admin/api/channels/reorder`）；模型映射 JSON 与调试台上游请求体用 CodeMirror 编辑；日志筛选写入 URL，可分享、可前进后退（nuqs）；概览 KPI 数字滚动
+- 国际化迁到 i18next（zh-CN / en 两份资源文件，键集一致由编译器保证），`<html lang>` 随语言切换；Prettier、eslint-plugin-jsx-a11y、@testing-library/user-event 进入门禁，UI 测试按被测对象命名
+- 性能：全部页面路由级懒加载 + vendor 拆分，首屏壳层 384KB → 118KB gzip；调试台流式输出按帧合并渲染，长输出不再逐 token 重渲染整页；额度预检改用鉴权快照，去掉每请求一次的额度回查
+- 交互打磨：设置页 / 降级链 / 告警配置未保存保护（吸底保存条 + 路由与关闭页签确认）；Toast 居中压到页头下方，不再遮挡页头操作；Tooltip 根部单 Provider、禁用控件可读原因；全局进出场动效并尊重「减少动态」偏好；日志详情改为分组表达、筛选栏重做并增加重置
+- 缺陷修复：操作失败重复弹出两个窗口；概览页 UpdateDialog 渲染循环导致侧栏导航失效；key RPM 静默无效；令牌规则更新写坏序列化列；用量页日期改为本地日口径；渠道表英文 1440px 溢出；列表与概览加载失败不可见；上游错误文案嵌套原始错误；「获取上游模型」只取第一把 key、首个 token 前挂起不切换；key 导入与批量导入
+- 后端加固：上游响应体 64MB 上限；不跟随上游重定向（跨域不泄露 `x-api-key` / `x-goog-api-key`）；改密轮换会话密钥；反向代理 TLS 下 Cookie 加 `Secure`；渠道更新只写可编辑列；不存在的令牌落 401 日志（可关）；`/healthz` 不回显 DB 错误；告警 Webhook URL 校验 scheme
+- 代码质量整改（P6）：缓存 token 计价与额度口径统一；管理 API 信封与错误码统一；全局交互动效体系；会话、错误处理与国际化收口；表单体系与 UI 细节；可维护性重构；转发热路径与服务生命周期优化；令牌 RPM / 并发限流与事件告警；一键备份与恢复；调试台增强与观测补充
+
 ## v0.7.0
 
 - 本版本为 `v0.7.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest
