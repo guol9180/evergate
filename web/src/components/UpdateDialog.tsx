@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Download, ExternalLink, Loader2, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useApplyUpdate, useCancelUpdate, useUpdateProgress } from '../api/hooks'
 import type { UpdateJob, UpdateStatus } from '../api/types'
@@ -57,13 +57,17 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
     return () => window.clearTimeout(timer)
   }, [restarting])
 
+  // apply 是 useMutation 每次渲染新建的结果对象，不能进依赖数组：关窗态下每次渲染都 reset 会把 react-query
+  // 的通知再变成渲染，形成死循环（React #185），之后整个路由树不再响应导航。用 ref 读最新的 reset。
+  const resetApply = useRef(apply.reset)
+  resetApply.current = apply.reset
   useEffect(() => {
     if (open) return
     setStarted(false)
     setSnapshot(null)
     setRestartTimedOut(false)
-    apply.reset()
-  }, [apply, open])
+    resetApply.current()
+  }, [open])
 
   const stages = useMemo(
     () => ['downloading', 'verifying', 'installing', 'restarting'],
