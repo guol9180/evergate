@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from './ui/sidebar'
 import { ExternalLink, LayoutDashboard, Waypoints, KeyRound, ScrollText, Settings, LogOut, BarChart3, FlaskConical, UserRound, Sun, Moon, Monitor, Languages } from 'lucide-react'
 import { useLogout, useMe, useUpdateStatus } from '../api/hooks'
 import { ApiError } from '../api/client'
 // 壳层不碰 barrel（会把整套 Radix 原语带进入口 chunk）：只从 ui/shell 与具体实现文件取
-import { Alert, PageSkeleton, Tooltip } from './ui/shell'
+import { Alert, PageSkeleton } from './ui/shell'
 import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Spinner } from './ui/spinner'
@@ -13,7 +14,6 @@ import { withBasePath } from '../lib/runtime'
 import { loginUrl } from '../lib/session'
 import { getTheme, resolvedTheme, setTheme, type Theme } from '../lib/theme'
 import { getLocale, setLocale, t, tf, useLocale, type MessageKey } from '../lib/i18n'
-import { useMediaQuery } from '../lib/useMediaQuery'
 import { errorMessage } from '../lib/errors'
 import { UnsavedChangesProvider } from '../lib/useUnsavedGuard'
 
@@ -33,6 +33,12 @@ const themeIcon = (theme: Theme, dark: boolean) => {
 }
 const themeLabelKey: Record<Theme, MessageKey> = { light: 'theme.light', dark: 'theme.dark', system: 'theme.system' }
 const themeOrder: Theme[] = ['light', 'dark', 'system']
+/** 侧栏折叠状态由 shadcn 写 cookie 持久化；首次访问按视口决定：≥1200px 展开（与原响应式规则一致），否则图标条 */
+function initialSidebarOpen() {
+  const saved = document.cookie.split('; ').find((item) => item.startsWith('sidebar_state='))
+  if (saved) return saved.endsWith('true')
+  return typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1200px)').matches : true
+}
 
 export default function Layout() {
   const me = useMe()
@@ -42,8 +48,7 @@ export default function Layout() {
   const location = useLocation()
   const [theme, setThemeState] = useState<Theme>(() => getTheme())
   const mainRef = useRef<HTMLElement>(null)
-  // 与 index.css 的侧栏断点一致：≥1200px 显示文字标签，此时底部操作行自带文字，不需要 tooltip
-  const sidebarExpanded = useMediaQuery('(min-width: 1200px)')
+  const [defaultOpen] = useState(initialSidebarOpen)
   // 订阅语言：setLocale 后本组件与所有调用 useLocale 的页面一起重渲染
   useLocale()
 
@@ -77,103 +82,107 @@ export default function Layout() {
   const localeEn = getLocale() === 'en'
   const localeName = localeEn ? 'locale.en' : 'locale.zh'
   const otherLocaleName = localeEn ? 'locale.zh' : 'locale.en'
-  // 底部操作行两态共用：收起态是 32px 图标按钮，展开态是整行「图标 + 文字 + 当前值」
-  const actionRowClass =
-    'eg-press eg-nav-link eg-icon-btn eg-sidebar-action-row gap-2.5 text-sm text-muted-foreground hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand'
+  // 导航项与底部操作行共用：悬停走 surface-soft，当前页 brand-subtle（覆盖 shadcn 默认的 sidebar-accent）
+  const menuItemClass = 'h-9 gap-2.5 px-3 text-sm text-muted-foreground hover:bg-surface-soft hover:text-foreground-soft data-active:bg-brand-subtle data-active:text-brand-text [&_svg]:size-4'
+  // 图标态下文字一律隐藏，由 SidebarMenuButton 的 tooltip 代替
+  const labelClass = 'group-data-[collapsible=icon]:hidden'
+  const themeLabel = tf('theme.title', { current: t(themeLabelKey[theme]) })
 
   return (
-    <div className="eg-shell flex h-full min-w-0">
-      <aside className="eg-sidebar flex shrink-0 flex-col border-r border-line bg-surface/95 backdrop-blur">
-        <div className="eg-sidebar-brand flex items-center gap-3 px-3 py-5">
-          <div className="eg-sidebar-brand-logo flex shrink-0 items-center">
+    <SidebarProvider defaultOpen={defaultOpen} className="eg-shell h-full">
+      <Sidebar collapsible="icon" className="border-line">
+        <SidebarHeader className="p-0">
+          <div className="flex items-center gap-3 px-3 py-4 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-3">
             <img src={withBasePath('/logo.svg')} alt="" width={20} height={20} className="shrink-0" />
+            <div className={`min-w-0 flex-1 ${labelClass}`}>
+              <div className="text-sm font-bold text-foreground">{t('app.name')}</div>
+              <div className="text-[10px] text-subtle">{t('app.tagline')}</div>
+            </div>
+            <SidebarTrigger aria-label={t('sidebar.toggle')} className="ml-auto text-muted-foreground group-data-[collapsible=icon]:ml-0" />
           </div>
-          <div className="eg-sidebar-meta min-w-0">
-            <div className="text-sm font-bold text-foreground">{t('app.name')}</div>
-            <div className="text-[10px] text-subtle">{t('app.tagline')}</div>
-          </div>
-        </div>
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3" aria-label={t('nav.main')}>
-          {nav.map((item) => (
-            <Tooltip key={item.to} content={sidebarExpanded ? undefined : t(item.label)} side="right">
-              <NavLink
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `eg-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${isActive ? 'bg-brand-subtle font-medium text-brand-text' : 'text-muted-foreground hover:bg-surface-soft'}`
-                }
-              >
-                <item.icon size={16} aria-hidden="true" />
-                <span className="eg-sidebar-label">{t(item.label)}</span>
-              </NavLink>
-            </Tooltip>
-          ))}
-        </nav>
-        <div className="space-y-3 border-t border-line-soft p-3">
-          {/* 与导航项同缩进：px-3 + 16px 图标，保证图标中心与文字左缘都和菜单对齐 */}
-          <div className="eg-sidebar-meta px-3 text-[11px] leading-4 text-subtle">
-            {/* 版本号只在运行概览页头展示，这里不重复；仅在有新版本时给出升级入口 */}
-            <div className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground">
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup className="p-2 group-data-[collapsible=icon]:items-center">
+            <SidebarGroupContent>
+              <SidebarMenu aria-label={t('nav.main')} className="group-data-[collapsible=icon]:items-center">
+                {nav.map((item) => (
+                  <SidebarMenuItem key={item.to}>
+                    <SidebarMenuButton asChild isActive={location.pathname === item.to} tooltip={t(item.label)} className={menuItemClass}>
+                      <NavLink to={item.to} end={item.end}>
+                        <item.icon aria-hidden="true" />
+                        <span>{t(item.label)}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter className="gap-3 border-t border-line-soft p-3 group-data-[collapsible=icon]:items-center">
+          {/* 版本号只在运行概览页头展示，这里不重复；仅在有新版本时给出升级入口 */}
+          <div className={`space-y-1 px-3 text-xs text-muted-foreground ${labelClass}`}>
+            <div className="flex min-w-0 items-center gap-2.5">
               <UserRound size={16} aria-hidden="true" className="shrink-0" />
               <span className="truncate">{me.data?.username}</span>
             </div>
             {update.data?.update_available && (
-              <a href={update.data.release_url} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 font-medium text-brand-text hover:underline">
+              <a href={update.data.release_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-medium text-brand-text hover:underline">
                 {tf('update.get', { version: String(update.data.latest_version) })} <ExternalLink size={11} aria-hidden="true" />
               </a>
             )}
           </div>
-          <div className="eg-sidebar-actions">
-            <Tooltip content={sidebarExpanded ? undefined : t('locale.switch')} side="right">
-              <button
-                type="button"
-                onClick={() => setLocale(getLocale() === 'en' ? 'zh-CN' : 'en')}
-                aria-label={tf('locale.aria', { current: t(localeName), next: t(otherLocaleName) })}
-                className={actionRowClass}
-              >
-                <Languages size={16} className="shrink-0" aria-hidden="true" />
-                <span className="eg-sidebar-label">{t('locale.label')}</span>
-                <span className="eg-sidebar-label ml-auto text-subtle">{t(localeName)}</span>
-              </button>
-            </Tooltip>
+          <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip={t('locale.switch')} aria-label={tf('locale.aria', { current: t(localeName), next: t(otherLocaleName) })} onClick={() => setLocale(getLocale() === 'en' ? 'zh-CN' : 'en')} className={menuItemClass}>
+                <Languages aria-hidden="true" />
+                <span>{t('locale.label')}</span>
+                <span className={`ml-auto text-subtle ${labelClass}`}>{t(localeName)}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
             {/* 主题三态用菜单直接选，不再点一次换一个地循环 */}
-            <DropdownMenu>
-              <Tooltip content={sidebarExpanded ? undefined : tf('theme.title', { current: t(themeLabelKey[theme]) })} side="right">
-                <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label={tf('theme.title', { current: t(themeLabelKey[theme]) })} className={actionRowClass}>
-                    <ThemeIcon size={16} className="shrink-0" aria-hidden="true" />
-                    <span className="eg-sidebar-label">{t('nav.theme')}</span>
-                    <span className="eg-sidebar-label ml-auto text-subtle">{t(themeLabelKey[theme])}</span>
-                  </button>
-                </DropdownMenuTrigger>
-              </Tooltip>
-              <DropdownMenuContent side="right" align="start" sideOffset={8} className="z-[60] min-w-36 border border-line bg-surface shadow-lg">
-                <DropdownMenuRadioGroup value={theme} onValueChange={(next) => setThemeState(setTheme(next as Theme))}>
-                  {themeOrder.map((item) => (
-                    <DropdownMenuRadioItem key={item} value={item} className="text-sm">
-                      {t(themeLabelKey[item])}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Tooltip content={sidebarExpanded ? undefined : t('nav.logout')} side="right">
-              <button
-                type="button"
-                onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
+            <SidebarMenuItem>
+              <DropdownMenu>
+                <SidebarMenuButton asChild tooltip={themeLabel} className={menuItemClass}>
+                  <DropdownMenuTrigger aria-label={themeLabel}>
+                    <ThemeIcon aria-hidden="true" />
+                    <span>{t('nav.theme')}</span>
+                    <span className={`ml-auto text-subtle ${labelClass}`}>{t(themeLabelKey[theme])}</span>
+                  </DropdownMenuTrigger>
+                </SidebarMenuButton>
+                <DropdownMenuContent side="right" align="start" sideOffset={8} className="z-[60] min-w-36 border border-line bg-surface shadow-lg">
+                  <DropdownMenuRadioGroup value={theme} onValueChange={(next) => setThemeState(setTheme(next as Theme))}>
+                    {themeOrder.map((item) => (
+                      <DropdownMenuRadioItem key={item} value={item} className="text-sm">
+                        {t(themeLabelKey[item])}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip={t('nav.logout')}
                 aria-label={t('nav.logout')}
                 aria-busy={logout.isPending || undefined}
                 disabled={logout.isPending}
-                className={actionRowClass}
+                onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
+                className={menuItemClass}
               >
-                {logout.isPending ? <Spinner size="sm" tone="current" className="shrink-0" /> : <LogOut size={16} className="shrink-0" aria-hidden="true" />}
-                <span className="eg-sidebar-label">{t('nav.logout')}</span>
-              </button>
-            </Tooltip>
-          </div>
+                {logout.isPending ? <Spinner size="sm" tone="current" /> : <LogOut aria-hidden="true" />}
+                <span>{t('nav.logout')}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
+      <SidebarInset ref={mainRef} id="main-content" className="overflow-auto">
+        {/* 窄于 640px 时侧栏收进 Sheet，内容区顶部给一个入口；更宽由 SidebarRail / 折叠按钮负责 */}
+        <div className="sm:hidden">
+          <SidebarTrigger aria-label={t('sidebar.toggle')} className="m-3 text-muted-foreground" />
         </div>
-      </aside>
-      <main ref={mainRef} className="min-w-0 flex-1 overflow-auto" id="main-content">
         {/* key 绑定路径：切换页面时重挂内容区以触发入场动画（页面本身在路由切换时就会重挂） */}
         <div key={location.pathname} className="eg-page eg-page-in">
           <ErrorBoundary scope="route">
@@ -191,7 +200,7 @@ export default function Layout() {
             </UnsavedChangesProvider>
           </ErrorBoundary>
         </div>
-      </main>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }

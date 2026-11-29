@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Button, ConfirmDialog, ContentSwap, Dialog, Drawer, Empty, Field, Input, Pagination, StatusBadge } from '../../src/components/ui'
+import { Button, ConfirmDialog, ContentSwap, Dialog, Empty, Field, Input, Pagination, StatusBadge } from '../../src/components/ui'
+import { Drawer } from '../../src/components/ui-ext'
 
 function Harness({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (

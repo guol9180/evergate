@@ -1,6 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { LazyMotion, MotionConfig } from 'motion/react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import './index.css'
 import { currentBasePath } from './lib/runtime'
@@ -67,6 +68,10 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary scope="app">
       <QueryClientProvider client={queryClient}>
+        {/* motion 动画统一尊重系统「减少动态」偏好：位移 / 缩放退化为不透明度 */}
+        <MotionConfig reducedMotion="user">
+        {/* strict：全站只用 m 组件，动效特性按需打包（motion 全量约 45KB gzip 会整个进入口） */}
+        <LazyMotion features={() => import('./lib/motionFeatures').then((module) => module.domAnimation)} strict>
         <TooltipProvider>
           {/* 顶层路由（登录 / 初始化 / 改密）的懒加载在 RouterProvider 内部挂起，Suspense 要包在它外面；
               Layout 内的路由由 Layout 内容区自己的 Suspense 接住，侧栏与页头保持不动 */}
@@ -75,6 +80,8 @@ createRoot(document.getElementById('root')!).render(
           </Suspense>
           <Toaster />
         </TooltipProvider>
+        </LazyMotion>
+        </MotionConfig>
       </QueryClientProvider>
     </ErrorBoundary>
   </StrictMode>,

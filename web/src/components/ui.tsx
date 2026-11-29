@@ -13,7 +13,7 @@ import {
   useState,
 } from 'react'
 import { Checkbox as CheckboxPrimitive, Dialog as DialogPrimitive, Select as SelectPrimitive, Switch as SwitchPrimitive } from 'radix-ui'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, CircleAlert, Copy, Inbox, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, CircleAlert, Copy, Inbox } from 'lucide-react'
 import type { Tone } from '../lib/tone'
 import { t, tf } from '../lib/i18n'
 import { copyText } from '../lib/clipboard'
@@ -34,7 +34,7 @@ import { Separator } from './ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { Textarea } from './ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
-import { Alert, ConfirmDialog, PageSkeleton, Skeleton, SkeletonRows, Tooltip, TooltipProvider, useRestoreFocus } from './ui/shell'
+import { Alert, CloseButton, ConfirmDialog, PageSkeleton, Skeleton, SkeletonRows, Tooltip, TooltipProvider, useRestoreFocus } from './ui/shell'
 
 export type { Tone }
 
@@ -353,46 +353,6 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
-  )
-}
-
-/** 右侧抽屉：与 Dialog 同一 Radix 底座，只换面板位置与入场动画。 */
-export function Drawer({ open, onClose, title, description, children, wide }: { open: boolean; onClose: () => void; title: ReactNode; description?: ReactNode; children: ReactNode; wide?: boolean }) {
-  const descId = useId()
-  const restoreFocus = useRestoreFocus(open)
-  return (
-    <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="eg-overlay fixed inset-0 z-50 bg-overlay" />
-        <DialogPrimitive.Content
-          aria-modal="true"
-          aria-describedby={description ? descId : undefined}
-          onCloseAutoFocus={restoreFocus}
-          className={`eg-drawer-panel fixed inset-y-0 right-0 z-50 flex h-full w-full ${wide ? 'sm:w-[min(640px,94vw)]' : 'sm:w-[min(420px,92vw)]'} flex-col bg-surface shadow-2xl outline-none`}
-        >
-          <div className={`${dialogBody} flex items-center justify-between border-b border-line-soft`}>
-            <DialogPrimitive.Title asChild>
-              <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-            </DialogPrimitive.Title>
-            <CloseButton />
-          </div>
-          {description && <p id={descId} className={`${dialogBody} border-b border-line-soft pb-3 text-xs leading-5 text-muted-foreground`}>{description}</p>}
-          <div className={`${dialogBody} flex-1 overflow-auto`}>{children}</div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
-  )
-}
-
-function CloseButton() {
-  // 不包 Tooltip：Radix Tooltip 在获得焦点时也会弹出，而对话框打开时焦点正好落在关闭按钮上，
-  // 会每次打开都先冒出一个"关闭"气泡；X 图标 + aria-label 已足够
-  return (
-    <DialogPrimitive.Close asChild>
-      <button type="button" aria-label={t('common.close')} className="rounded p-1 text-subtle transition-colors hover:bg-surface-strong hover:text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-        <X size={16} aria-hidden="true" />
-      </button>
-    </DialogPrimitive.Close>
   )
 }
 

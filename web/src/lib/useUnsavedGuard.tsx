@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from 'react-router-dom'
+import { AnimatePresence, m } from 'motion/react'
 import { ConfirmDialog } from '../components/ui/shell'
 import { Button } from '../components/ui/button'
 import { t } from './i18n'
@@ -90,11 +91,17 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   return (
     <UnsavedContext.Provider value={registry}>
       {children}
+      {/* 吸底条进出場走 motion（CSS 做不到卸载时的退场）；根部的 MotionConfig reducedMotion="user" 会在减少动态偏好下只留不透明度 */}
+      <AnimatePresence>
       {dirty && (
-        <div
+        <m.div
           role="region"
           aria-label={t('unsaved.bar')}
-          className="eg-press sticky bottom-3 z-40 mx-auto mt-2 flex w-fit max-w-full items-center gap-2 rounded-full border border-line-strong bg-surface py-1.5 pl-4 pr-1.5 shadow-lg"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 12 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+          className="sticky bottom-3 z-40 mx-auto mt-2 flex w-fit max-w-full items-center gap-2 rounded-full border border-line-strong bg-surface py-1.5 pl-4 pr-1.5 shadow-lg"
         >
           <span className="text-xs text-foreground-soft">
             {t('unsaved.pending')}
@@ -106,8 +113,9 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
           <Button type="button" size="sm" loading={saving} onClick={() => list.forEach((entry) => entry.save())}>
             {t('common.save')}
           </Button>
-        </div>
+        </m.div>
       )}
+      </AnimatePresence>
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         title={t('unsaved.leaveTitle')}

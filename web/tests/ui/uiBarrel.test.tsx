@@ -34,7 +34,7 @@ describe('UI 分层守卫', () => {
   it('ui/shell.tsx 的依赖就是首屏依赖', () => {
     const shell = read('components/ui/shell.tsx')
     const imports = [...shell.matchAll(/from '([^']+)'/g)].map((match) => match[1])
-    const allowed = new Set(['react', 'lucide-react', '../../lib/i18n', '../../lib/utils', './alert-dialog', './skeleton', './tooltip'])
+    const allowed = new Set(['react', 'radix-ui', 'lucide-react', '../../lib/i18n', '../../lib/utils', './alert-dialog', './skeleton', './tooltip'])
     for (const specifier of imports) expect(allowed.has(specifier), `ui/shell.tsx 不应依赖 ${specifier}`).toBe(true)
   })
 

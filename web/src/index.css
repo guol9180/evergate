@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* streamdown 的工具类在 node_modules 里，Tailwind v4 不会自动扫描，需显式声明来源 */
+@source "../node_modules/streamdown/dist/*.js";
 
 /* 暗色模式由 .dark 类驱动（侧栏切换 / localStorage 持久化 / 默认跟随系统，见 lib/theme.ts）。 */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -15,7 +17,6 @@
   --eg-control-gap: clamp(8px, 0.7vw, 14px);
   --eg-cell-x: clamp(8px, 0.7vw, 16px);
   --eg-cell-y: clamp(8px, 0.55vw, 12px);
-  --eg-sidebar-width: 72px;
 
   /* 动效令牌：全站入场 / 退场 / 按压共用，不在组件里散写时长与缓动。 */
   --eg-dur-fast: 120ms;
@@ -173,6 +174,15 @@
   --color-chart-3: var(--eg-warning-solid);
   --color-chart-4: var(--eg-info-solid);
   --color-chart-5: var(--eg-danger-solid);
+  /* shadcn Sidebar 的语义 token：侧栏底色 / 文字 / 悬停底 / 分隔线全部走项目令牌 */
+  --color-sidebar: var(--eg-surface);
+  --color-sidebar-foreground: var(--eg-foreground-soft);
+  --color-sidebar-primary: var(--eg-brand);
+  --color-sidebar-primary-foreground: var(--eg-on-brand);
+  --color-sidebar-accent: var(--eg-surface-soft);
+  --color-sidebar-accent-foreground: var(--eg-foreground);
+  --color-sidebar-border: var(--eg-line);
+  --color-sidebar-ring: var(--eg-brand);
 }
 
 html, body, #root { height: 100%; }
@@ -190,35 +200,6 @@ body {
   color-scheme: dark;
 }
 
-.eg-sidebar {
-  width: var(--eg-sidebar-width);
-  container-type: inline-size;
-}
-/* 两态：≥1200px 展开为 224px 并显示文字；更窄一律 72px 仅图标，不存在"变宽但不显示文字"的区间。 */
-@media (min-width: 1200px) {
-  :root { --eg-sidebar-width: 224px; }
-}
-
-.eg-sidebar-brand { justify-content: center; }
-.eg-sidebar-brand-logo { width: 3rem; justify-content: center; }
-.eg-nav-link { justify-content: center; }
-.eg-sidebar-label,
-.eg-sidebar-meta { display: none; }
-/* 底部三个操作两态都竖向排列：收起态是 32px 图标按钮，展开态拉开为整行「图标 + 文字 + 当前值」。
-   收起态必须与导航图标同轴：导航项 48px 居中于 48px 内容区，32px 按钮也要居中，否则会偏左 8px。 */
-.eg-sidebar-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.eg-icon-btn { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.5rem; }
-.eg-sidebar-action-row { width: 2rem; }
-
-@container (min-width: 200px) {
-  .eg-sidebar-brand { justify-content: flex-start; }
-  .eg-sidebar-brand-logo { width: auto; justify-content: flex-start; padding-left: 0.75rem; }
-  .eg-nav-link { justify-content: flex-start; }
-  .eg-sidebar-label { display: inline; }
-  .eg-sidebar-meta { display: block; }
-  .eg-sidebar-actions { align-items: stretch; }
-  .eg-sidebar-action-row { width: auto; padding: 0 0.75rem; white-space: nowrap; }
-}
 
 .eg-page {
   min-width: 0;
@@ -290,12 +271,46 @@ tbody tr {
 @keyframes eg-fade-only-out { from { opacity: 1; } to { opacity: 0; } }
 .eg-overlay[data-state='open'] { animation: eg-fade-in var(--eg-dur-base) var(--eg-ease-standard); }
 .eg-overlay[data-state='closed'] { animation: eg-fade-out var(--eg-dur-fast) var(--eg-ease-standard); }
+/* shadcn Sheet（抽屉桌面态 / 窄屏侧栏）的遮罩与项目 Dialog 遮罩同色 */
+[data-slot='sheet-overlay'] { background: var(--eg-overlay); }
 .eg-dialog-panel[data-state='open'] { animation: eg-pop-in var(--eg-dur-base) var(--eg-ease-emphasized); }
 .eg-dialog-panel[data-state='closed'] { animation: eg-pop-out var(--eg-dur-fast) var(--eg-ease-standard); }
 .eg-drawer-panel[data-state='open'] { animation: eg-slide-in var(--eg-dur-slow) var(--eg-ease-emphasized); }
 .eg-drawer-panel[data-state='closed'] { animation: eg-slide-out var(--eg-dur-base) var(--eg-ease-standard); }
 /* Alert 出现时从上方 4px 轻落，读起来像"提示在表单顶部展开"而不是突然弹出一块色块 */
 .eg-alert-in { animation: eg-rise-in var(--eg-dur-base) var(--eg-ease-standard); }
+
+/* 调试台 assistant 轮次：streamdown 输出的排版。气泡场景只要最小集（不引入 prose 插件），颜色全走令牌 */
+.eg-markdown { font-size: 13px; line-height: 1.6; color: var(--eg-foreground-soft); }
+.eg-markdown > :first-child { margin-top: 0; }
+.eg-markdown > :last-child { margin-bottom: 0; }
+.eg-markdown p { margin: 0 0 0.6em; }
+.eg-markdown h1,
+.eg-markdown h2,
+.eg-markdown h3,
+.eg-markdown h4 { margin: 0.9em 0 0.4em; font-weight: 600; line-height: 1.35; color: var(--eg-foreground); }
+.eg-markdown h1 { font-size: 1.15em; }
+.eg-markdown h2 { font-size: 1.1em; }
+.eg-markdown h3,
+.eg-markdown h4 { font-size: 1em; }
+.eg-markdown ul,
+.eg-markdown ol { margin: 0 0 0.6em; padding-left: 1.4em; }
+.eg-markdown ul { list-style: disc; }
+.eg-markdown ol { list-style: decimal; }
+.eg-markdown li { margin: 0.15em 0; }
+.eg-markdown li > p { margin: 0; }
+.eg-markdown li::marker { color: var(--eg-subtle); }
+.eg-markdown a { color: var(--eg-brand-text); text-decoration: underline; text-underline-offset: 2px; }
+.eg-markdown a:hover { color: var(--eg-brand); }
+.eg-markdown blockquote { margin: 0 0 0.6em; padding: 0.1em 0 0.1em 0.8em; border-left: 2px solid var(--eg-line-strong); color: var(--eg-muted); }
+.eg-markdown hr { margin: 0.8em 0; border: 0; border-top: 1px solid var(--eg-line); }
+.eg-markdown code:not(pre code) { padding: 0.1em 0.35em; border-radius: 4px; background: var(--eg-surface-strong); font-family: var(--font-mono); font-size: 0.92em; }
+.eg-markdown table { width: 100%; margin: 0 0 0.6em; border-collapse: collapse; font-size: 0.95em; }
+.eg-markdown th,
+.eg-markdown td { padding: 4px 8px; border: 1px solid var(--eg-line); text-align: left; }
+.eg-markdown th { background: var(--eg-surface-strong); font-weight: 600; color: var(--eg-foreground); }
+.eg-markdown img { max-width: 100%; border-radius: 6px; }
+
 /* 路由切换：内容区 160ms 淡入上浮，替代硬切；不引入动画库 */
 .eg-page-in { animation: eg-page-in var(--eg-dur-base) var(--eg-ease-standard); }
 .eg-tooltip[data-state='delayed-open'],
@@ -329,6 +344,26 @@ tbody tr {
   }
   .eg-press:active:not(:disabled) {
     transform: none;
+  }
+  /* shadcn Sheet / vaul 抽屉 / 侧栏折叠：位移与滑动退化为不透明度或直接到位 */
+  [data-slot="sheet-content"][data-open],
+  [data-slot="sheet-overlay"][data-open] {
+    animation-name: eg-fade-only-in;
+  }
+  [data-slot="sheet-content"][data-closed],
+  [data-slot="sheet-overlay"][data-closed] {
+    animation-name: eg-fade-only-out;
+  }
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"] {
+    transition: none;
+  }
+  [data-vaul-drawer] {
+    transition: none !important;
+  }
+  /* streamdown 的分块入场（默认 150ms 淡入 / 上浮）只留不透明度；它自己的 styles.css 随页面 chunk 晚于本文件加载，用更高特异性压过 */
+  .eg-markdown [data-sd-animate] {
+    animation-name: eg-fade-only-in;
   }
   /* 图表激活点描边走语义 token：SVG 属性不支持 var()，用类名承接 */
 .eg-chart-dot { stroke: var(--eg-surface); }

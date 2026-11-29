@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import NumberFlow, { type Format } from '@number-flow/react'
 import { Link } from 'react-router-dom'
 import { Activity, AlertTriangle, ArrowRight, Download, KeyRound, Plug, Timer, TowerControl, Waypoints, Zap } from 'lucide-react'
 import { useChannels, useLogsStats, useTokens, useUpdateStatus } from '../api/hooks'
@@ -151,6 +152,15 @@ export default function Dashboard() {
     return a.id - b.id
   })
 
+  // KPI 卡片：纯数字走 number-flow 滚动，时长等非纯数字保持文本
+  const kpis: ({ label: string; icon: typeof Activity } & ({ flow: number; suffix?: string; format?: Format } | { text: string }))[] = [
+    { label: t('dashboard.kpi.today'), flow: s?.total ?? 0, icon: Activity },
+    // 接口给的是已乘 100 的百分数（87.5 = 87.5%），只补后缀，不再按 percent 格式化
+    { label: t('dashboard.kpi.successRate'), flow: s?.success_rate ?? 0, suffix: '%', format: { maximumFractionDigits: 1 }, icon: Zap },
+    { label: t('dashboard.kpi.p95'), text: fmtMs(s?.p95_ms ?? undefined), icon: Timer },
+    { label: t('dashboard.kpi.abnormal'), flow: chs.filter((c) => c.status !== 'active').length, icon: AlertTriangle },
+  ]
+
   return (
     <div className="eg-page-stack">
       {pageHeader}
@@ -170,7 +180,7 @@ export default function Dashboard() {
           { value: tokenItems.length, label: t('dashboard.fact.tokens') },
         ].map((item) => (
           <div key={item.label} className="flex min-w-0 items-baseline gap-2 bg-surface-soft px-4 py-3">
-            <span className="text-lg font-semibold tabular-nums text-foreground">{item.value}</span>
+            <NumberFlow value={item.value} className="text-lg font-semibold tabular-nums text-foreground" />
             <span className="truncate text-sm text-muted-foreground">{item.label}</span>
           </div>
         ))}
@@ -181,18 +191,16 @@ export default function Dashboard() {
         <LoadError error={stats.error} onRetry={() => void stats.refetch()} title={t('loadFailed.stats')} />
       )}
       <div className="eg-grid eg-grid-kpi">
-        {[
-          { label: t('dashboard.kpi.today'), value: fmtInt(s?.total), icon: Activity },
-          { label: t('dashboard.kpi.successRate'), value: s?.success_rate != null ? `${s.success_rate.toFixed(1)}%` : '—', icon: Zap },
-          { label: t('dashboard.kpi.p95'), value: fmtMs(s?.p95_ms ?? undefined), icon: Timer },
-          { label: t('dashboard.kpi.abnormal'), value: fmtInt(chs.filter((c) => c.status !== 'active').length), icon: AlertTriangle },
-        ].map((c) => (
+        {kpis.map((c) => (
           <Card key={c.label} className="p-4">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <c.icon size={14} className="text-subtle" aria-hidden="true" />
               {c.label}
             </div>
-            <div className="mt-1 text-2xl font-bold text-foreground">{c.value}</div>
+            <div className="mt-1 text-2xl font-bold text-foreground">
+              {/* 数字用 number-flow 滚动（自动尊重减少动态偏好）；非纯数字（时长）保持文本 */}
+              {'flow' in c ? <NumberFlow value={c.flow} suffix={c.suffix} format={c.format} /> : c.text}
+            </div>
           </Card>
         ))}
       </div>

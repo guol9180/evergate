@@ -1,12 +1,16 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Streamdown } from 'streamdown'
+import 'streamdown/styles.css'
+import { m } from 'motion/react'
 import { Code2, FlaskConical, Play, Square, Trash2 } from 'lucide-react'
 import { useChannels } from '../api/hooks'
 import { runPlayground, type PlaygroundMeta, type PlaygroundTurn } from '../api/playground'
 import RetryTimeline from '../components/RetryTimeline'
-import { Alert, Badge, Button, Card, Disclosure, Empty, Field, IconButton, PageHeader, SegmentedControl, Select, SettingRow, Spinner, Textarea, UpstreamError } from '../components/ui'
+import { Alert, Badge, Button, Card, CopyButton, Disclosure, Empty, Field, IconButton, PageHeader, SegmentedControl, Select, SettingRow, Spinner, Textarea, UpstreamError } from '../components/ui'
 import { NumberField } from '../components/ui-ext'
 import { fmtInt, fmtMs, fmtRequestCost, httpStatusTone } from '../lib/format'
 import { errorMessage } from '../lib/errors'
+import { code } from '../lib/codeHighlighter'
 import { createLiveText, useLiveText, type LiveText } from '../lib/liveText'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
@@ -298,7 +302,14 @@ const ConversationThread = memo(function ConversationThread({ live, turns, error
 /** 追踪卡：用量 / 上游请求 / 重试时间线。memo 让左侧表单敲键时不重复做请求体 JSON 美化。 */
 const TracePanel = memo(function TracePanel({ meta }: { meta: PlaygroundMeta }) {
   return (
-    <div className="border-t border-line-soft bg-surface-soft" style={{ padding: 'var(--eg-card-pad)' }}>
+    // 高度从不定到自适应：CSS 动画到不了 height:auto，用 motion 做一次性的展开（减少动态偏好下只留不透明度）
+    <m.div
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      transition={{ duration: 0.25, ease: 'easeOut' }}
+      className="overflow-hidden border-t border-line-soft bg-surface-soft"
+      style={{ padding: 'var(--eg-card-pad)' }}
+    >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('playground.trace')}</h3>
         <span className="text-[11px] text-subtle">{t('playground.loggedFrom')}</span>
@@ -342,11 +353,11 @@ const TracePanel = memo(function TracePanel({ meta }: { meta: PlaygroundMeta }) 
         <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('logs.trace.title')}</h4>
         <RetryTimeline attempts={meta.retry_trace} />
       </div>
-    </div>
+    </m.div>
   )
 })
 
-/** 对话轮次：左侧角色标签 + 正文；assistant 流式输出时末尾带闪烁光标。 */
+/** 对话轮次：左侧角色标签 + 正文。assistant 用 streamdown 渲染 Markdown（流式光标、代码高亮、代码块复制），user 保持原文。 */
 const TurnBubble = memo(function TurnBubble({ role, content, streaming }: { role: PlaygroundTurn['role']; content: string; streaming?: boolean }) {
   const assistant = role === 'assistant'
   return (
@@ -354,12 +365,32 @@ const TurnBubble = memo(function TurnBubble({ role, content, streaming }: { role
       <span className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${assistant ? 'bg-brand/10 text-brand' : 'bg-surface-soft text-muted-foreground ring-1 ring-inset ring-line'}`}>
         {assistant ? 'A' : 'U'}
       </span>
-      <div className={`min-w-0 max-w-[88%] rounded-xl px-3.5 py-2.5 ${assistant ? 'bg-surface-soft' : 'bg-brand/10'}`}>
-        <div className="mb-1 text-[11px] font-medium text-subtle">{assistant ? t('playground.assistant') : t('playground.user')}</div>
-        <pre className="whitespace-pre-wrap break-words font-mono text-[13px] leading-6 text-foreground-soft">
-          {content}
-          {streaming && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-brand align-middle" />}
-        </pre>
+      <div className={`group min-w-0 max-w-[88%] rounded-xl px-3.5 py-2.5 ${assistant ? 'bg-surface-soft' : 'bg-brand/10'}`}>
+        <div className="mb-1 flex items-center gap-1 text-[11px] font-medium text-subtle">
+          <span className="flex-1">{assistant ? t('playground.assistant') : t('playground.user')}</span>
+          {assistant && !streaming && content && <CopyButton compact value={content} label={t('common.copy')} side="top" className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" />}
+        </div>
+        {assistant ? (
+          <Streamdown
+            mode="streaming"
+            isAnimating={!!streaming}
+            caret={streaming ? 'block' : undefined}
+            plugins={{ code }}
+            controls={{ code: { copy: true, download: false }, table: { copy: true, download: false, fullscreen: false } }}
+            translations={{
+              close: t('common.close'),
+              copied: t('md.copied'),
+              copyCode: t('md.copyCode'),
+              externalLinkWarning: t('md.externalLinkWarning'),
+              openExternalLink: t('md.openExternalLink'),
+            }}
+            className="eg-markdown"
+          >
+            {content}
+          </Streamdown>
+        ) : (
+          <pre className="whitespace-pre-wrap break-words font-mono text-[13px] leading-6 text-foreground-soft">{content}</pre>
+        )}
       </div>
     </div>
   )
