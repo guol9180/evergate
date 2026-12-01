@@ -115,9 +115,12 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：① `npm test` 连续 10 次全量运行 0 失败；② 根因有书面定位（非单纯加大超时）；③ 相关用例保留原有断言强度
 - 边界：只处理 flaky，不改业务代码；不删除用例
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-01 计划 建卡：两次均在 P8 批次卡的全量测试中出现，与当次改动无关（涉及日志页日期 / URL 同步），单跑均通过。待 P8 功能卡收口后处理
+  - 2026-12-01 定位 全量跑 3 次取失败信息：`TestTimeoutError: Test timed out in 5000ms`——不是断言失败，是**用例超时**。三个用例（`logsPage` 状态筛选 / 筛选 URL、`channelsAndLogsBehavior` 区间日历）每步走 `user.keyboard` → Radix 弹层 → `findByRole` → nuqs 经 `window.location` 回流 → 日历重挂，几十个串行异步往返；单跑 2–3s，全量并行 CPU 争用后越过 5s 默认预算。叠加两个结构问题放大了时序敏感性：① 筛选 URL 用例 `renderLogs()` 三次而第一个实例从未卸载，三个 `<Logs />` 同时订阅 `popstate`、互相改写地址栏，原用例靠 `findAllByRole(...).at(-1)` 凑过；② 多处 `expect(state.lastFilters)` 同步断言紧跟在 `waitFor(URL)` 之后，`lastFilters` 在 React 重渲染后才更新，并行时差一个 tick
+  - 2026-12-01 执行 ① 筛选 URL 用例每段 `unmount()` 上一实例再渲染下一个，`.at(-1)` 改回 `findByRole`（页面只剩一个实例）；② 三个用例里所有 `lastFilters` / URL / `disabled` 断言改进 `waitFor`，`getByRole('option')` 改 `findByRole`，区间日历用例 `start` / `end` 合并为一次 `toMatchObject` 等待；③ 三个用例单独 `{ timeout: 20_000 }`（根因是异步往返数量，不是逻辑；断言强度不变、未加 sleep）
+  - 2026-12-01 验证 `npm test` 全量连续 **10 次 148/148 通过**（修前同机 3 次：1 过 2 败，失败均为 5000ms 超时）；`eslint tests` 0 告警。`ef75cbb`
 
 #### T142: 计费模式——按量计费 / 订阅套餐（P1，用户需求）
 
