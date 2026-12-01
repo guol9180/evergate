@@ -132,6 +132,10 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：in-progress
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-01 计划 建卡：CHANGELOG `## v0.9.0`（P8 要点 + T145 / T146 加固 + 5 项依赖升级）、`openapi.yaml` 0.9.0 已写入；远程分支已清理（T146），main `3f34d38` 含全部 P8 内容
+  - 2026-12-01 执行 发版前对最终 HEAD 补跑本地门禁时发现 UI 测试在冷缓存 / 后台 CI 负载下仍有偶发超时（T144 补充：根因是 12 核满核并行，`vitest.config.ts` 加 `maxWorkers: 4` 对齐 CI + 全局 15s，连续 10 次 148/148）；依赖升级后重建 `web/dist`（73 个 chunk 变化）并提交；本地门禁全过：gofmt / vet / `go test -p 1` / scripts 10 pass / relay 82.2% / scheduler 95.3% / web lint·prettier·audit(0 漏洞)·test / actionlint 1.7.12 / `make build-all` 四平台
+  - 2026-12-01 验证 main `0f9f12a` CI success → annotated tag `v0.9.0` → `0f9f12a` → [Release run 46597388539](https://github.com/guol9180/evergate/actions/runs/46597388539) 全绿（quality → release → windows-installer → verify-release，macOS skipped）；GitHub Release `v0.9.0` 为 Latest（2026-12-01T07:32:43Z）：Windows setup 10,794,686B（SHA256 `EF405E26C4A250BD7A169C15207648F6A5108F636CDA62D244A6DE1FD92B2613`）、Linux tar.gz 11,935,256B（SHA256 `B4039B5F5F31A1030ABCC13B18FF8001F0F329AB191950A6CB4344E99B014E6B`）、checksums 205B；下载重算一致；npm 官方源五包 `latest=0.9.0`
+  - 2026-12-01 验证 全新安装（npm `@heguoliang/evergate-win32-x64@0.9.0`，临时目录 + 端口 18788，不触碰 8787）：`version=v0.9.0` 首启 → `/setup` → 登录 → 按 Goat 预设建渠道（`billing_mode=subscription` / `messages_path=/messages` 落库）→ 导 key → 模型目录命中 mock `/provider/v1/models` + Bearer → 令牌 → `GET /v1/models` → `POST /v1/chat/completions` 200（上游 `/provider/v1/chat/completions`）→ `POST /v1/messages` 200（上游 `/provider/v1/messages`，同时带 `x-api-key` 与 `Bearer`）→ 两条日志 `cost_status=subscription`、`cost_micros=0`、usage 7/3 照记；22 项断言 `FRESH_INSTALL_V090_E2E=PASS`
+  - 2026-12-01 待用户 真实旧→新升级（v0.8.0 已安装实例 → 管理台触发更新 → 四阶段 → 配置 / 数据库 / 自启动保留；升级后设置页不再闪成「渲染出错」即 T143 的真实验收）：由用户在 8787 上手动执行
 
 #### T145: CI gitleaks-action 扫描 PR 必须传 GITHUB_TOKEN（P0，发版门禁阻塞）
 
