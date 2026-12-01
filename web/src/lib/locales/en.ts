@@ -233,13 +233,10 @@ const en: Record<MessageKey, string> = {
   'preset.bigmodel.desc': 'Standard API plan uses this address; Chat Completions and the Responses API are both available.',
   'preset.bigmodel-coding.label': 'Zhipu BigModel Coding',
   'preset.bigmodel-coding.desc': 'Dedicated address for the GLM Coding plan; not interchangeable with the standard API address.',
-  'preset.bigmodel-coding.warning':
-    'The Coding plan must use /api/coding/paas/v4; the standard /api/paas/v4 returns 503 or plan unavailable.',
   'preset.opencode-go.label': 'OpenCode Go',
   'preset.opencode-go.desc': 'OpenAI-compatible endpoint of the OpenCode Go subscription; get the API key from the OpenCode Console.',
   'preset.zai-coding.label': 'Z.ai Coding (international)',
   'preset.zai-coding.desc': 'Dedicated address for the Z.ai Coding plan; international and mainland accounts are not interchangeable.',
-  'preset.zai-coding.warning': 'The Coding plan must use /api/coding/paas/v4; the standard /api/paas/v4 returns 503 or plan unavailable.',
   'preset.anthropic.label': 'Anthropic (official Messages)',
   'preset.anthropic.desc': 'Official native Messages endpoint; the gateway passes through Base URL + /v1/messages.',
   'preset.gemini.label': 'Google Gemini (official)',

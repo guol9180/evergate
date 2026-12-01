@@ -14,7 +14,6 @@ export interface ChannelPreset {
   subscription?: boolean
   defaultName: string
   descKey: MessageKey
-  warningKey?: MessageKey
   modelsPlaceholder: string
 }
 
@@ -87,7 +86,6 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     supportsAnthropic: false,
     defaultName: 'bigmodel-coding',
     descKey: 'preset.bigmodel-coding.desc',
-    warningKey: 'preset.bigmodel-coding.warning',
     modelsPlaceholder: 'glm-4.6',
   },
   {
@@ -112,7 +110,6 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     supportsAnthropic: false,
     defaultName: 'zai-coding',
     descKey: 'preset.zai-coding.desc',
-    warningKey: 'preset.zai-coding.warning',
     modelsPlaceholder: 'glm-4.6',
   },
   {

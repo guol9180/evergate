@@ -39,6 +39,28 @@ function renderPage(page: React.ReactElement) {
 describe('T122 接口行为收口', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  // 智谱 Coding / Z.ai Coding 预设的地址警告已随用户决策移除：预设说明框恒为 neutral（status），不再出现 alert
+  it.each(['preset.bigmodel-coding.label', 'preset.zai-coding.label'] as const)('Coding 预设说明框不再带警告：%s', async (labelKey) => {
+    const user = userEvent.setup()
+    renderPage(<Channels />)
+    await user.click(screen.getAllByRole('button', { name: t('page.channels.create') })[0])
+    const dialog = await screen.findByRole('dialog')
+    within(dialog)
+      .getByRole('combobox', { name: t('channels.form.preset') })
+      .focus()
+    await user.keyboard('{ArrowDown}')
+    ;(await screen.findByRole('option', { name: t(labelKey) })).focus()
+    await user.keyboard('{Enter}')
+
+    const descKey = labelKey.replace('.label', '.desc') as Parameters<typeof t>[0]
+    const desc = within(dialog).getByText(t(descKey))
+    // 说明框本身仍是 status（neutral），不再升级为 warning 的 alert
+    expect(desc.closest('[role="status"]')).toBeTruthy()
+    expect(desc.closest('[role="alert"]')).toBeNull()
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    expect(within(dialog).queryByText(/\/api\/coding\/paas\/v4；/)).toBeNull()
+  })
+
   it('渠道名称冲突：错误落在名称字段并聚焦，不再在弹窗顶部重复提示', async () => {
     const user = userEvent.setup()
     const posts: string[] = []

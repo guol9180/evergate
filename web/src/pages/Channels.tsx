@@ -924,10 +924,9 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             />
           </Field>
           {preset && (
-            <Alert tone={preset.warningKey ? 'warning' : 'neutral'}>
+            <Alert tone="neutral">
               <div>{t(preset.descKey)}</div>
               <div className="mt-1 font-mono text-[11px] opacity-80">{preset.baseUrl}</div>
-              {preset.warningKey && <div className="mt-1.5 font-medium">{t(preset.warningKey)}</div>}
             </Alert>
           )}
         </div>
