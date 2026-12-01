@@ -102,7 +102,7 @@ describe('T122 接口行为收口', () => {
     expect(within(dialog).getByRole('alert').textContent).not.toContain('名称重复')
   })
 
-  it('日志自定义区间：范围日历一次选定起止，先点晚的日子再点早的日子也只会得到正序区间', { timeout: 20_000 }, async () => {
+  it('日志自定义区间：范围日历一次选定起止，先点晚的日子再点早的日子也只会得到正序区间', async () => {
     const user = userEvent.setup()
     renderPage(<Logs />)
     const range = screen.getByRole('combobox', { name: t('logs.filter.range') })

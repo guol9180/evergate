@@ -243,8 +243,7 @@ describe('Logs list and detail (T108)', () => {
     expect(screen.getByRole('option', { name: 'gpt-4o（2 次）' })).toBeTruthy()
   })
 
-  // 多次 Radix 弹层 + nuqs 经 URL 回流重挂，串行异步往返多；全量并行 CPU 争用下会超过 5s 默认预算
-  it('filters by status group and quick time range, and resets everything', { timeout: 20_000 }, async () => {
+  it('filters by status group and quick time range, and resets everything', async () => {
     const user = userEvent.setup()
     renderLogs()
     const status = screen.getByRole('combobox', { name: '状态码' })
@@ -316,7 +315,7 @@ describe('日志筛选写入 URL', () => {
   beforeEach(() => window.history.replaceState(null, '', '/'))
   afterEach(() => window.history.replaceState(null, '', '/'))
 
-  it('筛选变化写进查询串，可直接打开带筛选的链接，后退恢复上一组筛选', { timeout: 20_000 }, async () => {
+  it('筛选变化写进查询串，可直接打开带筛选的链接，后退恢复上一组筛选', async () => {
     const user = userEvent.setup()
     // 每段独立挂载 / 卸载：多个 Logs 实例同时订阅 popstate 会互相改写 window.location，并行时必然 flaky
     const first = renderLogs()

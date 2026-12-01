@@ -121,6 +121,7 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-01 定位 全量跑 3 次取失败信息：`TestTimeoutError: Test timed out in 5000ms`——不是断言失败，是**用例超时**。三个用例（`logsPage` 状态筛选 / 筛选 URL、`channelsAndLogsBehavior` 区间日历）每步走 `user.keyboard` → Radix 弹层 → `findByRole` → nuqs 经 `window.location` 回流 → 日历重挂，几十个串行异步往返；单跑 2–3s，全量并行 CPU 争用后越过 5s 默认预算。叠加两个结构问题放大了时序敏感性：① 筛选 URL 用例 `renderLogs()` 三次而第一个实例从未卸载，三个 `<Logs />` 同时订阅 `popstate`、互相改写地址栏，原用例靠 `findAllByRole(...).at(-1)` 凑过；② 多处 `expect(state.lastFilters)` 同步断言紧跟在 `waitFor(URL)` 之后，`lastFilters` 在 React 重渲染后才更新，并行时差一个 tick
   - 2026-12-01 执行 ① 筛选 URL 用例每段 `unmount()` 上一实例再渲染下一个，`.at(-1)` 改回 `findByRole`（页面只剩一个实例）；② 三个用例里所有 `lastFilters` / URL / `disabled` 断言改进 `waitFor`，`getByRole('option')` 改 `findByRole`，区间日历用例 `start` / `end` 合并为一次 `toMatchObject` 等待；③ 三个用例单独 `{ timeout: 20_000 }`（根因是异步往返数量，不是逻辑；断言强度不变、未加 sleep）
   - 2026-12-01 验证 `npm test` 全量连续 **10 次 148/148 通过**（修前同机 3 次：1 过 2 败，失败均为 5000ms 超时）；`eslint tests` 0 告警。`ef75cbb`
+  - 2026-12-01 复发与根治 发版前对最终 HEAD 重跑：冷缓存 + 后台有 CI 时 11 例 / 2 例 / 0 例交替失败，全为 `Test timed out in 5000ms`，失败集合每次不同——T144 的逐用例 20s 只覆盖了 3 个，根因是**机器级并行度**：12 核默认满核并行 35 个文件，每个 worker 是完整 Node + jsdom，重交互用例（单跑 4.3s）在争用下越过预算；CI 是 4 核反而稳定。修法：`vitest.config.ts` 加 `maxWorkers: 4`（对齐 CI runner）+ `testTimeout: 15_000`（替代逐用例 20s，三处 `{ timeout: 20_000 }` 移除）。验证：`maxWorkers: 6` 时 5 次 4 过（1 次偶发），`maxWorkers: 4` 时**连续 10 次 148/148**
 
 #### T147: 发布 v0.9.0（P2）
 
