@@ -35,7 +35,7 @@
 | P4（已完成） | 三视角审视改进批次：T73 流程治理与文档体系、T74 CI 门禁补齐、T75 后端补齐、T76 前端设计系统、T77 前端页面体验、T78 README 与用户文档、T79 i18n | 排除有支出项（Windows 代码签名、Apple 签名公证）；各卡按验收标准通过并整卡归档至 [P4](./docs/archive/P4.md)；`go test -race ./...`、`npm test`、`npm run build`、`make build` 证据已入卡 |
 | P5（已完成） | 内置浏览器体验审查修复与预设/价格/目录/首启：T96 单实例互斥按数据目录隔离、T88 全局布局与导航修复、T89 表单反馈与信息表达修复、T90 i18n 字典补全、T91 渠道预设/自定义分离与四协议、T92 预设模型价格、T98 全局控件尺寸与对齐统一、T93 下游模型目录接口、T94 首启管理员设置向导、T97 全页面 UI/UX 逐项验收、T99 统一反馈体系与三方原语替换、T100 登录空表单校验与提示文案、T101 概览事实条与侧栏底栏重排、T102 分段控件与下拉选择重做、T95 发布 v0.7.0 | 各卡按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint/test/build 通过；T97 矩阵全绿后才进入发版；v0.7.0 按发版检查清单发布 |
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
-| P7（发版中） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制 30.96MB 超 30MB 线待决）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
+| P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -74,20 +74,6 @@ P0 功能完成定义（1–10 全部通过）：
 #### 批次六 · 组件增强与工程基建（已全部 done 并归档：T134 / T135 / T136）
 
 > 来源：2026-11-27 用户确认候选组件清单（[审查报告 G 节](./docs/research/2026-11-27-全量代码质量审查.md#g-候选组件清单待用户确认)）：除第 21 项外全部采纳；设计见 [组件化替换方案](./docs/design/P7-组件化替换方案.md)。
-
-#### T140: 发布 v0.8.0（P2）
-
-- 目标：P6 / P7 两个批次全部 done 后按发版检查清单发布 v0.8.0（新增功能 → MINOR）
-- 验收标准：CHANGELOG `## v0.8.0` 与 tag 精确对应且在 main 历史；本地门禁与 CI 全绿；Release 资产（Windows setup / Linux tar.gz / checksums）与 npm 五包版本 = 0.8.0；全新安装一次（临时目录，npm 产物）与真实旧→新升级一次（用户在已安装实例上手动验收）并回写证据
-- 边界：不包含 macOS 安装器；二进制 31.5MB 超 30MB 线经用户确认本次放行（2026-11-29）
-- 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
-- 进度（只追加新行，不修改旧行）：
-  - 2026-11-29 计划 建卡：发版前检查——非 done 卡只剩 3 张待人工复验（T74v / T49v / T52v，均有复查日期）与 T48（统一发版产物，独立决策已落盘，不阻塞本版）；`NPM_TOKEN` Secret 仍在（约 12-13 到期，RISK #1 已记）；CHANGELOG `## v0.8.0`、`openapi.yaml` 0.8.0、RISK 复查日期已更新；本卡与 CHANGELOG 提交后，把 `feat/p6-quality-hardening` 变基到 `origin/main`（main 上有两条 dependabot 依赖升级）再快进推送 main
-  - 2026-12-01 执行 变基到 `origin/main`（同步 dependabot：recharts 3.11.x、react-query 5.108.x；Prettier `endOfLine: auto` 适配 autocrlf）；调度覆盖率门禁首次 88.2% 不达标 → 补 `pool.Candidates` / `ForgetKey` 测试（`internal/pool/t140_test.go`）→ `make coverage-scheduler` 95.3%、`coverage-relay` 82.1%；`make build-all` 四平台通过、actionlint 通过；快进推送 main `11e7a07`；CI 首跑 Security job 为 runner 中断（日志 blob 不存在，本地 gitleaks 全历史扫描仅命中已 allowlist 的 `persist_test.go` 占位密钥），重跑后 Quality / Security 全绿（run 46275279035）
-  - 2026-12-01 验证 annotated tag `v0.8.0` → `11e7a07`；Release workflow 全绿（[run 46555643778](https://github.com/guol9180/evergate/actions/runs/46555643778)：quality → release → windows-installer → verify-release，macOS 按开关 skipped）；GitHub Release `v0.8.0` 为 Latest（2026-12-01T01:56:53Z）：Windows setup 10,798,235B（SHA256 `6B1C831A69D5EBA23BAAC0EB87BD60719FD5B8EBDE43BD85BD8E9EBA27AF589E`）、Linux tar.gz 11,932,957B（SHA256 `84D43F14E044C9AF77BC0F32B25011F23172CAA179AECC2F413E16A1A97C92EE`）、checksums 205B；下载后重算一致；npm 官方源与 npmmirror 五包 `latest=0.8.0`（`@heguoliang/evergate`、`@heguoliang/evergate-win32-x64`、`@heguoliang/evergate-linux-amd64`、`@heguoliang/evergate-darwin-arm64`、`@heguoliang/evergate-updates`）
-  - 2026-12-01 验证 全新安装（npm `@heguoliang/evergate-win32-x64@0.8.0`，临时目录 + `EVERGATE_CONFIG` 指向临时配置，端口 18788，不触碰 8787 真实实例）：日志 `version=v0.8.0` 与首启 `/setup` 提示 → `/setup` 200 → 设置管理员 → 登录 → `/me` 200 → 建渠道 → 导入 key → 建令牌 → `/admin/api/model-catalog` 与 `/v1/models` 列出模型 → `POST /v1/chat/completions` 200（上游收到导入的 Bearer key，usage 5/3/8，未配价格如实记为 unpriced）→ 请求日志入库；脚本断言 `FRESH_INSTALL_E2E=PASS`
-  - 2026-12-01 待用户 真实旧→新升级（v0.7.0 已安装实例 → 管理台触发更新 → 下载 / 校验 / 安装 / 重启四阶段 → 配置、数据库、自启动保留）：由用户在已安装实例上手动执行，执行方不得触碰 8787
 
 > 来源：P3 待复验任务（由 T73 拆分）。
 
