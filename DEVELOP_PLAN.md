@@ -122,6 +122,26 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-01 执行 ① 筛选 URL 用例每段 `unmount()` 上一实例再渲染下一个，`.at(-1)` 改回 `findByRole`（页面只剩一个实例）；② 三个用例里所有 `lastFilters` / URL / `disabled` 断言改进 `waitFor`，`getByRole('option')` 改 `findByRole`，区间日历用例 `start` / `end` 合并为一次 `toMatchObject` 等待；③ 三个用例单独 `{ timeout: 20_000 }`（根因是异步往返数量，不是逻辑；断言强度不变、未加 sleep）
   - 2026-12-01 验证 `npm test` 全量连续 **10 次 148/148 通过**（修前同机 3 次：1 过 2 败，失败均为 5000ms 超时）；`eslint tests` 0 告警。`ef75cbb`
 
+#### T145: CI gitleaks-action 扫描 PR 必须传 GITHUB_TOKEN（P0，发版门禁阻塞）
+
+- 目标：`gitleaks-action@v2` 近期破坏性更新，扫描 pull_request 事件必须显式提供 `GITHUB_TOKEN`，否则报 `🛑 GITHUB_TOKEN is now required to scan pull requests`。`ci.yml` 与 `release.yml` 两处均未传，导致所有 PR 的 Security job 必红（6 个 dependabot PR 全部命中），合并前无法以 CI 绿为准
+- 验收标准：① 两处 `Scan for secrets` 步骤加 `GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}`；② 修复后任一 PR 的 Security job 真实执行 gitleaks 扫描并通过；③ actionlint 通过
+- 边界：不改 gitleaks 配置与 allowlist；不动 actionlint 版本（由 dependabot #11 升级）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-01 定位 用户要求发版前清理远程分支，检查 6 个 dependabot PR 的 CI 时发现 Security 全红；拉 #11 的 job 日志：`Scan for secrets` 步骤失败，原因为 gitleaks-action 要求 PR 事件显式传 token，与扫描内容无关。push 到 main 的运行不受影响（v0.8.0 发版未暴露）。本卡阻塞 T146（分支合并需以 CI 绿为准）
+
+#### T146: 远程分支清理——删已合并、合可用 PR、压制大版本 dependabot（P1，用户需求）
+
+- 目标：远程有 10 个分支，用户要求「没用的删、有用的合并」。处置：`feat/p6-quality-hardening` 已完全合入 main → 删；`feat/p8-presets-billing-crash` 快进合并 main；dependabot PR #11 actionlint 1.7.12 / #14 @types/react 19.3.3 / #15 react-router-dom 7.18.7 为安全小版本且 Quality 绿 → 合并；#12 vite 6→8 / #13 eslint-plugin-react-hooks 5→7 / #16 lucide-react 0.468→1.81 跨大版本且 Quality 红 → 关闭 PR、删分支，并在 `dependabot.yml` 加 ignore 防止反复开
+- 验收标准：① T145 修复后 #11 / #14 / #15 的 CI 全绿再合并；② 合并后 main 全量门禁通过；③ 远程只剩 `main` 与 `feat/p8-presets-billing-crash`（后者合并后也删）；④ `dependabot.yml` 对 vite 8 / eslint-plugin-react-hooks 7 / lucide-react 1 加 ignore
+- 边界：三个大版本升级不在本卡做，需要时另建卡手动升；不改 dependabot 的 schedule
+- 阻塞项：T145；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-01 计划 建卡：`git fetch --prune` 已清掉 3 个过期 dependabot 引用；逐分支核对 ahead/behind 与 PR 状态，处置表见目标
+
 #### T142: 计费模式——按量计费 / 订阅套餐（P1，用户需求）
 
 - 目标：当前成本按 token × 单价计算，对订阅套餐（智谱 Coding Plan / OpenCode Go / Command Code Goat 等「付月费」的套餐）没有意义——用户主要使用此类渠道，仅 DeepSeek 官方为真实按量充值。给渠道增加「订阅套餐」标记：按量渠道保持 token × 单价记成本；套餐渠道**不算钱、不配额度、不记剩余**（各家计量口径不同，近似值不如不记），只统计 token 用量，成本报表与「未记录成本」计数均不计入

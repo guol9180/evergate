@@ -13,3 +13,12 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # 跨大版本的升级 Quality 不绿且需要人工迁移（vite 8 配置、react-hooks 7 新规则、lucide 1.x 图标 API），
+    # 不让 dependabot 反复开 PR；需要时另建卡手动升。
+    ignore:
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint-plugin-react-hooks
+        update-types: ["version-update:semver-major"]
+      - dependency-name: lucide-react
+        update-types: ["version-update:semver-major"]
