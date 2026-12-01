@@ -84,6 +84,10 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：in-progress
 - 进度（只追加新行，不修改旧行）：
   - 2026-11-29 计划 建卡：发版前检查——非 done 卡只剩 3 张待人工复验（T74v / T49v / T52v，均有复查日期）与 T48（统一发版产物，独立决策已落盘，不阻塞本版）；`NPM_TOKEN` Secret 仍在（约 12-13 到期，RISK #1 已记）；CHANGELOG `## v0.8.0`、`openapi.yaml` 0.8.0、RISK 复查日期已更新；本卡与 CHANGELOG 提交后，把 `feat/p6-quality-hardening` 变基到 `origin/main`（main 上有两条 dependabot 依赖升级）再快进推送 main
+  - 2026-12-01 执行 变基到 `origin/main`（同步 dependabot：recharts 3.11.x、react-query 5.108.x；Prettier `endOfLine: auto` 适配 autocrlf）；调度覆盖率门禁首次 88.2% 不达标 → 补 `pool.Candidates` / `ForgetKey` 测试（`internal/pool/t140_test.go`）→ `make coverage-scheduler` 95.3%、`coverage-relay` 82.1%；`make build-all` 四平台通过、actionlint 通过；快进推送 main `11e7a07`；CI 首跑 Security job 为 runner 中断（日志 blob 不存在，本地 gitleaks 全历史扫描仅命中已 allowlist 的 `persist_test.go` 占位密钥），重跑后 Quality / Security 全绿（run 46275279035）
+  - 2026-12-01 验证 annotated tag `v0.8.0` → `11e7a07`；Release workflow 全绿（[run 46555643778](https://github.com/guol9180/evergate/actions/runs/46555643778)：quality → release → windows-installer → verify-release，macOS 按开关 skipped）；GitHub Release `v0.8.0` 为 Latest（2026-12-01T01:56:53Z）：Windows setup 10,798,235B（SHA256 `6B1C831A69D5EBA23BAAC0EB87BD60719FD5B8EBDE43BD85BD8E9EBA27AF589E`）、Linux tar.gz 11,932,957B（SHA256 `84D43F14E044C9AF77BC0F32B25011F23172CAA179AECC2F413E16A1A97C92EE`）、checksums 205B；下载后重算一致；npm 官方源与 npmmirror 五包 `latest=0.8.0`（`@heguoliang/evergate`、`@heguoliang/evergate-win32-x64`、`@heguoliang/evergate-linux-amd64`、`@heguoliang/evergate-darwin-arm64`、`@heguoliang/evergate-updates`）
+  - 2026-12-01 验证 全新安装（npm `@heguoliang/evergate-win32-x64@0.8.0`，临时目录 + `EVERGATE_CONFIG` 指向临时配置，端口 18788，不触碰 8787 真实实例）：日志 `version=v0.8.0` 与首启 `/setup` 提示 → `/setup` 200 → 设置管理员 → 登录 → `/me` 200 → 建渠道 → 导入 key → 建令牌 → `/admin/api/model-catalog` 与 `/v1/models` 列出模型 → `POST /v1/chat/completions` 200（上游收到导入的 Bearer key，usage 5/3/8，未配价格如实记为 unpriced）→ 请求日志入库；脚本断言 `FRESH_INSTALL_E2E=PASS`
+  - 2026-12-01 待用户 真实旧→新升级（v0.7.0 已安装实例 → 管理台触发更新 → 下载 / 校验 / 安装 / 重启四阶段 → 配置、数据库、自启动保留）：由用户在已安装实例上手动执行，执行方不得触碰 8787
 
 > 来源：P3 待复验任务（由 T73 拆分）。
 
