@@ -699,6 +699,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       supportsResponses: z.boolean(),
       supportsAnthropic: z.boolean(),
       supportsGemini: z.boolean(),
+      subscription: z.boolean(),
       messagesPath: z
         .string()
         .trim()
@@ -729,6 +730,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       supportsResponses: channel?.supports_responses ?? false,
       supportsAnthropic: channel?.supports_anthropic ?? false,
       supportsGemini: channel?.supports_gemini ?? false,
+      subscription: channel?.billing_mode === 'subscription',
       messagesPath: channel?.messages_path ?? '',
       priority: channel?.priority ?? 0,
       weight: channel?.weight ?? 1,
@@ -746,6 +748,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const messagesPath = watch('messagesPath')
   const messagesPathHint = messagesPath?.trim() || '/v1/messages'
   const supportsGemini = watch('supportsGemini')
+  const subscription = watch('subscription')
   const models = watch('models')
   const keysText = watch('keysText')
   const preset = findChannelPreset(presetId)
@@ -789,6 +792,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     setValue('supportsResponses', next.supportsResponses, { shouldDirty: true })
     setValue('supportsAnthropic', next.supportsAnthropic, { shouldDirty: true })
     setValue('supportsGemini', next.supportsGemini ?? false, { shouldDirty: true })
+    setValue('subscription', next.subscription ?? false, { shouldDirty: true })
     setValue('messagesPath', next.messagesPath ?? '', { shouldDirty: true })
     setValue('name', next.defaultName, { shouldDirty: true })
   }
@@ -845,6 +849,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           supports_responses: values.supportsResponses,
           supports_anthropic: values.supportsAnthropic,
           supports_gemini: values.supportsGemini,
+          billing_mode: values.subscription ? 'subscription' : 'pay_as_you_go',
           messages_path: values.messagesPath,
           ...(Object.keys(timeouts).length ? { timeout_config: timeouts } : {}),
         },
@@ -941,6 +946,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
               {supportsResponses && <Badge tone="info">Responses</Badge>}
               {supportsAnthropic && <Badge tone="brand">Messages</Badge>}
               {supportsGemini && <Badge tone="success">Gemini</Badge>}
+              {subscription && <Badge tone="warning">{t('channels.billing.subscription')}</Badge>}
             </div>
           </Alert>
         )}
@@ -1014,6 +1020,13 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
                 <Input {...register('messagesPath')} placeholder="/v1/messages" className="font-mono text-xs" />
               </Field>
             )}
+            <SettingRow
+              title={t('channels.billing.subscription')}
+              description={t('channels.billing.subscriptionHint')}
+              checked={subscription}
+              onChange={(enabled) => setValue('subscription', enabled, { shouldDirty: true })}
+              label={t('channels.billing.subscription')}
+            />
           </div>
         )}
         {!presetMode && (

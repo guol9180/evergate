@@ -64,4 +64,7 @@ func TestSubscriptionRequestsAggregatedSeparately(t *testing.T) {
 	if len(report.TopChannels) != 1 || report.TopChannels[0].SubscriptionRequests != 2 {
 		t.Fatalf("top channels = %#v", report.TopChannels)
 	}
+	if len(report.SubscriptionRows) != 1 || report.SubscriptionRows[0].Name != "plan" || report.SubscriptionRows[0].SubscriptionRequests != 2 {
+		t.Fatalf("subscription rows = %#v", report.SubscriptionRows)
+	}
 }

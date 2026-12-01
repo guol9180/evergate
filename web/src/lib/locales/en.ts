@@ -189,11 +189,13 @@ const en: Record<MessageKey, string> = {
   'chart.costIssues': '{count} not fully priced',
   'cost.unpriced': 'Unpriced',
   'cost.noUsage': 'No usage',
+  'cost.subscription': 'Subscription',
   'cost.unknown': 'Not recorded',
   'cost.unpricedReason':
     'Model {model} has no effective price (neither a global default nor a channel override), so this request was recorded at $0.',
   'cost.noUsageReason':
     'The upstream returned no usage (streaming requests usually need stream_options.include_usage), so this request could not be billed.',
+  'cost.subscriptionReason': 'This channel is a subscription plan: already paid, no per-token cost, usage only. Usage is recorded above.',
   'cost.unknownReason': 'This log has no cost record: it predates cost tracking or the upstream returned no usage.',
   'cost.setPrices': 'Set prices',
   'tokenStatus.active': 'Active',
@@ -304,6 +306,9 @@ const en: Record<MessageKey, string> = {
   'channels.form.messagesPathHint':
     'Path the gateway appends to Base URL for Messages; leave empty for the official Anthropic /v1/messages',
   'channels.form.messagesPathInvalid': 'Messages path must start with /, contain no ? or #, and be at most 128 characters',
+  'channels.billing.subscription': 'Subscription plan',
+  'channels.billing.subscriptionHint':
+    'Flat-rate plans (Coding Plan / GOAT etc.): no per-token cost, usage only; quota units differ per vendor so no remaining tracking',
   'channels.form.intInvalid': 'Must be a whole number within the allowed range',
   'channels.edit.title': 'Edit channel',
   'channels.form.preset': 'Provider preset',
@@ -812,6 +817,10 @@ const en: Record<MessageKey, string> = {
   'usage.tokens': 'Tokens',
   'usage.tokensHint': 'Input {input} · Output {output}',
   'usage.allPriced': 'All priced',
+  'usage.subscriptionExcluded': 'excludes {n} subscription requests',
+  'usage.subscription.title': 'Subscription plan usage',
+  'usage.subscription.desc':
+    'Subscription channels carry no cost by design (already paid, quota units differ per vendor); only token usage is shown. Request and token totals still include them.',
   'usage.topChannels': 'Top channels',
   'usage.topModels': 'Top models',
   'usage.topTokens': 'Top tokens',

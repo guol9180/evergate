@@ -65,6 +65,8 @@ export function fmtRequestCost(micros: number | null | undefined, status: string
       return t('cost.unpriced')
     case 'no_usage':
       return t('cost.noUsage')
+    case 'subscription':
+      return t('cost.subscription')
     default:
       return t('cost.unknown')
   }

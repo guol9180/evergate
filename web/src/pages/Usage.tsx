@@ -4,7 +4,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { endOfDay, startOfDay, subDays } from 'date-fns'
 import type { DateRange } from 'react-day-picker'
-import { BarChart3, CircleDollarSign, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { BarChart3, CircleDollarSign, Plus, RefreshCw, Repeat, Trash2 } from 'lucide-react'
 import {
   useApplyPresetPrice,
   useChannel,
@@ -80,11 +80,14 @@ export default function Usage() {
         data.totals.unknown_cost_requests > 0 ? tf('usage.unknownCount', { n: fmtInt(data.totals.unknown_cost_requests) }) : '',
       ].filter(Boolean)
     : []
+  // 套餐请求按设计不计金额：成本 KPI 的提示要说明「金额不含这些」，否则用户会把总额当成全部支出
+  const subscriptionRequests = data?.totals.subscription_requests ?? 0
+  const subscriptionNote = subscriptionRequests > 0 ? tf('usage.subscriptionExcluded', { n: fmtInt(subscriptionRequests) }) : ''
   const costKnown =
     data != null &&
     data.totals.requests > 0 &&
     (data.totals.priced_requests > 0 ||
-      data.totals.unpriced_requests + data.totals.no_usage_requests + data.totals.unknown_cost_requests === 0)
+      data.totals.unpriced_requests + data.totals.no_usage_requests + data.totals.unknown_cost_requests + subscriptionRequests === 0)
 
   return (
     <div className="eg-page-stack">
@@ -165,7 +168,9 @@ export default function Usage() {
             <Metric
               label={t('table.cost')}
               value={costKnown ? fmtMoney(data.totals.cost_micros) : '—'}
-              hint={costIssues.length > 0 ? costIssues.join(' · ') : t('usage.allPriced')}
+              hint={[...(costIssues.length > 0 ? [costIssues.join(' · ')] : [t('usage.allPriced')]), subscriptionNote]
+                .filter(Boolean)
+                .join(' · ')}
               warning={costIssues.length > 0}
             />
           </div>
@@ -180,6 +185,7 @@ export default function Usage() {
             <TopCard title={t('usage.topModels')} rows={data.top_models} latency />
             <TopCard title={t('usage.topTokens')} rows={data.top_tokens} />
           </div>
+          {(data.subscription_rows?.length ?? 0) > 0 && <SubscriptionCard rows={data.subscription_rows ?? []} />}
         </>
       )}
     </div>
@@ -336,6 +342,51 @@ function dimensionName(row: UsageDimensionRow): string {
   if (row.name_kind === 'playground') return t('usage.row.playground')
   if (row.name_kind === 'deleted') return tf('usage.row.deleted', { name: row.name })
   return row.name
+}
+
+/** 订阅套餐用量：只记 token，不出金额——套餐的钱已付、各家额度口径不同，金额与剩余都是假数字。 */
+function SubscriptionCard({ rows }: { rows: UsageDimensionRow[] }) {
+  return (
+    <Card flush>
+      <h3
+        className="flex items-center gap-2 border-b border-line-soft text-sm font-semibold"
+        style={{ padding: 'var(--eg-cell-y) var(--eg-card-pad)' }}
+      >
+        <Repeat size={15} className="text-warning-text" /> {t('usage.subscription.title')}
+      </h3>
+      <p className="border-b border-line-soft text-xs text-subtle" style={{ padding: 'var(--eg-cell-y) var(--eg-card-pad)' }}>
+        {t('usage.subscription.desc')}
+      </p>
+      <DataTable
+        columns={[
+          {
+            id: 'name',
+            header: t('table.channel'),
+            className: 'max-w-40 font-medium',
+            sortKey: (row) => dimensionName(row),
+            cell: (row) => (
+              <span className="block truncate" title={row.name}>
+                {dimensionName(row)}
+              </span>
+            ),
+          },
+          { id: 'requests', header: t('table.requests'), sortKey: (row) => row.requests, cell: (row) => fmtInt(row.requests) },
+          { id: 'in', header: t('usage.input'), sortKey: (row) => row.tokens_in, cell: (row) => fmtInt(row.tokens_in) },
+          { id: 'out', header: t('usage.output'), sortKey: (row) => row.tokens_out, cell: (row) => fmtInt(row.tokens_out) },
+          {
+            id: 'cache',
+            header: t('usage.cached'),
+            className: 'text-xs',
+            sortKey: (row) => row.cache_read_tokens ?? 0,
+            cell: (row) => fmtInt(row.cache_read_tokens ?? 0),
+          },
+        ]}
+        rows={rows}
+        rowKey={(row) => `${row.id}-${row.name}`}
+        minWidth={520}
+      />
+    </Card>
+  )
 }
 
 function PriceCard() {

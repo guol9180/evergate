@@ -100,6 +100,9 @@ type Report struct {
 	TopChannels []DimensionRow `json:"top_channels"`
 	TopModels   []DimensionRow `json:"top_models"`
 	TopTokens   []DimensionRow `json:"top_tokens"`
+	// SubscriptionRows 是区间内有套餐请求的渠道（不限条数），只带 token 用量，供用量页「订阅套餐用量」表使用；
+	// 与 TopChannels 分开是因为后者按请求数截断前 10，套餐渠道可能落在外面。
+	SubscriptionRows []DimensionRow `json:"subscription_rows"`
 }
 
 type reportAggregate struct {
@@ -199,15 +202,15 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 		})
 	}
 
-	channelRows, err := dimensionRows(filter, db, "channel_id")
+	channelRows, err := dimensionRows(filter, db, "channel_id", 10)
 	if err != nil {
 		return report, err
 	}
-	tokenRows, err := dimensionRows(filter, db, "token_id")
+	tokenRows, err := dimensionRows(filter, db, "token_id", 10)
 	if err != nil {
 		return report, err
 	}
-	modelRows, err := dimensionRows(filter, db, "model")
+	modelRows, err := dimensionRows(filter, db, "model", 10)
 	if err != nil {
 		return report, err
 	}
@@ -216,6 +219,15 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 	report.TopModels = modelRows
 	fillDimensionNames(db, report.TopChannels, &store.Channel{})
 	fillDimensionNames(db, report.TopTokens, &store.Token{})
+	subscriptionFilter := func(db *gorm.DB) *gorm.DB {
+		return filter(db).Where("subscription_requests > 0")
+	}
+	subscriptionRows, err := dimensionRows(subscriptionFilter, db, "channel_id", 0)
+	if err != nil {
+		return report, err
+	}
+	report.SubscriptionRows = subscriptionRows
+	fillDimensionNames(db, report.SubscriptionRows, &store.Channel{})
 	// 首 token 延迟不能从聚合表求和推导（P50 需要原始值），按同一筛选扫 request_logs：
 	// 按模型 / 渠道给出均值与最近秩 P50，按小时给出均值供趋势图切换指标。
 	if err := attachLatency(db, start, endExclusive, q, &report); err != nil {
@@ -224,9 +236,10 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 	return report, nil
 }
 
-func dimensionRows(filter func(*gorm.DB) *gorm.DB, db *gorm.DB, column string) ([]DimensionRow, error) {
+// dimensionRows 按列聚合；limit 为 0 表示不截断（套餐渠道数量有限，需全部列出）。
+func dimensionRows(filter func(*gorm.DB) *gorm.DB, db *gorm.DB, column string, limit int) ([]DimensionRow, error) {
 	var aggregates []reportAggregate
-	if err := filter(db.Model(&store.UsageDaily{})).
+	query := filter(db.Model(&store.UsageDaily{})).
 		Select(column + ` AS ` + column + `,
 			COALESCE(SUM(requests), 0) AS requests,
 			COALESCE(SUM(success), 0) AS success,
@@ -240,9 +253,11 @@ func dimensionRows(filter func(*gorm.DB) *gorm.DB, db *gorm.DB, column string) (
 			COALESCE(SUM(subscription_requests), 0) AS subscription_requests,
 			COALESCE(SUM(unknown_cost_requests), 0) AS unknown_cost_requests`).
 		Group(column).
-		Order("requests DESC, cost_micros DESC").
-		Limit(10).
-		Scan(&aggregates).Error; err != nil {
+		Order("requests DESC, cost_micros DESC")
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	if err := query.Scan(&aggregates).Error; err != nil {
 		return nil, err
 	}
 	rows := make([]DimensionRow, 0, len(aggregates))

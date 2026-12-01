@@ -278,6 +278,7 @@ export interface ChannelSaveInput {
   supports_anthropic?: boolean
   supports_gemini?: boolean
   messages_path?: string
+  billing_mode?: 'pay_as_you_go' | 'subscription'
   timeout_config?: ChannelTimeouts
 }
 

@@ -131,6 +131,7 @@ export interface Channel {
   supports_anthropic: boolean
   supports_gemini: boolean
   messages_path?: string
+  billing_mode?: 'pay_as_you_go' | 'subscription'
   timeout_config: ChannelTimeouts | null
   /** 上游目录同步差异（只提示，不改写 models）；checked_at 为空表示尚未同步 */
   catalog_diff?: ChannelCatalogDiff | null
@@ -316,6 +317,7 @@ export interface UsageTotals {
   priced_requests: number
   unpriced_requests: number
   no_usage_requests: number
+  subscription_requests?: number
   unknown_cost_requests: number
 }
 
@@ -332,6 +334,7 @@ export interface UsageHourlyPoint {
   priced_requests: number
   unpriced_requests: number
   no_usage_requests: number
+  subscription_requests?: number
   unknown_cost_requests: number
   first_token_avg_ms?: number
   first_token_samples?: number
@@ -350,6 +353,7 @@ export interface UsageDailyPoint {
   priced_requests: number
   unpriced_requests: number
   no_usage_requests: number
+  subscription_requests?: number
   unknown_cost_requests: number
   /** 该小时成功请求的首 token 平均延迟（ms）；日志已清理时缺省 */
   first_token_avg_ms?: number
@@ -371,6 +375,7 @@ export interface UsageDimensionRow {
   priced_requests: number
   unpriced_requests: number
   no_usage_requests: number
+  subscription_requests?: number
   unknown_cost_requests: number
   /** 首 token 延迟统计（ms）来自仍保留的请求日志；无样本时缺省 */
   first_token_avg_ms?: number
@@ -384,6 +389,8 @@ export interface UsageReport {
   totals: UsageTotals
   hourly: UsageHourlyPoint[]
   top_channels: UsageDimensionRow[]
+  /** 区间内有套餐请求的渠道（不限条数），只带 token 用量 */
+  subscription_rows?: UsageDimensionRow[]
   top_models: UsageDimensionRow[]
   top_tokens: UsageDimensionRow[]
 }

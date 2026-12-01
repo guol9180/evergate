@@ -10,6 +10,8 @@ export interface ChannelPreset {
   supportsGemini?: boolean
   // 原生 Messages 的上游路径；缺省 /v1/messages（Anthropic 官方）。第三方网关把 Messages 挂在别处时填写。
   messagesPath?: string
+  // 订阅套餐（付月费、不按 token 计费）的渠道不记成本；缺省按量计费。
+  subscription?: boolean
   defaultName: string
   descKey: MessageKey
   warningKey?: MessageKey
@@ -77,6 +79,7 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
   },
   {
     id: 'bigmodel-coding',
+    subscription: true,
     labelKey: 'preset.bigmodel-coding.label',
     baseUrl: 'https://open.bigmodel.cn/api/coding/paas/v4',
     type: 'openai-compatible',
@@ -89,6 +92,7 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
   },
   {
     id: 'opencode-go',
+    subscription: true,
     labelKey: 'preset.opencode-go.label',
     baseUrl: 'https://opencode.ai/inference/go/openai/v1',
     type: 'openai-compatible',
@@ -100,6 +104,7 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
   },
   {
     id: 'zai-coding',
+    subscription: true,
     labelKey: 'preset.zai-coding.label',
     baseUrl: 'https://api.z.ai/api/coding/paas/v4',
     type: 'openai-compatible',
@@ -135,6 +140,7 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
   },
   {
     id: 'command-code-goat',
+    subscription: true,
     labelKey: 'preset.command-code-goat.label',
     baseUrl: 'https://api.commandcode.ai/provider/v1',
     type: 'openai-compatible',

@@ -610,7 +610,9 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
               ? tf('cost.unpricedReason', { model: log.upstream_model || log.model })
               : log.cost_status === 'no_usage'
                 ? t('cost.noUsageReason')
-                : t('cost.unknownReason')}
+                : log.cost_status === 'subscription'
+                  ? t('cost.subscriptionReason')
+                  : t('cost.unknownReason')}
           </Alert>
         )}
       </Disclosure>
