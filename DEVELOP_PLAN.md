@@ -85,11 +85,14 @@ P0 功能完成定义（1–10 全部通过）：
 - 目标：修复真实环境从 v0.7.0 升级到 v0.8.0 后，点击设置页先正常渲染（Spinner）再被路由级错误边界替换为「这个页面渲染出错」的缺陷；定位真实异常并修复根因，而非绕过
 - 验收标准：① 在含降级链数据（`model_fallbacks` 表非空，含 ≥2 条候选的规则）的数据库上打开设置页，稳定渲染不触发错误边界；② 浏览器控制台无 `evergate ui crashed` 记录；③ 18787 开发实例构造同等数据复现后修复，UI 测试覆盖「数据后到 → RuleCard 挂载」路径；④ `npm run lint` / `npm test` / `npm run build` 通过
 - 边界：只修设置页崩溃根因；不顺带重构设置页其他卡片；不碰 8787 真实实例（只读取其现象描述与用户提供的控制台堆栈）
-- 阻塞项：需要真实环境（8787）浏览器控制台里 `evergate ui crashed` 的完整错误堆栈（含 `componentStack`）——开发实例按同等数据复现不出，执行方不得触碰 8787；类型：外部（用户操作）；重启条件：用户提供堆栈后立即继续；复查日期：—
-- 状态：blocked
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-01 计划 建卡：只读定位——`Settings.tsx` 本身无 effect，`isPending` 期间渲染 Spinner（对应「先正常显示」），数据到达后 `ModelFallbackCard` 经 `useFieldArray` 挂载 `RuleCard`（对应「闪错」）；嫌疑点 `ModelFallbackCard.tsx:128` 在渲染期直接修改 `ids` state 数组（`ids[i] = crypto.randomUUID()`），由 T135（fe04827）引入、v0.8.0 首次带上；开发库无降级链数据故此前验收未暴露。实施前先在 18787 构造数据复现拿到真实堆栈定罪，再改
   - 2026-12-01 执行 在 18787 构造降级链数据（1 条规则 / 2 个候选，`model_fallbacks` id=3）→ 内置浏览器登录后打开 `/settings` 并刷新：页面完整渲染（系统设置 / 模型降级含 2 个候选 / 配置导出 / 整库备份），控制台 0 条日志、无错误边界；逐卡静态排查 `Settings.tsx` 守卫、`ModelFallbackCard` 数据流、`AlertCard` effect、`AuditLogCard` 排序、各 API 原始响应形状均无异常。开发实例复现失败，真实环境触发因素在其历史数据（v0.5.x 写入经多次迁移）中，无法在不触碰 8787 的前提下获取。不盲修，转 blocked 等用户提供控制台堆栈；期间转做 T141
+  - 2026-12-01 定罪 用户提供真实环境堆栈：`TypeError: Cannot read properties of null (reading 'length') at jt (Settings-CpcKNn3e.js:1:16219)`。按 v0.8.0 tag 的发布产物反查：`jt` = `sameEventSet(a,b)`，调用方 `ft` = `AlertCard` 的 `dirty` 计算 `!sameEventSet(draft.events, saved.events)`。根因：`store.AlertSetting.Events []string` + `serializer:json`，旧版本在未订阅任何事件时把 nil 切片持久化为 JSON `null`；`alert.Setting()` 原样读出 → API 返回 `"events":null` → 前端 `null.length` 抛错。开发库的告警由新版写入（`validate` 已归一为 `[]`），故复现不出。**此前嫌疑 `ModelFallbackCard.tsx:128` 不是本缺陷根因**（渲染期改 state 是另一类问题，未在本缺陷中触发）
+  - 2026-12-01 执行 后端根治：`alert.Setting()` 读出 `Events == nil` 时归一为 `[]string{}`，API 契约（events 恒为数组）对历史数据同样成立。前端防御：`AlertSetting.events` 类型改为 `string[] | null`（如实反映服务端可能返回 null），`sameEventSet` 入参可 null、`payloadOf` 保存时 `?? []`、`draftEvents` 归一后供 `includes` / 草稿更新使用。测试：`internal/alert/t143_setting_null_events_test.go`（种 `Events: nil` 行 → `Setting()` 返回非 nil 空切片、JSON 含 `"events":[]`）；`tests/ui/alertCard.test.tsx` +1（服务端 `events: null` 时稳定渲染、全部事件按未订阅呈现、勾选后 payload 不残留 null、数据刷新不崩）。**红绿验证**：stash 掉 `AlertCard.tsx` 修复仅保留测试 → 失败信息 `TypeError: Cannot read properties of null (reading 'length')` 与真实堆栈一致；恢复修复 → 5/5 通过
+  - 2026-12-01 验证 门禁：gofmt / `go vet` / `go test -p 1 ./... -count=1` 全过；web `tsc -b` 0 错、eslint 0 告警、prettier ✓、unit 29 + UI 148 通过（`logsPage` 日志筛选 URL 用例全量并行时偶发 1 次失败，单跑 12/12 通过——与上一卡 `channelsAndLogsBehavior` 同类 flaky，另立卡跟进）；`make build-web` 通过。端到端：开发库 `alert_settings.events` 改为 `NULL`（真实环境同款）→ 内置浏览器打开 `/settings` 完整渲染、0 条错误日志、无崩溃兜底，「事件告警」卡片 6 个订阅事件按未订阅呈现；`GET /admin/api/alerts` 返回 `"events":[]`（非 null）；验证后开发库数据已恢复。`fe1be54`
 
 #### T141: 供应商预设去重 + 接入 Command Code Goat（P2，用户需求）
 
@@ -103,6 +106,16 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-01 执行 后端：`store.Channel.MessagesPath`（AutoMigrate 加列）、`relay.messagesUpstreamPath`（空 / 非法 → `/v1/messages`）、`channelReq.MessagesPath` + `normalize` 校验（以 `/` 开头、无 `?` `#`、≤128）、DTO / 列级更新 / 配置导入导出同步。鉴权策略修正：计划写「原生 Messages 分支双发 Bearer」，但现有契约测试 `TestMessagesNativePassthroughNonStream` 显式断言官方路径不发 Authorization（T37 有意为之），改为**仅 `messages_path` 非官方路径时双发**，官方路径行为零变化。测试：`internal/relay/t141_messages_path_test.go`（路径回退 7 例 + 自定义路径集成：上游收到 `/provider/v1/messages` 且同时带 `x-api-key` 与 `Bearer`）、`internal/admin/t141_messages_path_test.go`（3 种非法值 400、创建落库、PUT 不带保留 / 带空清空、导出含字段、导入往返一致）
   - 2026-12-01 执行 前端：预设表删 2 增 2（`kimi-intl`、`command-code-goat`）；`ChannelPreset.messagesPath` 可选字段经 `applyPreset` 写入表单；schema `messagesPath` 正则校验；「Messages 路径」输入仅在自定义模式且 Messages 开启时显示，Base URL 提示同步显示实际拼接路径；i18n zh / en 各 +6 键 −4 键；`catalog.json` 删 `deepseek-anthropic` 2 条。单测 `tests/channelPresets.test.ts` +4（无 Anthropic 兼容重复项、Kimi 双域名、GOAT 三协议 + 路径、仅 GOAT 覆盖路径）7/7 通过
   - 2026-12-01 验证 门禁：tsc 0 错、eslint 0 告警、`prettier --check` 通过、unit 29 + UI 147 通过（`channelsAndLogsBehavior` 日志区间日历用例全量并行时偶发 1 次失败，单跑 / 整文件重跑均通过，与本题改动无关）、`go test -p 1 ./... -count=1` 全过、`make coverage-relay` 82.2%、`coverage-scheduler` 95.3%、`make build-web` 通过；全仓搜索 `deepseek-anthropic` / `kimi-anthropic` 零命中（归档除外），dist 含新预设。18787 内置浏览器实测：预设下拉 12 项（11 + 自定义）；选 GOAT 后 Base URL / 描述 / 三协议徽标（Chat Completions / Responses / Messages）/ 占位符全部跟随，Base URL 提示显示 `/messages, /responses, /chat/completions`；切换自定义后「Messages 路径」字段出现并保留 `/messages`，非法值 `messages?x=1` 触发字段级错误文案，关闭 Messages 开关字段消失；取消触发未保存保护确认。**待用户提供 GOAT key 做真实验证**（拉取模型 / chat 200 / messages 200 + 上游路径与双头）
+
+#### T144: UI 测试套件全量并行时偶发失败（P2，T141 / T143 实测发现）
+
+- 目标：`npm test` 全量并行时 UI 套件偶发单例失败（两次实测：`channelsAndLogsBehavior` 日志区间日历用例、`logsPage` 日志筛选 URL 用例），单跑 / 整文件重跑均通过；定位时序根因（日期 / 时区敏感、`waitFor` 超时阈值、共享状态）并修复，使 CI 与本地全量运行稳定
+- 验收标准：① `npm test` 连续 10 次全量运行 0 失败；② 根因有书面定位（非单纯加大超时）；③ 相关用例保留原有断言强度
+- 边界：只处理 flaky，不改业务代码；不删除用例
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-01 计划 建卡：两次均在 P8 批次卡的全量测试中出现，与当次改动无关（涉及日志页日期 / URL 同步），单跑均通过。待 P8 功能卡收口后处理
 
 #### T142: 计费模式重设计——按量计费 / 订阅套餐（P1，用户需求，先建卡后规划）
 
