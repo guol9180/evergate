@@ -31,6 +31,7 @@ func (a *API) toChannelDTO(ch *store.Channel, keyCount, availableKeyCount int64,
 		Priority: ch.Priority, Weight: ch.Weight, Models: ch.Models, ModelMapping: ch.ModelMapping,
 		Enabled: ch.Enabled, Status: status, SupportsResponses: ch.SupportsResponses,
 		SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
+		MessagesPath:      ch.MessagesPath,
 		AvailableKeyCount: availableKeyCount,
 		LastProbeAt:       ch.LastProbeAt, LastProbeResult: ch.LastProbeResult,
 		LastProbeStatusCode: ch.LastProbeStatusCode, LastProbeLatencyMS: ch.LastProbeLatencyMS,
@@ -188,6 +189,13 @@ func (r *channelReq) normalize() error {
 	if err := validateChannelTimeouts(r.Timeouts); err != nil {
 		return err
 	}
+	if r.MessagesPath != nil {
+		p := strings.TrimSpace(*r.MessagesPath)
+		if p != "" && (!strings.HasPrefix(p, "/") || strings.ContainsAny(p, "?#") || len(p) > 128) {
+			return errors.New("messages_path 必须以 / 开头、不含 ? 或 #、不超过 128 字符")
+		}
+		*r.MessagesPath = p
+	}
 	r.Models = models
 	r.ModelMapping = mapping
 	return nil
@@ -264,6 +272,7 @@ func (a *API) createChannel(c *gin.Context) {
 		Enabled: true, Status: store.ChannelStatusActive, SupportsResponses: derefBool(req.SupportsResponses, false),
 		SupportsAnthropic: derefBool(req.SupportsAnthropic, false),
 		SupportsGemini:    derefBool(req.SupportsGemini, false),
+		MessagesPath:      derefString(req.MessagesPath, ""),
 		Timeouts:          req.Timeouts,
 	}
 	if err := a.opt.DB.Create(ch).Error; err != nil {
@@ -383,6 +392,7 @@ func (a *API) updateChannel(c *gin.Context) {
 	ch.SupportsResponses = derefBool(req.SupportsResponses, ch.SupportsResponses)
 	ch.SupportsAnthropic = derefBool(req.SupportsAnthropic, ch.SupportsAnthropic)
 	ch.SupportsGemini = derefBool(req.SupportsGemini, ch.SupportsGemini)
+	ch.MessagesPath = derefString(req.MessagesPath, ch.MessagesPath)
 	if err := a.opt.DB.Model(ch).Select(channelEditableColumns).Updates(ch).Error; err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			fail(c, http.StatusConflict, "channel_name_taken", "渠道名称已被占用")
@@ -405,6 +415,7 @@ func (a *API) updateChannel(c *gin.Context) {
 var channelEditableColumns = []string{
 	"name", "type", "base_url", "preset_id", "priority", "weight", "models", "model_mapping",
 	"supports_responses", "supports_anthropic", "supports_gemini", "timeout_config",
+	"messages_path",
 }
 
 func (a *API) deleteChannel(c *gin.Context) {

@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"evergate/internal/router"
+	"evergate/internal/store"
 )
 
 const (
@@ -25,6 +26,16 @@ const (
 	// defaultAnthropicVersion 在客户端未携带 anthropic-version 时使用官方稳定版本头。
 	defaultAnthropicVersion = "2023-06-01"
 )
+
+// messagesUpstreamPath 返回原生 Messages 的上游路径：渠道显式配置且合法（以 / 开头、无 query / fragment）时用之，
+// 否则回退 Anthropic 官方的 /v1/messages。管理台写入时已校验，这里是转发层最后一道防线。
+func messagesUpstreamPath(ch *store.Channel) string {
+	p := strings.TrimSpace(ch.MessagesPath)
+	if p == "" || !strings.HasPrefix(p, "/") || strings.ContainsAny(p, "?#") {
+		return "/v1/messages"
+	}
+	return p
+}
 
 // HandleMessages 处理 Anthropic Messages 原生入口：声明能力的渠道 M→M 透传，
 // 其余渠道在 dispatch 阶段回落到 Chat Completions 桥接。

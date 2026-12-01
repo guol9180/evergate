@@ -36,6 +36,7 @@ type configChannelEntry struct {
 	SupportsResponses bool                  `json:"supports_responses"`
 	SupportsAnthropic bool                  `json:"supports_anthropic"`
 	SupportsGemini    bool                  `json:"supports_gemini"`
+	MessagesPath      string                `json:"messages_path"`
 	Timeouts          store.ChannelTimeouts `json:"timeout_config"`
 }
 
@@ -142,7 +143,8 @@ func (a *API) exportConfig(c *gin.Context) {
 			PresetID: ch.PresetID,
 			Models:   ch.Models, ModelMapping: ch.ModelMapping, Enabled: ch.Enabled,
 			SupportsResponses: ch.SupportsResponses, SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
-			Timeouts: ch.Timeouts,
+			MessagesPath: ch.MessagesPath,
+			Timeouts:     ch.Timeouts,
 		})
 	}
 	for _, f := range fallbacks {
@@ -203,7 +205,8 @@ func (a *API) importConfig(c *gin.Context) {
 			PresetID: &ch.PresetID,
 			Priority: &ch.Priority, Weight: &ch.Weight, Models: ch.Models, ModelMapping: ch.ModelMapping,
 			SupportsResponses: &ch.SupportsResponses, SupportsAnthropic: &ch.SupportsAnthropic, SupportsGemini: &ch.SupportsGemini,
-			Timeouts: ch.Timeouts,
+			MessagesPath: &ch.MessagesPath,
+			Timeouts:     ch.Timeouts,
 		}
 		if err := req.normalize(); err != nil {
 			fail(c, http.StatusBadRequest, "config_channels_invalid", fmt.Sprintf("channels[%d]: %v", i, err))
@@ -261,6 +264,7 @@ func (a *API) importConfig(c *gin.Context) {
 					Enabled: in.Channels[i].Enabled, Status: store.ChannelStatusActive,
 					SupportsResponses: derefBool(req.SupportsResponses, false), SupportsAnthropic: derefBool(req.SupportsAnthropic, false),
 					SupportsGemini: derefBool(req.SupportsGemini, false), Timeouts: req.Timeouts,
+					MessagesPath: derefString(req.MessagesPath, ""),
 				}
 				if err := tx.Create(ch).Error; err != nil {
 					return fmt.Errorf("导入渠道失败: %w", err)
@@ -276,6 +280,7 @@ func (a *API) importConfig(c *gin.Context) {
 				existing.SupportsResponses = derefBool(req.SupportsResponses, existing.SupportsResponses)
 				existing.SupportsAnthropic = derefBool(req.SupportsAnthropic, existing.SupportsAnthropic)
 				existing.SupportsGemini = derefBool(req.SupportsGemini, existing.SupportsGemini)
+				existing.MessagesPath = derefString(req.MessagesPath, existing.MessagesPath)
 				if err := tx.Save(&existing).Error; err != nil {
 					return fmt.Errorf("更新渠道失败: %w", err)
 				}

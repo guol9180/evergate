@@ -43,8 +43,11 @@ type Channel struct {
 	// SupportsAnthropic 表示该渠道可原生接收 /v1/messages；否则 /v1/messages 走 CC 桥接。
 	SupportsAnthropic bool `gorm:"not null;default:false" json:"supports_anthropic"`
 	// SupportsGemini 表示该渠道可原生接收 /v1beta/models/*；否则 Gemini 入口走 CC 桥接。
-	SupportsGemini bool            `gorm:"not null;default:false" json:"supports_gemini"`
-	Timeouts       ChannelTimeouts `gorm:"column:timeout_config;serializer:json" json:"timeout_config"`
+	SupportsGemini bool `gorm:"not null;default:false" json:"supports_gemini"`
+	// MessagesPath 是原生 Messages 的上游路径（相对 base_url）；空值 = OpenAI 风格的 /v1/messages。
+	// 第三方网关（如 Command Code）把 Messages 挂在非标准路径下，同一 base 又要服务 chat/completions，需要单独指定。
+	MessagesPath string          `gorm:"size:128;not null;default:''" json:"messages_path"`
+	Timeouts     ChannelTimeouts `gorm:"column:timeout_config;serializer:json" json:"timeout_config"`
 	// CatalogDiff 是最近一次上游目录同步与渠道模型的差异；只提示不自动改写模型列表，CheckedAt 零值 = 未同步。
 	CatalogDiff ChannelCatalogDiff `gorm:"column:catalog_diff;serializer:json" json:"catalog_diff"`
 	CreatedAt   time.Time          `json:"created_at"`
