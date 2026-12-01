@@ -2,6 +2,16 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.9.0
+
+- 本版本为 `v0.9.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含 v0.8.0 发版后的产品调整批次（P8）：预设去重与接入 Command Code、渠道计费模式、设置页崩溃修复、测试与 CI 加固
+- 供应商预设：每个供应商只保留一条标准协议预设——移除「DeepSeek（Anthropic 兼容）」「Kimi（Anthropic 兼容）」两个重复项，新增「Kimi（国际站）」（`api.moonshot.ai/v1`，账号与国内站独立）；智谱 Coding Plan 与 Z.ai Coding Plan 因 URL 不同继续并列
+- 新增 Command Code（GOAT 套餐）预设：同一 Base URL `api.commandcode.ai/provider/v1` 同时支持 Chat Completions / Responses / Anthropic Messages，模型名带厂商前缀（保存后从上游拉取）；为此渠道新增「Messages 路径」字段（`messages_path`），第三方网关把 Messages 挂在非标准路径时可指定，Anthropic 官方路径行为不变；多协议网关的模型目录统一走 OpenAI 风格 `base + /models`
+- 渠道计费模式：新增「订阅套餐」开关（`billing_mode = subscription`，Coding Plan / GOAT / OpenCode Go 等预设默认开启）。套餐渠道**不按 token 记成本、不配额度、不记剩余**（钱已付、各家额度口径不同），请求日志 `cost_status = subscription`、只统计用量；用量页成本汇总与「未记录成本」均不计入套餐请求，新增「订阅套餐用量」表按渠道列出 token 用量；成本 KPI 提示「不含 N 条套餐请求」；日志详情显示「订阅套餐」而非「未记录」
+- 缺陷修复：v0.7.0 → v0.8.0 升级后设置页「先正常显示再闪成『这个页面渲染出错』」——旧版本把告警配置的空事件列表持久化为 `null`，读出时归一为空数组，前端对 null 入参安全（红绿验证：撤销修复可复现与真实环境一致的 `null.length` 堆栈）
+- 工程加固：gitleaks-action 扫描 PR 显式传 `GITHUB_TOKEN`（修复所有 PR 的 Security job 必红）；日志页三个重交互 UI 用例修正多实例共用地址栏的结构问题，全量并行 10/10 通过；`cross-spawn` override 7.1.2 修复 critical advisory；dependabot 对 vite / eslint-plugin-react-hooks / lucide-react / typescript / jsdom / @eslint/js 的大版本加 ignore，需人工迁移时另建卡
+- 依赖升级（dependabot）：actionlint 1.7.12、@types/react 19.3.3、react-router-dom 7.18.7、@lezer/highlight 1.2.5、@codemirror/language 6.13.1
+
 ## v0.8.0
 
 - 本版本为 `v0.8.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含 2026-11-26 代码质量审查整改（P6）与 2026-11-27 第二次全量审查整改、组件化迁移、性能与国际化（P7）两个批次
