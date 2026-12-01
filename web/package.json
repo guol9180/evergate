@@ -45,7 +45,7 @@
     "react-hook-form": "^7.92.0",
     "react-i18next": "18.0.3",
     "react-is": "^19.3.1",
-    "react-router-dom": "^7.1.0",
+    "react-router-dom": "^7.18.7",
     "recharts": "^3.11.3",
     "shadcn": "4.23.1",
     "shiki": "4.6.0",
