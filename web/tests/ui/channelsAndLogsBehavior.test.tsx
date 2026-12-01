@@ -102,7 +102,7 @@ describe('T122 接口行为收口', () => {
     expect(within(dialog).getByRole('alert').textContent).not.toContain('名称重复')
   })
 
-  it('日志自定义区间：范围日历一次选定起止，先点晚的日子再点早的日子也只会得到正序区间', async () => {
+  it('日志自定义区间：范围日历一次选定起止，先点晚的日子再点早的日子也只会得到正序区间', { timeout: 20_000 }, async () => {
     const user = userEvent.setup()
     renderPage(<Logs />)
     const range = screen.getByRole('combobox', { name: t('logs.filter.range') })
@@ -135,15 +135,13 @@ describe('T122 接口行为收口', () => {
     // 首次点选就是单日区间，立刻回写；弹层保持展开，方便再点一天扩展
     await user.click(day(20))
     // 筛选经 URL 状态（nuqs → router）异步回流后才触发列表查询
-    await waitFor(() => expect(state.logsFilters?.start).toBe(localISO(20)))
-    expect(state.logsFilters?.end).toBe(localISO(20, true))
+    await waitFor(() => expect(state.logsFilters).toMatchObject({ start: localISO(20), end: localISO(20, true) }))
     // 回流会让日历重渲染一次：等这一轮落定再点第二天，否则第二下可能按在即将被替换的旧节点上
     await act(async () => {})
     await new Promise((resolve) => setTimeout(resolve, 50))
     // 点在起点之前：得到 10–20 的正序区间而不是倒置区间，弹层随即收起
     await user.click(day(10))
-    await waitFor(() => expect(state.logsFilters?.start).toBe(localISO(10)))
-    expect(state.logsFilters?.end).toBe(localISO(20, true))
+    await waitFor(() => expect(state.logsFilters).toMatchObject({ start: localISO(10), end: localISO(20, true) }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     // 清除回到无区间

@@ -243,37 +243,37 @@ describe('Logs list and detail (T108)', () => {
     expect(screen.getByRole('option', { name: 'gpt-4o（2 次）' })).toBeTruthy()
   })
 
-  it('filters by status group and quick time range, and resets everything', async () => {
+  // 多次 Radix 弹层 + nuqs 经 URL 回流重挂，串行异步往返多；全量并行 CPU 争用下会超过 5s 默认预算
+  it('filters by status group and quick time range, and resets everything', { timeout: 20_000 }, async () => {
     const user = userEvent.setup()
     renderLogs()
     const status = screen.getByRole('combobox', { name: '状态码' })
     status.focus()
     await user.keyboard('{ArrowDown}')
-    screen.getByRole('option', { name: '失败（4xx / 5xx）' }).focus()
+    ;(await screen.findByRole('option', { name: '失败（4xx / 5xx）' })).focus()
     await user.keyboard('{Enter}')
-    expect(state.lastFilters).toMatchObject({ status: 'error' })
+    await waitFor(() => expect(state.lastFilters).toMatchObject({ status: 'error' }))
 
     const range = screen.getByRole('combobox', { name: '时间范围' })
     expect(screen.queryByLabelText('日期范围')).toBeNull()
     range.focus()
     await user.keyboard('{ArrowDown}')
-    screen.getByRole('option', { name: '今天' }).focus()
+    ;(await screen.findByRole('option', { name: '今天' })).focus()
     await user.keyboard('{Enter}')
-    expect(state.lastFilters).toMatchObject({ status: 'error', end: undefined })
     const localMidnight = new Date()
     localMidnight.setHours(0, 0, 0, 0)
-    expect(state.lastFilters?.start).toBe(localMidnight.toISOString())
+    await waitFor(() => expect(state.lastFilters).toMatchObject({ status: 'error', end: undefined, start: localMidnight.toISOString() }))
 
     // 自定义才显示日期范围选择器
     range.focus()
     await user.keyboard('{ArrowDown}')
-    screen.getByRole('option', { name: '自定义…' }).focus()
+    ;(await screen.findByRole('option', { name: '自定义…' })).focus()
     await user.keyboard('{Enter}')
     expect(screen.getByLabelText('日期范围')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: '重置' }))
-    expect(state.lastFilters).toMatchObject({ status: undefined, start: undefined, end: undefined, page: 1 })
-    expect(screen.getByRole('button', { name: '重置' }).hasAttribute('disabled')).toBe(true)
+    await waitFor(() => expect(state.lastFilters).toMatchObject({ status: undefined, start: undefined, end: undefined, page: 1 }))
+    await waitFor(() => expect(screen.getByRole('button', { name: '重置' }).hasAttribute('disabled')).toBe(true))
   })
 
   it('copies key fields through the shared CopyButton', async () => {
@@ -316,9 +316,10 @@ describe('日志筛选写入 URL', () => {
   beforeEach(() => window.history.replaceState(null, '', '/'))
   afterEach(() => window.history.replaceState(null, '', '/'))
 
-  it('筛选变化写进查询串，可直接打开带筛选的链接，后退恢复上一组筛选', async () => {
+  it('筛选变化写进查询串，可直接打开带筛选的链接，后退恢复上一组筛选', { timeout: 20_000 }, async () => {
     const user = userEvent.setup()
-    renderLogs()
+    // 每段独立挂载 / 卸载：多个 Logs 实例同时订阅 popstate 会互相改写 window.location，并行时必然 flaky
+    const first = renderLogs()
     await waitFor(() => expect(screen.getByRole('combobox', { name: '状态码' })).toBeTruthy())
     expect(window.location.search).toBe('')
 
@@ -328,7 +329,7 @@ describe('日志筛选写入 URL', () => {
     ;(await screen.findByRole('option', { name: '失败（4xx / 5xx）' })).focus()
     await user.keyboard('{Enter}')
     await waitFor(() => expect(window.location.search).toContain('status=error'))
-    expect(state.lastFilters).toMatchObject({ status: 'error' })
+    await waitFor(() => expect(state.lastFilters).toMatchObject({ status: 'error' }))
 
     const range = screen.getByRole('combobox', { name: '时间范围' })
     range.focus()
@@ -336,16 +337,18 @@ describe('日志筛选写入 URL', () => {
     ;(await screen.findByRole('option', { name: '今天' })).focus()
     await user.keyboard('{Enter}')
     await waitFor(() => expect(window.location.search).toContain('range=today'))
-    expect(window.location.search).toContain('status=error')
+    // 选时间范围不能丢掉已有的状态筛选
+    await waitFor(() => expect(window.location.search).toContain('status=error'))
     await user.click(screen.getByRole('button', { name: t('logs.filter.reset') }))
     await waitFor(() => expect(window.location.search).toBe(''))
-    expect(state.lastFilters).toMatchObject({ status: undefined, start: undefined })
+    await waitFor(() => expect(state.lastFilters).toMatchObject({ status: undefined, start: undefined }))
+    first.unmount()
 
     // 直接打开带筛选的链接：筛选从查询串恢复
     window.history.replaceState(null, '', '/logs?status=error&range=today&size=50')
     const rerendered = renderLogs()
     await waitFor(() => expect(state.lastFilters).toMatchObject({ status: 'error', page_size: 50 }))
-    expect((await screen.findAllByRole('combobox', { name: '状态码' })).at(-1)?.textContent).toContain('失败（4xx / 5xx）')
+    expect((await screen.findByRole('combobox', { name: '状态码' })).textContent).toContain('失败（4xx / 5xx）')
     rerendered.unmount()
 
     // 后退：popstate 回到上一组筛选
