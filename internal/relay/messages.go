@@ -255,7 +255,7 @@ func bridgeMessagesMessage(msg messagesMessage) ([]chatMessage, error) {
 		return nil, fmt.Errorf("content must be a string or an array of content blocks")
 	}
 
-	var texts []string
+	var parts []chatContentPart
 	var calls []chatToolCall
 	var toolMessages []chatMessage
 	for _, block := range blocks {
@@ -264,7 +264,7 @@ func bridgeMessagesMessage(msg messagesMessage) ([]chatMessage, error) {
 		}
 		switch block.Type {
 		case "text":
-			texts = append(texts, block.Text)
+			parts = append(parts, textPart(block.Text))
 		case "tool_use":
 			if msg.Role != "assistant" {
 				return nil, fmt.Errorf("tool_use can only appear in assistant messages")
@@ -287,13 +287,21 @@ func bridgeMessagesMessage(msg messagesMessage) ([]chatMessage, error) {
 			toolMessages = append(toolMessages, chatMessage{Role: "tool", ToolCallID: block.ToolUseID, Content: content})
 		case "thinking", "redacted_thinking":
 			return nil, fmt.Errorf("thinking content block cannot be bridged to Chat Completions")
-		case "image", "document":
-			return nil, fmt.Errorf("%s content block cannot be bridged to Chat Completions", block.Type)
+		case "image":
+			if msg.Role != "user" {
+				return nil, fmt.Errorf("image content block can only appear in user messages")
+			}
+			url, err := messagesImageURL(block.Source)
+			if err != nil {
+				return nil, err
+			}
+			parts = append(parts, imagePart(url))
 		default:
 			return nil, fmt.Errorf("unsupported content block type %q", block.Type)
 		}
 	}
-	joined := strings.Join(texts, "")
+	content := joinParts(parts)
+	joined, _ := content.(string)
 	if msg.Role == "assistant" {
 		if len(calls) == 0 && joined == "" {
 			return []chatMessage{{Role: "assistant", Content: ""}}, nil
@@ -306,9 +314,40 @@ func bridgeMessagesMessage(msg messagesMessage) ([]chatMessage, error) {
 	}
 	out := append([]chatMessage(nil), toolMessages...)
 	if joined != "" || len(out) == 0 {
-		out = append(out, chatMessage{Role: "user", Content: joined})
+		out = append(out, chatMessage{Role: "user", Content: content})
 	}
 	return out, nil
+}
+
+// messagesImageURL 把 Anthropic image block 的 source 转为 Chat 的 image_url.url：
+// base64 → data URL，url → 直取；其他 source.type（如 file_id）Chat Completions 无对应形态。
+func messagesImageURL(raw json.RawMessage) (string, error) {
+	if len(raw) == 0 || isJSONNull(raw) {
+		return "", fmt.Errorf("image block requires source")
+	}
+	var source struct {
+		Type      string `json:"type"`
+		MediaType string `json:"media_type"`
+		Data      string `json:"data"`
+		URL       string `json:"url"`
+	}
+	if err := json.Unmarshal(raw, &source); err != nil {
+		return "", fmt.Errorf("image block source must be an object")
+	}
+	switch source.Type {
+	case "base64":
+		if source.MediaType == "" || source.Data == "" {
+			return "", fmt.Errorf("image block base64 source requires media_type and data")
+		}
+		return "data:" + source.MediaType + ";base64," + source.Data, nil
+	case "url":
+		if source.URL == "" {
+			return "", fmt.Errorf("image block url source requires url")
+		}
+		return source.URL, nil
+	default:
+		return "", fmt.Errorf("image block source.type %q cannot be bridged to Chat Completions", source.Type)
+	}
 }
 
 func messagesToolResultText(raw json.RawMessage) (string, error) {
@@ -440,8 +479,9 @@ func chatMessageText(raw json.RawMessage) (string, error) {
 	}
 	var sb strings.Builder
 	for _, part := range parts {
+		// 与流式桥接口径一致：只取文本，非文本 part（图片等）跳过而不是让整请求失败
 		if part.Type != "text" && part.Type != "output_text" {
-			return "", fmt.Errorf("upstream response content part %q cannot be bridged", part.Type)
+			continue
 		}
 		sb.WriteString(part.Text)
 	}

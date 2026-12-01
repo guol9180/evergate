@@ -323,7 +323,7 @@ func geminiToChat(body []byte, model string, stream bool) ([]byte, error) {
 }
 
 func bridgeGeminiContent(content geminiContent, role string, pendingCalls map[string][]string, callSeq *int) ([]chatMessage, error) {
-	var texts []string
+	var parts []chatContentPart
 	var calls []chatToolCall
 	var toolMessages []chatMessage
 	for _, part := range content.Parts {
@@ -331,7 +331,15 @@ func bridgeGeminiContent(content geminiContent, role string, pendingCalls map[st
 			return nil, fmt.Errorf("thought content cannot be bridged to Chat Completions")
 		}
 		if len(part.InlineData) > 0 || len(part.FileData) > 0 {
-			return nil, fmt.Errorf("inlineData/fileData cannot be bridged to Chat Completions")
+			if role != "user" {
+				return nil, fmt.Errorf("inlineData/fileData can only appear in user content")
+			}
+			url, err := geminiMediaURL(part)
+			if err != nil {
+				return nil, err
+			}
+			parts = append(parts, imagePart(url))
+			continue
 		}
 		if part.FunctionCall != nil {
 			if role != "model" {
@@ -372,10 +380,11 @@ func bridgeGeminiContent(content geminiContent, role string, pendingCalls map[st
 			continue
 		}
 		if part.Text != "" {
-			texts = append(texts, part.Text)
+			parts = append(parts, textPart(part.Text))
 		}
 	}
-	joined := strings.Join(texts, "")
+	body := joinParts(parts)
+	joined, _ := body.(string)
 	if role == "model" {
 		if joined == "" && len(calls) == 0 {
 			return []chatMessage{{Role: "assistant", Content: ""}}, nil
@@ -388,9 +397,44 @@ func bridgeGeminiContent(content geminiContent, role string, pendingCalls map[st
 	}
 	out := append([]chatMessage(nil), toolMessages...)
 	if joined != "" || len(out) == 0 {
-		out = append(out, chatMessage{Role: "user", Content: joined})
+		out = append(out, chatMessage{Role: "user", Content: body})
 	}
 	return out, nil
+}
+
+// geminiMediaURL 把 inlineData / fileData 转为 Chat 的 image_url.url：
+// inlineData → data URL；fileData.fileUri 为 http(s) 直取，否则按 file_id: 引用。
+// 视频 MIME（Chat Completions 无视频 part）显式拒绝；MIME 缺省按图片处理，交由上游裁定。
+func geminiMediaURL(part geminiPart) (string, error) {
+	var media struct {
+		MimeType string `json:"mimeType"`
+		Data     string `json:"data"`
+		FileURI  string `json:"fileUri"`
+	}
+	raw := part.InlineData
+	if len(raw) == 0 {
+		raw = part.FileData
+	}
+	if err := json.Unmarshal(raw, &media); err != nil {
+		return "", fmt.Errorf("inlineData/fileData must be an object")
+	}
+	if strings.HasPrefix(strings.ToLower(media.MimeType), "video/") {
+		return "", fmt.Errorf("%s video cannot be bridged to Chat Completions", media.MimeType)
+	}
+	if len(part.InlineData) > 0 {
+		if media.MimeType == "" || media.Data == "" {
+			return "", fmt.Errorf("inlineData requires mimeType and data")
+		}
+		return "data:" + media.MimeType + ";base64," + media.Data, nil
+	}
+	if media.FileURI == "" {
+		return "", fmt.Errorf("fileData requires fileUri")
+	}
+	lower := strings.ToLower(media.FileURI)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+		return media.FileURI, nil
+	}
+	return "file_id:" + media.FileURI, nil
 }
 
 func geminiPartsText(parts []geminiPart, field string) (string, error) {

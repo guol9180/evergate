@@ -189,7 +189,7 @@ func TestCacheTokensBilledAndChargedAcrossProtocols(t *testing.T) {
 		}
 	})
 
-	t.Run("catalog supplies cache prices for preset channels", func(t *testing.T) {
+	t.Run("channel override supplies cache prices", func(t *testing.T) {
 		env := newEnv(t)
 		up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -197,12 +197,11 @@ func TestCacheTokensBilledAndChargedAcrossProtocols(t *testing.T) {
 				`"usage":{"prompt_tokens":1000000,"completion_tokens":1000,"total_tokens":1001000,"prompt_tokens_details":{"cached_tokens":900000}}}`))
 		})
 		env.addChannel(t, "sonnet", up.server.URL, 0, []string{"claude-sonnet-4-5"}, nil, "sk")
-		if err := env.db.Model(&store.Channel{}).Where("id = ?", 1).Update("preset_id", "anthropic").Error; err != nil {
-			t.Fatalf("set preset: %v", err)
-		}
-		env.InvalidateConfig() // 测试直接改库，模拟管理台写操作后的失效
-		if err := env.usage.Reload(); err != nil {
-			t.Fatalf("reload prices: %v", err)
+		// 渠道 + 模型覆盖价：输入 $3 / 缓存读 $0.3 / 输出 $15（USD / 百万 token）
+		if _, err := env.usage.UpsertOverride(context.Background(), 1, "claude-sonnet-4-5", usage.PriceInput{
+			Input: 3_000_000, Output: 15_000_000, CacheRead: ptrOf(300_000),
+		}); err != nil {
+			t.Fatalf("set override price: %v", err)
 		}
 		if resp, respBody := env.chat(t, `{"model":"claude-sonnet-4-5","messages":[{"role":"user","content":"hi"}]}`); resp.StatusCode != http.StatusOK {
 			t.Fatalf("request: %d %s", resp.StatusCode, respBody)
@@ -212,9 +211,9 @@ func TestCacheTokensBilledAndChargedAcrossProtocols(t *testing.T) {
 		if err := env.db.First(&log).Error; err != nil {
 			t.Fatalf("read log: %v", err)
 		}
-		// 目录价：普通 10 万×$3 + 缓存读 90 万×$0.3 + 输出 1000×$15 = 585000 微美元
-		if log.CostMicros != 585_000 || log.PriceSource != usage.PriceSourceCatalog || log.CostStatus != usage.CostStatusPriced {
-			t.Fatalf("catalog cache cost = %#v, want 585000 catalog", log)
+		// 覆盖价：普通 10 万×$3 + 缓存读 90 万×$0.3 + 输出 1000×$15 = 585000 微美元
+		if log.CostMicros != 585_000 || log.PriceSource != usage.PriceSourceOverride || log.CostStatus != usage.CostStatusPriced {
+			t.Fatalf("override cache cost = %#v, want 585000 override", log)
 		}
 	})
 }

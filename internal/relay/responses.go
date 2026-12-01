@@ -57,8 +57,11 @@ type responsesInputItem struct {
 }
 
 type responsesTextPart struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
+	Type     string          `json:"type"`
+	Text     string          `json:"text"`
+	ImageURL json.RawMessage `json:"image_url"`
+	FileID   string          `json:"file_id"`
+	Detail   string          `json:"detail"`
 }
 
 type responsesTool struct {
@@ -115,6 +118,41 @@ type chatMessage struct {
 	Content    any            `json:"content,omitempty"`
 	ToolCalls  []chatToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string         `json:"tool_call_id,omitempty"`
+}
+
+// chatContentPart 是 Chat Completions 的多模态 content 数组元素；三条入站桥接共用，
+// 中间格式只认 OpenAI 形态：文本与 image_url（data URL / http(s) / file_id: 前缀）。
+type chatContentPart struct {
+	Type     string        `json:"type"`
+	Text     string        `json:"text,omitempty"`
+	ImageURL *chatImageURL `json:"image_url,omitempty"`
+}
+
+type chatImageURL struct {
+	URL    string `json:"url"`
+	Detail string `json:"detail,omitempty"`
+}
+
+func textPart(text string) chatContentPart {
+	return chatContentPart{Type: "text", Text: text}
+}
+
+func imagePart(url string) chatContentPart {
+	return chatContentPart{Type: "image_url", ImageURL: &chatImageURL{URL: url}}
+}
+
+// joinParts 全文本时退回 string（与改前输出形态字节级一致），否则给 content 数组。
+func joinParts(parts []chatContentPart) any {
+	for i := range parts {
+		if parts[i].Type != "text" {
+			return parts
+		}
+	}
+	var sb strings.Builder
+	for _, part := range parts {
+		sb.WriteString(part.Text)
+	}
+	return sb.String()
 }
 
 type chatTool struct {
@@ -581,17 +619,39 @@ func contentText(raw json.RawMessage) (any, error) {
 	}
 	var parts []responsesTextPart
 	if json.Unmarshal(raw, &parts) == nil {
-		var sb strings.Builder
+		out := make([]chatContentPart, 0, len(parts))
 		for _, part := range parts {
-			if part.Type == "input_text" || part.Type == "output_text" {
-				sb.WriteString(part.Text)
-			} else {
+			switch part.Type {
+			case "", "input_text", "output_text":
+				out = append(out, textPart(part.Text))
+			case "input_image":
+				url, err := responsesImageURL(part)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, chatContentPart{Type: "image_url", ImageURL: &chatImageURL{URL: url, Detail: part.Detail}})
+			default:
 				return nil, fmt.Errorf("unsupported Responses content part type %q", part.Type)
 			}
 		}
-		return sb.String(), nil
+		return joinParts(out), nil
 	}
 	return nil, fmt.Errorf("unsupported Responses content format")
+}
+
+// responsesImageURL 把 input_image 的 image_url（字符串）或 file_id 转为 Chat 的 image_url.url。
+func responsesImageURL(part responsesTextPart) (string, error) {
+	if len(part.ImageURL) > 0 && !isJSONNull(part.ImageURL) {
+		var url string
+		if err := json.Unmarshal(part.ImageURL, &url); err != nil || url == "" {
+			return "", fmt.Errorf("input_image.image_url must be a non-empty string")
+		}
+		return url, nil
+	}
+	if part.FileID != "" {
+		return "file_id:" + part.FileID, nil
+	}
+	return "", fmt.Errorf("input_image requires image_url or file_id")
 }
 
 func outputText(raw json.RawMessage) (any, error) {
@@ -709,9 +769,9 @@ func convertChatCompletionToResponses(body []byte, model string, now time.Time, 
 		Created int64  `json:"created"`
 		Choices []struct {
 			Message struct {
-				Role      string         `json:"role"`
-				Content   string         `json:"content"`
-				ToolCalls []chatToolCall `json:"tool_calls"`
+				Role      string          `json:"role"`
+				Content   json.RawMessage `json:"content"`
+				ToolCalls []chatToolCall  `json:"tool_calls"`
 			} `json:"message"`
 		} `json:"choices"`
 		Usage *struct {
@@ -726,10 +786,14 @@ func convertChatCompletionToResponses(body []byte, model string, now time.Time, 
 	output := make([]map[string]any, 0, 2)
 	if len(src.Choices) > 0 {
 		msg := src.Choices[0].Message
-		if msg.Content != "" {
+		content, err := chatMessageText(msg.Content)
+		if err != nil {
+			return nil, err
+		}
+		if content != "" {
 			output = append(output, map[string]any{
 				"id": responseItemID("msg", src.ID), "type": "message", "role": "assistant", "status": "completed",
-				"content": []map[string]any{{"type": "output_text", "text": msg.Content, "annotations": []any{}, "logprobs": []any{}}},
+				"content": []map[string]any{{"type": "output_text", "text": content, "annotations": []any{}, "logprobs": []any{}}},
 			})
 		}
 		for _, call := range msg.ToolCalls {

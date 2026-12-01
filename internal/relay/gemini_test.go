@@ -238,9 +238,14 @@ func TestGeminiBridgeRejectsUnsupportedFields(t *testing.T) {
 			want: "thinkingConfig",
 		},
 		{
-			name: "inlineData",
-			body: `{"contents":[{"role":"user","parts":[{"inlineData":{"mimeType":"image/png","data":"aGk="}}]}]}`,
-			want: "inlineData",
+			name: "inlineData video",
+			body: `{"contents":[{"role":"user","parts":[{"inlineData":{"mimeType":"video/mp4","data":"aGk="}}]}]}`,
+			want: "video/mp4",
+		},
+		{
+			name: "fileData in model content",
+			body: `{"contents":[{"role":"model","parts":[{"fileData":{"mimeType":"image/png","fileUri":"https://example.com/a.png"}}]}]}`,
+			want: "fileData can only appear in user content",
 		},
 	}
 	for _, tc := range cases {
