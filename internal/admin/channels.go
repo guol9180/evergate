@@ -32,6 +32,7 @@ func (a *API) toChannelDTO(ch *store.Channel, keyCount, availableKeyCount int64,
 		Enabled: ch.Enabled, Status: status, SupportsResponses: ch.SupportsResponses,
 		SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
 		MessagesPath:      ch.MessagesPath,
+		BillingMode:       ch.BillingMode,
 		AvailableKeyCount: availableKeyCount,
 		LastProbeAt:       ch.LastProbeAt, LastProbeResult: ch.LastProbeResult,
 		LastProbeStatusCode: ch.LastProbeStatusCode, LastProbeLatencyMS: ch.LastProbeLatencyMS,
@@ -196,6 +197,16 @@ func (r *channelReq) normalize() error {
 		}
 		*r.MessagesPath = p
 	}
+	if r.BillingMode != nil {
+		mode := strings.TrimSpace(*r.BillingMode)
+		if mode == "" {
+			mode = store.BillingPayAsYouGo
+		}
+		if mode != store.BillingPayAsYouGo && mode != store.BillingSubscription {
+			return errors.New("billing_mode 只允许 pay_as_you_go / subscription")
+		}
+		*r.BillingMode = mode
+	}
 	r.Models = models
 	r.ModelMapping = mapping
 	return nil
@@ -273,6 +284,7 @@ func (a *API) createChannel(c *gin.Context) {
 		SupportsAnthropic: derefBool(req.SupportsAnthropic, false),
 		SupportsGemini:    derefBool(req.SupportsGemini, false),
 		MessagesPath:      derefString(req.MessagesPath, ""),
+		BillingMode:       derefString(req.BillingMode, store.BillingPayAsYouGo),
 		Timeouts:          req.Timeouts,
 	}
 	if err := a.opt.DB.Create(ch).Error; err != nil {
@@ -393,6 +405,7 @@ func (a *API) updateChannel(c *gin.Context) {
 	ch.SupportsAnthropic = derefBool(req.SupportsAnthropic, ch.SupportsAnthropic)
 	ch.SupportsGemini = derefBool(req.SupportsGemini, ch.SupportsGemini)
 	ch.MessagesPath = derefString(req.MessagesPath, ch.MessagesPath)
+	ch.BillingMode = derefString(req.BillingMode, ch.BillingMode)
 	if err := a.opt.DB.Model(ch).Select(channelEditableColumns).Updates(ch).Error; err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			fail(c, http.StatusConflict, "channel_name_taken", "渠道名称已被占用")
@@ -415,7 +428,7 @@ func (a *API) updateChannel(c *gin.Context) {
 var channelEditableColumns = []string{
 	"name", "type", "base_url", "preset_id", "priority", "weight", "models", "model_mapping",
 	"supports_responses", "supports_anthropic", "supports_gemini", "timeout_config",
-	"messages_path",
+	"messages_path", "billing_mode",
 }
 
 func (a *API) deleteChannel(c *gin.Context) {

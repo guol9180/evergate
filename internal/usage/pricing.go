@@ -24,6 +24,8 @@ const (
 	CostStatusPriced   = "priced"
 	CostStatusUnpriced = "unpriced"
 	CostStatusNoUsage  = "no_usage"
+	// CostStatusSubscription 订阅套餐渠道：按设计不计金额，与「价格缺失」的 unpriced 区分开。
+	CostStatusSubscription = "subscription"
 )
 
 type priceSnapshot struct {

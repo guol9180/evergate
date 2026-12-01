@@ -157,6 +157,7 @@ type hitRecord struct {
 	cacheWriteTokens int64
 	reasoningTokens  int64
 	usageSeen        bool
+	subscription     bool
 }
 
 // billableTokens 命中记录 → 可计费用量；额度扣减与成本共用同一口径（输入侧含缓存读写）。
@@ -509,6 +510,9 @@ func (r *Relay) requestCost(status int, hit *hitRecord) (int64, string, string) 
 	}
 	if r.opt.Usage == nil {
 		return 0, usage.CostStatusUnpriced, ""
+	}
+	if hit.subscription {
+		return 0, usage.CostStatusSubscription, ""
 	}
 	costMicros, source := r.opt.Usage.CalculateWithSource(hit.channelID, hit.upstreamModel, hit.billableTokens())
 	if source == "" {
@@ -970,6 +974,7 @@ func (r *Relay) recordHit(c *gin.Context, hit *hitRecord, ch *store.Channel, key
 	hit.keyID = key.ID
 	hit.upstreamModel = upstreamModel
 	hit.firstTokenMS = firstTokenLatency.Milliseconds()
+	hit.subscription = ch.IsSubscription()
 	if r.opt.Metrics != nil {
 		r.opt.Metrics.FirstToken.Observe(firstTokenLatency.Seconds(), protocolLabel(c))
 	}

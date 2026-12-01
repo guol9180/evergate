@@ -18,6 +18,15 @@ const (
 	KeyStateDisabled = "disabled"
 )
 
+// 渠道计费模式：按量（token × 单价）/ 订阅套餐（不计金额）。
+const (
+	BillingPayAsYouGo   = "pay_as_you_go"
+	BillingSubscription = "subscription"
+)
+
+// IsSubscription 渠道是否为订阅套餐；空值（历史行）视为按量。
+func (ch *Channel) IsSubscription() bool { return ch.BillingMode == BillingSubscription }
+
 // Channel 是上游渠道（任务书 4.3 channels 表）。
 type Channel struct {
 	ID                  int64             `gorm:"primaryKey;autoIncrement" json:"id"`
@@ -46,8 +55,11 @@ type Channel struct {
 	SupportsGemini bool `gorm:"not null;default:false" json:"supports_gemini"`
 	// MessagesPath 是原生 Messages 的上游路径（相对 base_url）；空值 = OpenAI 风格的 /v1/messages。
 	// 第三方网关（如 Command Code）把 Messages 挂在非标准路径下，同一 base 又要服务 chat/completions，需要单独指定。
-	MessagesPath string          `gorm:"size:128;not null;default:''" json:"messages_path"`
-	Timeouts     ChannelTimeouts `gorm:"column:timeout_config;serializer:json" json:"timeout_config"`
+	MessagesPath string `gorm:"size:128;not null;default:''" json:"messages_path"`
+	// BillingMode 决定请求如何计成本：pay_as_you_go 按 token × 单价；subscription 是付月费的套餐
+	// （Coding Plan / GOAT 等），钱已经付了、各家额度口径又不同，不记金额、不记剩余，只统计 token 用量。
+	BillingMode string          `gorm:"size:32;not null;default:'pay_as_you_go'" json:"billing_mode"`
+	Timeouts    ChannelTimeouts `gorm:"column:timeout_config;serializer:json" json:"timeout_config"`
 	// CatalogDiff 是最近一次上游目录同步与渠道模型的差异；只提示不自动改写模型列表，CheckedAt 零值 = 未同步。
 	CatalogDiff ChannelCatalogDiff `gorm:"column:catalog_diff;serializer:json" json:"catalog_diff"`
 	CreatedAt   time.Time          `json:"created_at"`
@@ -162,23 +174,24 @@ type RequestLog struct {
 
 // UsageDaily 是按 UTC 天 + 渠道 + 请求模型 + 令牌的幂等聚合。
 type UsageDaily struct {
-	ID                  int64     `gorm:"primaryKey;autoIncrement" json:"id"`
-	Date                time.Time `gorm:"not null;uniqueIndex:idx_usage_daily_uq" json:"date"` // UTC 零点
-	ChannelID           int64     `gorm:"not null;default:0;uniqueIndex:idx_usage_daily_uq" json:"channel_id"`
-	Model               string    `gorm:"size:100;not null;uniqueIndex:idx_usage_daily_uq" json:"model"`
-	TokenID             int64     `gorm:"not null;default:0;uniqueIndex:idx_usage_daily_uq" json:"token_id"`
-	Requests            int64     `gorm:"not null;default:0" json:"requests"`
-	Success             int64     `gorm:"not null;default:0" json:"success"`
-	TokensIn            int64     `gorm:"not null;default:0" json:"tokens_in"`
-	TokensOut           int64     `gorm:"not null;default:0" json:"tokens_out"`
-	CacheReadTokens     int64     `gorm:"not null;default:0" json:"cache_read_tokens"`
-	CacheWriteTokens    int64     `gorm:"not null;default:0" json:"cache_write_tokens"`
-	Cost                float64   `gorm:"not null;default:0" json:"cost"`
-	CostMicros          int64     `gorm:"not null;default:0" json:"cost_micros"`
-	PricedRequests      int64     `gorm:"not null;default:0" json:"priced_requests"`
-	UnpricedRequests    int64     `gorm:"not null;default:0" json:"unpriced_requests"`
-	NoUsageRequests     int64     `gorm:"not null;default:0" json:"no_usage_requests"`
-	UnknownCostRequests int64     `gorm:"not null;default:0" json:"unknown_cost_requests"`
+	ID                   int64     `gorm:"primaryKey;autoIncrement" json:"id"`
+	Date                 time.Time `gorm:"not null;uniqueIndex:idx_usage_daily_uq" json:"date"` // UTC 零点
+	ChannelID            int64     `gorm:"not null;default:0;uniqueIndex:idx_usage_daily_uq" json:"channel_id"`
+	Model                string    `gorm:"size:100;not null;uniqueIndex:idx_usage_daily_uq" json:"model"`
+	TokenID              int64     `gorm:"not null;default:0;uniqueIndex:idx_usage_daily_uq" json:"token_id"`
+	Requests             int64     `gorm:"not null;default:0" json:"requests"`
+	Success              int64     `gorm:"not null;default:0" json:"success"`
+	TokensIn             int64     `gorm:"not null;default:0" json:"tokens_in"`
+	TokensOut            int64     `gorm:"not null;default:0" json:"tokens_out"`
+	CacheReadTokens      int64     `gorm:"not null;default:0" json:"cache_read_tokens"`
+	CacheWriteTokens     int64     `gorm:"not null;default:0" json:"cache_write_tokens"`
+	Cost                 float64   `gorm:"not null;default:0" json:"cost"`
+	CostMicros           int64     `gorm:"not null;default:0" json:"cost_micros"`
+	PricedRequests       int64     `gorm:"not null;default:0" json:"priced_requests"`
+	UnpricedRequests     int64     `gorm:"not null;default:0" json:"unpriced_requests"`
+	NoUsageRequests      int64     `gorm:"not null;default:0" json:"no_usage_requests"`
+	SubscriptionRequests int64     `gorm:"not null;default:0" json:"subscription_requests"`
+	UnknownCostRequests  int64     `gorm:"not null;default:0" json:"unknown_cost_requests"`
 }
 
 // TableName 固定为任务书表名 usage_daily（GORM 默认复数会得到 usage_dailies）。

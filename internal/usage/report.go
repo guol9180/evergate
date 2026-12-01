@@ -36,17 +36,18 @@ func (q ReportQuery) DayBounds() (time.Time, time.Time, error) {
 }
 
 type ReportTotals struct {
-	Requests            int64   `json:"requests"`
-	Success             int64   `json:"success"`
-	TokensIn            int64   `json:"tokens_in"`
-	TokensOut           int64   `json:"tokens_out"`
-	CacheReadTokens     int64   `json:"cache_read_tokens"`
-	CostMicros          int64   `json:"cost_micros"`
-	Cost                float64 `json:"cost"`
-	PricedRequests      int64   `json:"priced_requests"`
-	UnpricedRequests    int64   `json:"unpriced_requests"`
-	NoUsageRequests     int64   `json:"no_usage_requests"`
-	UnknownCostRequests int64   `json:"unknown_cost_requests"`
+	Requests             int64   `json:"requests"`
+	Success              int64   `json:"success"`
+	TokensIn             int64   `json:"tokens_in"`
+	TokensOut            int64   `json:"tokens_out"`
+	CacheReadTokens      int64   `json:"cache_read_tokens"`
+	CostMicros           int64   `json:"cost_micros"`
+	Cost                 float64 `json:"cost"`
+	PricedRequests       int64   `json:"priced_requests"`
+	UnpricedRequests     int64   `json:"unpriced_requests"`
+	NoUsageRequests      int64   `json:"no_usage_requests"`
+	SubscriptionRequests int64   `json:"subscription_requests"`
+	UnknownCostRequests  int64   `json:"unknown_cost_requests"`
 }
 
 type DailyPoint struct {
@@ -61,6 +62,7 @@ type DailyPoint struct {
 	Priced          int64   `json:"priced_requests"`
 	Unpriced        int64   `json:"unpriced_requests"`
 	NoUsage         int64   `json:"no_usage_requests"`
+	Subscription    int64   `json:"subscription_requests"`
 	Unknown         int64   `json:"unknown_cost_requests"`
 	// FirstTokenAvgMS 是该小时成功请求的首 token 平均延迟（毫秒），无样本时为 nil。
 	FirstTokenAvgMS *float64 `json:"first_token_avg_ms,omitempty"`
@@ -69,20 +71,21 @@ type DailyPoint struct {
 }
 
 type DimensionRow struct {
-	ID                  int64   `json:"id"`
-	Name                string  `json:"name"`
-	NameKind            string  `json:"name_kind,omitempty"` // synthetic: unattributed（未命中渠道）/ playground（无令牌）/ deleted（已删除）
-	Requests            int64   `json:"requests"`
-	Success             int64   `json:"success"`
-	TokensIn            int64   `json:"tokens_in"`
-	TokensOut           int64   `json:"tokens_out"`
-	CacheReadTokens     int64   `json:"cache_read_tokens"`
-	CostMicros          int64   `json:"cost_micros"`
-	Cost                float64 `json:"cost"`
-	PricedRequests      int64   `json:"priced_requests"`
-	UnpricedRequests    int64   `json:"unpriced_requests"`
-	NoUsageRequests     int64   `json:"no_usage_requests"`
-	UnknownCostRequests int64   `json:"unknown_cost_requests"`
+	ID                   int64   `json:"id"`
+	Name                 string  `json:"name"`
+	NameKind             string  `json:"name_kind,omitempty"` // synthetic: unattributed（未命中渠道）/ playground（无令牌）/ deleted（已删除）
+	Requests             int64   `json:"requests"`
+	Success              int64   `json:"success"`
+	TokensIn             int64   `json:"tokens_in"`
+	TokensOut            int64   `json:"tokens_out"`
+	CacheReadTokens      int64   `json:"cache_read_tokens"`
+	CostMicros           int64   `json:"cost_micros"`
+	Cost                 float64 `json:"cost"`
+	PricedRequests       int64   `json:"priced_requests"`
+	UnpricedRequests     int64   `json:"unpriced_requests"`
+	NoUsageRequests      int64   `json:"no_usage_requests"`
+	SubscriptionRequests int64   `json:"subscription_requests"`
+	UnknownCostRequests  int64   `json:"unknown_cost_requests"`
 	// 首 token 延迟（毫秒）来自仍保留的请求日志；日志已按保留策略清理时为 nil。
 	FirstTokenAvgMS   *float64 `json:"first_token_avg_ms,omitempty"`
 	FirstTokenP50MS   *int64   `json:"first_token_p50_ms,omitempty"`
@@ -100,20 +103,21 @@ type Report struct {
 }
 
 type reportAggregate struct {
-	ChannelID           int64  `gorm:"column:channel_id"`
-	Model               string `gorm:"column:model"`
-	TokenID             int64  `gorm:"column:token_id"`
-	Date                string `gorm:"column:day"`
-	Requests            int64  `gorm:"column:requests"`
-	Success             int64  `gorm:"column:success"`
-	TokensIn            int64  `gorm:"column:tokens_in"`
-	TokensOut           int64  `gorm:"column:tokens_out"`
-	CacheReadTokens     int64  `gorm:"column:cache_read_tokens"`
-	CostMicros          int64  `gorm:"column:cost_micros"`
-	PricedRequests      int64  `gorm:"column:priced_requests"`
-	UnpricedRequests    int64  `gorm:"column:unpriced_requests"`
-	NoUsageRequests     int64  `gorm:"column:no_usage_requests"`
-	UnknownCostRequests int64  `gorm:"column:unknown_cost_requests"`
+	ChannelID            int64  `gorm:"column:channel_id"`
+	Model                string `gorm:"column:model"`
+	TokenID              int64  `gorm:"column:token_id"`
+	Date                 string `gorm:"column:day"`
+	Requests             int64  `gorm:"column:requests"`
+	Success              int64  `gorm:"column:success"`
+	TokensIn             int64  `gorm:"column:tokens_in"`
+	TokensOut            int64  `gorm:"column:tokens_out"`
+	CacheReadTokens      int64  `gorm:"column:cache_read_tokens"`
+	CostMicros           int64  `gorm:"column:cost_micros"`
+	PricedRequests       int64  `gorm:"column:priced_requests"`
+	UnpricedRequests     int64  `gorm:"column:unpriced_requests"`
+	NoUsageRequests      int64  `gorm:"column:no_usage_requests"`
+	SubscriptionRequests int64  `gorm:"column:subscription_requests"`
+	UnknownCostRequests  int64  `gorm:"column:unknown_cost_requests"`
 }
 
 func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
@@ -149,6 +153,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 			COALESCE(SUM(priced_requests), 0) AS priced_requests,
 			COALESCE(SUM(unpriced_requests), 0) AS unpriced_requests,
 			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests,
+			COALESCE(SUM(subscription_requests), 0) AS subscription_requests,
 			COALESCE(SUM(unknown_cost_requests), 0) AS unknown_cost_requests
 		`).Scan(&totals).Error; err != nil {
 		return report, err
@@ -159,7 +164,8 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 		CacheReadTokens: totals.CacheReadTokens,
 		CostMicros:      totals.CostMicros, Cost: float64(totals.CostMicros) / 1_000_000,
 		PricedRequests: totals.PricedRequests, UnpricedRequests: totals.UnpricedRequests,
-		NoUsageRequests: totals.NoUsageRequests, UnknownCostRequests: totals.UnknownCostRequests,
+		NoUsageRequests: totals.NoUsageRequests, SubscriptionRequests: totals.SubscriptionRequests,
+		UnknownCostRequests: totals.UnknownCostRequests,
 	}
 
 	// 按 UTC 小时分组返回，由前端按本地日分桶（每日一条），避免服务端猜测用户时区
@@ -176,6 +182,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 			COALESCE(SUM(priced_requests), 0) AS priced_requests,
 			COALESCE(SUM(unpriced_requests), 0) AS unpriced_requests,
 			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests,
+			COALESCE(SUM(subscription_requests), 0) AS subscription_requests,
 			COALESCE(SUM(unknown_cost_requests), 0) AS unknown_cost_requests
 		`).Group("day").Order("day asc").Scan(&daily).Error; err != nil {
 		return report, err
@@ -188,7 +195,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 			CacheReadTokens: row.CacheReadTokens,
 			CostMicros:      row.CostMicros, Cost: float64(row.CostMicros) / 1_000_000,
 			Priced: row.PricedRequests, Unpriced: row.UnpricedRequests,
-			NoUsage: row.NoUsageRequests, Unknown: row.UnknownCostRequests,
+			NoUsage: row.NoUsageRequests, Subscription: row.SubscriptionRequests, Unknown: row.UnknownCostRequests,
 		})
 	}
 
@@ -230,6 +237,7 @@ func dimensionRows(filter func(*gorm.DB) *gorm.DB, db *gorm.DB, column string) (
 			COALESCE(SUM(priced_requests), 0) AS priced_requests,
 			COALESCE(SUM(unpriced_requests), 0) AS unpriced_requests,
 			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests,
+			COALESCE(SUM(subscription_requests), 0) AS subscription_requests,
 			COALESCE(SUM(unknown_cost_requests), 0) AS unknown_cost_requests`).
 		Group(column).
 		Order("requests DESC, cost_micros DESC").
@@ -268,7 +276,8 @@ func dimensionRows(filter func(*gorm.DB) *gorm.DB, db *gorm.DB, column string) (
 			CacheReadTokens: row.CacheReadTokens,
 			CostMicros:      row.CostMicros, Cost: float64(row.CostMicros) / 1_000_000,
 			PricedRequests: row.PricedRequests, UnpricedRequests: row.UnpricedRequests,
-			NoUsageRequests: row.NoUsageRequests, UnknownCostRequests: row.UnknownCostRequests,
+			NoUsageRequests: row.NoUsageRequests, SubscriptionRequests: row.SubscriptionRequests,
+			UnknownCostRequests: row.UnknownCostRequests,
 		})
 	}
 	return rows, nil

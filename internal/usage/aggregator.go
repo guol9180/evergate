@@ -93,20 +93,21 @@ func RecomputeAll(ctx context.Context, db *gorm.DB, logger *slog.Logger) error {
 }
 
 type aggregateRow struct {
-	ChannelID           int64  `gorm:"column:channel_id"`
-	Model               string `gorm:"column:model"`
-	TokenID             int64  `gorm:"column:token_id"`
-	Requests            int64  `gorm:"column:requests"`
-	Success             int64  `gorm:"column:success"`
-	TokensIn            int64  `gorm:"column:tokens_in"`
-	TokensOut           int64  `gorm:"column:tokens_out"`
-	CacheReadTokens     int64  `gorm:"column:cache_read_tokens"`
-	CacheWriteTokens    int64  `gorm:"column:cache_write_tokens"`
-	CostMicros          int64  `gorm:"column:cost_micros"`
-	PricedRequests      int64  `gorm:"column:priced_requests"`
-	UnpricedRequests    int64  `gorm:"column:unpriced_requests"`
-	NoUsageRequests     int64  `gorm:"column:no_usage_requests"`
-	UnknownCostRequests int64  `gorm:"column:unknown_cost_requests"`
+	ChannelID            int64  `gorm:"column:channel_id"`
+	Model                string `gorm:"column:model"`
+	TokenID              int64  `gorm:"column:token_id"`
+	Requests             int64  `gorm:"column:requests"`
+	Success              int64  `gorm:"column:success"`
+	TokensIn             int64  `gorm:"column:tokens_in"`
+	TokensOut            int64  `gorm:"column:tokens_out"`
+	CacheReadTokens      int64  `gorm:"column:cache_read_tokens"`
+	CacheWriteTokens     int64  `gorm:"column:cache_write_tokens"`
+	CostMicros           int64  `gorm:"column:cost_micros"`
+	PricedRequests       int64  `gorm:"column:priced_requests"`
+	UnpricedRequests     int64  `gorm:"column:unpriced_requests"`
+	NoUsageRequests      int64  `gorm:"column:no_usage_requests"`
+	SubscriptionRequests int64  `gorm:"column:subscription_requests"`
+	UnknownCostRequests  int64  `gorm:"column:unknown_cost_requests"`
 }
 
 // RecomputeHour 从 request_logs 全量重建指定 UTC 小时（按渠道 / 模型 / 令牌），事务内先删后插，保证幂等。
@@ -128,7 +129,8 @@ func RecomputeHour(ctx context.Context, db *gorm.DB, hour time.Time) error {
 			COALESCE(SUM(CASE WHEN cost_status = 'priced' THEN 1 ELSE 0 END), 0) AS priced_requests,
 			COALESCE(SUM(CASE WHEN status_code >= 200 AND status_code < 400 AND cost_status = 'unpriced' THEN 1 ELSE 0 END), 0) AS unpriced_requests,
 			COALESCE(SUM(CASE WHEN status_code >= 200 AND status_code < 400 AND cost_status = 'no_usage' THEN 1 ELSE 0 END), 0) AS no_usage_requests,
-			COALESCE(SUM(CASE WHEN status_code >= 200 AND status_code < 400 AND cost_status NOT IN ('priced', 'unpriced', 'no_usage') THEN 1 ELSE 0 END), 0) AS unknown_cost_requests
+			COALESCE(SUM(CASE WHEN status_code >= 200 AND status_code < 400 AND cost_status = 'subscription' THEN 1 ELSE 0 END), 0) AS subscription_requests,
+			COALESCE(SUM(CASE WHEN status_code >= 200 AND status_code < 400 AND cost_status NOT IN ('priced', 'unpriced', 'no_usage', 'subscription') THEN 1 ELSE 0 END), 0) AS unknown_cost_requests
 		`).
 		Where("created_at >= ? AND created_at < ?", hour, next).
 		Group("channel_id, model, token_id").
@@ -151,7 +153,7 @@ func RecomputeHour(ctx context.Context, db *gorm.DB, hour time.Time) error {
 				CacheReadTokens: row.CacheReadTokens, CacheWriteTokens: row.CacheWriteTokens,
 				CostMicros: row.CostMicros, Cost: float64(row.CostMicros) / 1_000_000,
 				PricedRequests: row.PricedRequests, UnpricedRequests: row.UnpricedRequests,
-				NoUsageRequests: row.NoUsageRequests, UnknownCostRequests: row.UnknownCostRequests,
+				NoUsageRequests: row.NoUsageRequests, SubscriptionRequests: row.SubscriptionRequests, UnknownCostRequests: row.UnknownCostRequests,
 			})
 		}
 		return tx.CreateInBatches(&items, 200).Error

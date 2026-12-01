@@ -37,6 +37,7 @@ type configChannelEntry struct {
 	SupportsAnthropic bool                  `json:"supports_anthropic"`
 	SupportsGemini    bool                  `json:"supports_gemini"`
 	MessagesPath      string                `json:"messages_path"`
+	BillingMode       string                `json:"billing_mode"`
 	Timeouts          store.ChannelTimeouts `json:"timeout_config"`
 }
 
@@ -144,6 +145,7 @@ func (a *API) exportConfig(c *gin.Context) {
 			Models:   ch.Models, ModelMapping: ch.ModelMapping, Enabled: ch.Enabled,
 			SupportsResponses: ch.SupportsResponses, SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
 			MessagesPath: ch.MessagesPath,
+			BillingMode:  ch.BillingMode,
 			Timeouts:     ch.Timeouts,
 		})
 	}
@@ -206,6 +208,7 @@ func (a *API) importConfig(c *gin.Context) {
 			Priority: &ch.Priority, Weight: &ch.Weight, Models: ch.Models, ModelMapping: ch.ModelMapping,
 			SupportsResponses: &ch.SupportsResponses, SupportsAnthropic: &ch.SupportsAnthropic, SupportsGemini: &ch.SupportsGemini,
 			MessagesPath: &ch.MessagesPath,
+			BillingMode:  &ch.BillingMode,
 			Timeouts:     ch.Timeouts,
 		}
 		if err := req.normalize(); err != nil {
@@ -265,6 +268,7 @@ func (a *API) importConfig(c *gin.Context) {
 					SupportsResponses: derefBool(req.SupportsResponses, false), SupportsAnthropic: derefBool(req.SupportsAnthropic, false),
 					SupportsGemini: derefBool(req.SupportsGemini, false), Timeouts: req.Timeouts,
 					MessagesPath: derefString(req.MessagesPath, ""),
+					BillingMode:  derefString(req.BillingMode, store.BillingPayAsYouGo),
 				}
 				if err := tx.Create(ch).Error; err != nil {
 					return fmt.Errorf("导入渠道失败: %w", err)
@@ -281,6 +285,7 @@ func (a *API) importConfig(c *gin.Context) {
 				existing.SupportsAnthropic = derefBool(req.SupportsAnthropic, existing.SupportsAnthropic)
 				existing.SupportsGemini = derefBool(req.SupportsGemini, existing.SupportsGemini)
 				existing.MessagesPath = derefString(req.MessagesPath, existing.MessagesPath)
+				existing.BillingMode = derefString(req.BillingMode, existing.BillingMode)
 				if err := tx.Save(&existing).Error; err != nil {
 					return fmt.Errorf("更新渠道失败: %w", err)
 				}
