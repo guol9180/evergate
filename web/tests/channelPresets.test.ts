@@ -17,6 +17,43 @@ test('channel preset ids stay unique', () => {
   assert.equal(new Set(ids).size, ids.length)
 })
 
+// 一个供应商只保留一条标准协议预设；Anthropic 兼容重复项已移除（T141）
+test('no vendor ships a second Anthropic-compatible preset', () => {
+  const removed = CHANNEL_PRESETS.filter((preset) => /-anthropic$/.test(preset.id))
+  assert.deepEqual(removed, [])
+  assert.equal(findChannelPreset('deepseek-anthropic'), undefined)
+  assert.equal(findChannelPreset('kimi-anthropic'), undefined)
+})
+
+test('Kimi domestic and international presets use separate domains', () => {
+  assert.equal(findChannelPreset('kimi')?.baseUrl, 'https://api.moonshot.cn/v1')
+  const intl = findChannelPreset('kimi-intl')
+  assert.ok(intl)
+  assert.equal(intl.baseUrl, 'https://api.moonshot.ai/v1')
+  assert.equal(intl.supportsAnthropic, false)
+})
+
+// GOAT 同一 base 服务三种端点：Messages 挂在非标准路径，必须由预设带 messagesPath
+test('Command Code GOAT preset enables three protocols with a custom messages path', () => {
+  const goat = findChannelPreset('command-code-goat')
+  assert.ok(goat)
+  assert.equal(goat.baseUrl, 'https://api.commandcode.ai/provider/v1')
+  assert.equal(goat.supportsResponses, true)
+  assert.equal(goat.supportsAnthropic, true)
+  assert.equal(goat.supportsGemini ?? false, false)
+  assert.equal(goat.messagesPath, '/messages')
+  assert.match(goat.modelsPlaceholder, /\w+\/[\w.-]+/) // 厂商前缀形态，如 deepseek/deepseek-v4-flash
+})
+
+// 除 GOAT 外的预设都走 Anthropic 官方 /v1/messages，不携带自定义路径
+test('only GOAT overrides the messages path', () => {
+  const overrides = CHANNEL_PRESETS.filter((preset) => preset.messagesPath && preset.messagesPath !== '/v1/messages')
+  assert.deepEqual(
+    overrides.map((preset) => preset.id),
+    ['command-code-goat'],
+  )
+})
+
 test('preset channel names avoid the unique index with -2 / -3 suffixes', () => {
   assert.equal(uniquePresetName('bigmodel-main', []), 'bigmodel-main')
   assert.equal(uniquePresetName('bigmodel-main', ['bigmodel-main']), 'bigmodel-main-2')
