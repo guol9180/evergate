@@ -155,4 +155,26 @@ describe('渠道目录差异徽标（T121 ①）', () => {
     expect(screen.getByText('old-model')).toBeTruthy()
     await waitFor(() => expect(screen.getByText(/上游共 2 个模型/)).toBeTruthy())
   })
+
+  // T143：真实环境告警配置由旧版本写入，events 持久化为 JSON null；设置页曾因此闪成错误边界
+  it('服务端 events 为 null 时稳定渲染，按空订阅处理', async () => {
+    const user = userEvent.setup()
+    state.data = {
+      setting: { ...setting, events: null },
+      events: EVENTS,
+      records: [],
+    }
+    const { rerender } = render(<AlertCard />)
+    // 全部事件开关按「未订阅」呈现，不抛 null.length
+    for (const event of EVENTS) {
+      expect(screen.getByLabelText(t(`alerts.event.${event}`)).getAttribute('aria-checked')).toBe('false')
+    }
+    // 勾选一个事件后 payload 只含该项，不残留 null
+    await user.click(screen.getByLabelText(t('alerts.event.channel_down')))
+    expect(screen.getByLabelText(t('alerts.event.channel_down')).getAttribute('aria-checked')).toBe('true')
+    // 数据刷新（服务端仍返回 null）不应让草稿丢失或崩溃
+    state.data = { setting: { ...setting, events: null, updated_at: '2026-11-02T00:00:00Z' }, events: EVENTS, records: [] }
+    rerender(<AlertCard />)
+    expect(screen.getByLabelText(t('alerts.event.channel_down')).getAttribute('aria-checked')).toBe('true')
+  })
 })

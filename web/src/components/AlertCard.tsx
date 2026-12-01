@@ -27,7 +27,9 @@ export default function AlertCard() {
     if (setting) setDraft((current) => current ?? setting)
   }, [alerts.data])
   const saved = alerts.data?.setting
-  const payloadOf = (value: AlertSetting) => ({ enabled: value.enabled, preset: value.preset, url: value.url, events: value.events })
+  // 服务端历史数据可能带 null 事件列表（旧版本持久化 nil 切片）；渲染层按空数组处理
+  const draftEvents = draft?.events ?? []
+  const payloadOf = (value: AlertSetting) => ({ enabled: value.enabled, preset: value.preset, url: value.url, events: value.events ?? [] })
   // 与已保存配置比较（事件按集合比）：URL 以保存后的去空格口径为准
   const dirty = Boolean(
     draft &&
@@ -118,7 +120,7 @@ export default function AlertCard() {
   const toggleEvent = (event: string) => {
     setDraft({
       ...draft,
-      events: draft.events.includes(event) ? draft.events.filter((item) => item !== event) : [...draft.events, event],
+      events: draftEvents.includes(event) ? draftEvents.filter((item) => item !== event) : [...draftEvents, event],
     })
   }
   const payload = payloadOf(draft)
@@ -171,11 +173,7 @@ export default function AlertCard() {
           <div className="eg-grid eg-grid-auto-wide gap-2">
             {events.map((event) => (
               <label key={event} className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Checkbox
-                  checked={draft.events.includes(event)}
-                  onCheckedChange={() => toggleEvent(event)}
-                  aria-label={eventLabel(event)}
-                />
+                <Checkbox checked={draftEvents.includes(event)} onCheckedChange={() => toggleEvent(event)} aria-label={eventLabel(event)} />
                 {eventLabel(event)}
               </label>
             ))}
@@ -214,7 +212,9 @@ export default function AlertCard() {
   )
 }
 
-function sameEventSet(a: string[], b: string[]): boolean {
+function sameEventSet(a: string[] | null, b: string[] | null): boolean {
+  a = a ?? []
+  b = b ?? []
   if (a.length !== b.length) return false
   const other = new Set(b)
   return a.every((event) => other.has(event))

@@ -461,7 +461,8 @@ export interface AlertSetting {
   enabled: boolean
   preset: 'generic' | 'wecom' | 'feishu' | 'telegram' | 'bark'
   url: string
-  events: string[]
+  /** 旧版本持久化 nil 切片会得到 null；消费方按空数组处理 */
+  events: string[] | null
   updated_at: string
 }
 

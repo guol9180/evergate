@@ -100,6 +100,10 @@ func (m *Manager) Setting() (store.AlertSetting, error) {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return store.AlertSetting{ID: settingRowID, Preset: PresetGeneric}, nil
 	}
+	// 旧版本可能把空事件列表持久化为 JSON null；读出时归一为空切片，API 契约始终是数组。
+	if setting.Events == nil {
+		setting.Events = []string{}
+	}
 	return setting, err
 }
 
