@@ -11,10 +11,18 @@ export function fmtPriceMicros(micros: number): string {
   return `$${usd.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}`
 }
 
-const sourceTone = { override: 'brand', default: 'neutral', catalog: 'success', '': 'neutral' } as const
+// 来源徽标同时服务实时价格表（override / default / 未计价）与历史日志（旧版本可能写入 catalog）
+export type PriceSource = EffectivePrice['source'] | 'catalog'
 
-/** 价格来源徽标：手工覆盖 / 全局默认 / 预设价格 / 未计价。 */
-export function PriceSourceBadge({ source }: { source: EffectivePrice['source'] }) {
+const sourceTone: Record<PriceSource, 'brand' | 'neutral' | 'success'> = {
+  override: 'brand',
+  default: 'neutral',
+  catalog: 'success',
+  '': 'neutral',
+}
+
+/** 价格来源徽标：手工覆盖 / 全局默认 / 预设价格（历史）/ 未计价。 */
+export function PriceSourceBadge({ source }: { source: PriceSource }) {
   const label =
     source === 'override'
       ? t('usage.price.source.override')
@@ -37,7 +45,7 @@ export default function PriceTable({ prices }: { prices: EffectivePrice[] }) {
         <>
           <span className="block whitespace-nowrap">{price.model}</span>
           {/* 来源贴在模型名下，窄卡片里也不必再挤一列 */}
-          <span className="mt-1 block" title={price.source_url || undefined}>
+          <span className="mt-1 block">
             <PriceSourceBadge source={price.source} />
           </span>
         </>

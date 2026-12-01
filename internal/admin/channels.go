@@ -355,28 +355,6 @@ func (a *API) reloadPrices() {
 	}
 }
 
-// applyPresetPrice 把渠道预设目录里的价格一键写成该渠道的模型覆盖（只补缺不覆盖）。
-func (a *API) applyPresetPrice(c *gin.Context) {
-	if a.opt.Usage == nil {
-		fail(c, http.StatusServiceUnavailable, "pricing_not_ready", "计价配置未初始化")
-		return
-	}
-	ch, found := a.loadChannel(c)
-	if !found {
-		return
-	}
-	if ch.PresetID == "" {
-		fail(c, http.StatusBadRequest, "channel_not_preset", "该渠道不是预设渠道，没有可用的预设价格")
-		return
-	}
-	created, err := a.opt.Usage.ApplyPreset(c.Request.Context(), ch.ID, ch.PresetID, upstreamModels(ch))
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "preset_price_write_failed", "写入预设价格失败")
-		return
-	}
-	ok(c, gin.H{"created": created, "prices": a.effectivePrices(ch)})
-}
-
 func (a *API) updateChannel(c *gin.Context) {
 	ch, found := a.loadChannel(c)
 	if !found {

@@ -6,8 +6,6 @@ import { endOfDay, startOfDay, subDays } from 'date-fns'
 import type { DateRange } from 'react-day-picker'
 import { BarChart3, CircleDollarSign, Plus, RefreshCw, Repeat, Trash2 } from 'lucide-react'
 import {
-  useApplyPresetPrice,
-  useChannel,
   useChannels,
   useDeletePriceOverride,
   useSetDefaultPrice,
@@ -38,7 +36,7 @@ import { DataTable, DateRangePicker } from '../components/ui-ext'
 import { NumberFormField } from '../components/ui-forms'
 import { notify } from '../components/Toaster'
 import { TREND_METRICS, TrendChart, type TrendMetric } from '../components/TrendChart'
-import PriceTable, { fmtPriceMicros } from '../components/PriceTable'
+import { fmtPriceMicros } from '../components/PriceTable'
 import { fmtInt, fmtMoney, fmtMs } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { modelFacetOptions } from '../lib/logModels'
@@ -395,7 +393,6 @@ function PriceCard() {
   const setDefault = useSetDefaultPrice()
   const upsert = useUpsertPriceOverride()
   const remove = useDeletePriceOverride()
-  const applyPreset = useApplyPresetPrice()
   // 价格按美元 / 百万 token 编辑，提交时转微美元；可留空的缓存价用 null 表示「按输入价」
   const price = z.number({ message: t('usage.price.invalid') }).min(0, t('usage.price.invalid'))
   const defaultSchema = z.object({
@@ -429,19 +426,11 @@ function PriceCard() {
   })
   const channelID = overrideForm.watch('channelID')
   const model = overrideForm.watch('model')
-  const [presetChannelID, setPresetChannelID] = useState('')
-  const presetChannels = useMemo(() => (channels.data?.items ?? []).filter((ch) => ch.preset_id), [channels.data])
-  // 默认挑一个已经填了模型的预设渠道，避免一进来就是空表
-  const presetDefault = presetChannels.find((ch) => (ch.models ?? []).length > 0) ?? presetChannels[0]
-  const presetDetail = useChannel(presetChannelID ? Number(presetChannelID) : null)
 
-  // 覆盖表单默认落到第一个渠道（有预设渠道时优先在下方 preset 浏览里处理）
+  // 覆盖表单默认落到第一个渠道
   useEffect(() => {
     if (!channelID && channels.data?.items[0]) overrideForm.setValue('channelID', String(channels.data.items[0].id))
   }, [channelID, channels.data, overrideForm])
-  useEffect(() => {
-    if (!presetChannelID && presetDefault) setPresetChannelID(String(presetDefault.id))
-  }, [presetChannelID, presetDefault])
 
   const channelName = useMemo(() => new Map((channels.data?.items ?? []).map((ch) => [ch.id, ch.name])), [channels.data])
 
@@ -620,63 +609,6 @@ function PriceCard() {
             </IconButton>
           </div>
         ))}
-      </div>
-      <div className="mt-4 rounded-lg border border-line bg-surface-soft p-3">
-        <div className="text-xs font-medium text-muted-foreground">{t('usage.price.byPreset')}</div>
-        <p className="mt-1 text-[11px] text-subtle">{t('usage.price.byPresetHint')}</p>
-        {presetChannels.length === 0 ? (
-          <Empty compact icon={<CircleDollarSign size={20} />} title={t('usage.price.byPresetNone')} />
-        ) : (
-          <>
-            <div className="mt-2 flex flex-wrap items-end gap-2">
-              <div className="min-w-40 flex-1">
-                <Field label={t('table.channel')}>
-                  <Select
-                    value={presetChannelID}
-                    onValueChange={(next) => {
-                      setPresetChannelID(next)
-                      applyPreset.reset()
-                    }}
-                    options={presetChannels.map((ch) => ({ value: String(ch.id), label: ch.name }))}
-                  />
-                </Field>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                loading={applyPreset.isPending}
-                disabled={!presetChannelID}
-                onClick={() =>
-                  applyPreset.mutate(Number(presetChannelID), {
-                    onSuccess: (resp) => {
-                      if (resp.created > 0) notify.success(tf('usage.price.applyDone', { n: resp.created }))
-                      else notify.info(t('usage.price.applyNone'))
-                    },
-                  })
-                }
-              >
-                {t('usage.price.applyPreset')}
-              </Button>
-            </div>
-            {prices.data?.catalog && (
-              <div className="mt-2 text-[11px] text-subtle">{tf('usage.price.asOf', { asOf: prices.data.catalog.as_of })}</div>
-            )}
-            <div className="mt-2">
-              {presetDetail.isError ? (
-                <Alert tone="danger">{errorMessage(presetDetail.error)}</Alert>
-              ) : presetDetail.isPending ? (
-                <div className="flex justify-center py-3">
-                  <Spinner />
-                </div>
-              ) : presetDetail.data && (presetDetail.data.prices?.length ?? 0) > 0 ? (
-                <PriceTable prices={presetDetail.data.prices ?? []} />
-              ) : (
-                <p className="text-xs text-subtle">{t('usage.price.byPresetEmpty')}</p>
-              )}
-            </div>
-          </>
-        )}
       </div>
     </Card>
   )

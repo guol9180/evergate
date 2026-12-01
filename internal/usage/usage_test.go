@@ -225,64 +225,40 @@ func TestRecomputeAllAndAggregatorStop(t *testing.T) {
 	stop()
 }
 
-func TestPriceCatalogFallbackAndApplyPreset(t *testing.T) {
+// 回退链只有两级：渠道+模型覆盖 → 全局默认；两者都没有即未计价（来源为空）。
+func TestPriceFallbackOverrideThenDefaultThenUnpriced(t *testing.T) {
 	db := setupDB(t)
 	mgr, err := Load(db)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	preset := store.Channel{Name: "openai-main", Type: "openai", PresetID: "openai", BaseURL: "https://api.openai.com/v1", Models: []string{"gpt-4o", "gpt-4o-mini", "unknown-model"}}
-	custom := store.Channel{Name: "custom", Type: "openai-compatible", BaseURL: "https://example.com/v1", Models: []string{"gpt-4o"}}
-	if err := db.Create(&preset).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Create(&custom).Error; err != nil {
+	channel := store.Channel{Name: "openai-main", Type: "openai", PresetID: "openai", BaseURL: "https://api.openai.com/v1", Models: []string{"gpt-4o", "gpt-4o-mini"}}
+	if err := db.Create(&channel).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := mgr.Reload(); err != nil {
 		t.Fatal(err)
 	}
-	// 目录命中：1M 输入 gpt-4o = $2.5
-	if cost, source := mgr.CalculateWithSource(preset.ID, "gpt-4o", Tokens{Input: 1_000_000, Output: 0}); cost != 2_500_000 || source != PriceSourceCatalog {
-		t.Fatalf("catalog price = %d %q, want 2500000 catalog", cost, source)
+	// 没有覆盖也没有全局默认：即使渠道带 preset_id 也不计价
+	if cost, source := mgr.CalculateWithSource(channel.ID, "gpt-4o", Tokens{Input: 1_000_000, Output: 0}); cost != 0 || source != "" {
+		t.Fatalf("unpriced = %d %q, want 0 and empty source", cost, source)
 	}
-	if _, source := mgr.CalculateWithSource(preset.ID, "unknown-model", Tokens{Input: 10, Output: 10}); source != "" {
-		t.Fatalf("model missing from catalog must stay unpriced, got %q", source)
-	}
-	if _, source := mgr.CalculateWithSource(custom.ID, "gpt-4o", Tokens{Input: 10, Output: 10}); source != "" {
-		t.Fatalf("custom channel must not use the preset catalog, got %q", source)
-	}
-	// 全局默认优先于目录，覆盖优先于全部
+	// 全局默认兜底，覆盖优先于全局
 	if err := mgr.SetDefault(context.Background(), PriceInput{Input: 1_000_000, Output: 1_000_000}); err != nil {
 		t.Fatal(err)
 	}
-	if cost, source := mgr.CalculateWithSource(preset.ID, "gpt-4o", Tokens{Input: 1_000_000, Output: 0}); cost != 1_000_000 || source != PriceSourceDefault {
-		t.Fatalf("default should win over catalog: %d %q", cost, source)
+	if cost, source := mgr.CalculateWithSource(channel.ID, "gpt-4o", Tokens{Input: 1_000_000, Output: 0}); cost != 1_000_000 || source != PriceSourceDefault {
+		t.Fatalf("default = %d %q, want 1000000 default", cost, source)
 	}
-	if _, err := mgr.UpsertOverride(context.Background(), preset.ID, "gpt-4o", PriceInput{Input: 3_000_000, Output: 0}); err != nil {
+	if _, err := mgr.UpsertOverride(context.Background(), channel.ID, "gpt-4o", PriceInput{Input: 3_000_000, Output: 0}); err != nil {
 		t.Fatal(err)
 	}
-	if cost, source := mgr.CalculateWithSource(preset.ID, "gpt-4o", Tokens{Input: 1_000_000, Output: 0}); cost != 3_000_000 || source != PriceSourceOverride {
+	if cost, source := mgr.CalculateWithSource(channel.ID, "gpt-4o", Tokens{Input: 1_000_000, Output: 0}); cost != 3_000_000 || source != PriceSourceOverride {
 		t.Fatalf("override should win: %d %q", cost, source)
 	}
-	prices := mgr.Effective(preset.ID, []string{"gpt-4o", "unknown-model", ""})
+	prices := mgr.Effective(channel.ID, []string{"gpt-4o", "gpt-4o-mini", ""})
 	if len(prices) != 2 || prices[0].Source != PriceSourceOverride || prices[1].Source != PriceSourceDefault {
 		t.Fatalf("effective prices = %#v", prices)
-	}
-	// 一键写入：已覆盖的 gpt-4o 跳过，目录里的 gpt-4o-mini 新建，unknown-model 目录无价格跳过
-	created, err := mgr.ApplyPreset(context.Background(), preset.ID, "openai", []string{"gpt-4o", "gpt-4o-mini", "unknown-model"})
-	if err != nil || created != 1 {
-		t.Fatalf("apply preset = %d %v, want 1", created, err)
-	}
-	if cost, source := mgr.CalculateWithSource(preset.ID, "gpt-4o-mini", Tokens{Input: 1_000_000, Output: 1_000_000}); cost != 750_000 || source != PriceSourceOverride {
-		t.Fatalf("applied gpt-4o-mini = %d %q, want 750000 override", cost, source)
-	}
-	if created, err := mgr.ApplyPreset(context.Background(), preset.ID, "openai", []string{"gpt-4o", "gpt-4o-mini"}); err != nil || created != 0 {
-		t.Fatalf("second apply must be idempotent: %d %v", created, err)
-	}
-	asOf, _, entries, err := Catalog()
-	if err != nil || asOf == "" || len(entries) == 0 {
-		t.Fatalf("catalog = %q %d %v", asOf, len(entries), err)
 	}
 }
 
@@ -343,14 +319,15 @@ func TestCachePricingRules(t *testing.T) {
 }
 
 // 目录只在「没有全局默认价」时兜底；带缓存价的条目直接计价，一键写入时把缓存价一并落为覆盖。
-func TestCatalogCachePrices(t *testing.T) {
+// 缓存计价算术不依赖价格来源：覆盖价与目录价走同一条 priceCostMicros。
+func TestOverrideCachePrices(t *testing.T) {
 	db := setupDB(t)
 	mgr, err := Load(db)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	sonnet := store.Channel{Name: "sonnet", Type: "anthropic", PresetID: "anthropic", BaseURL: "https://api.anthropic.com", Models: []string{"claude-sonnet-4-5"}}
-	flash := store.Channel{Name: "flash", Type: "gemini", PresetID: "gemini", BaseURL: "https://generativelanguage.googleapis.com", Models: []string{"gemini-2.5-flash"}}
+	sonnet := store.Channel{Name: "sonnet", Type: "anthropic", BaseURL: "https://api.anthropic.com", Models: []string{"claude-sonnet-4-5"}}
+	flash := store.Channel{Name: "flash", Type: "gemini", BaseURL: "https://generativelanguage.googleapis.com", Models: []string{"gemini-2.5-flash"}}
 	if err := db.Create(&sonnet).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -360,23 +337,23 @@ func TestCatalogCachePrices(t *testing.T) {
 	if err := mgr.Reload(); err != nil {
 		t.Fatal(err)
 	}
+	// 与厂商公开价同数：输入 $3 / 缓存读 $0.3 / 输出 $15（USD / 百万 token）
+	if _, err := mgr.UpsertOverride(context.Background(), sonnet.ID, "claude-sonnet-4-5", PriceInput{Input: 3_000_000, Output: 15_000_000, CacheRead: ptrOf(300_000)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mgr.UpsertOverride(context.Background(), flash.ID, "gemini-2.5-flash", PriceInput{Input: 300_000, Output: 2_500_000}); err != nil {
+		t.Fatal(err)
+	}
 	// 10 万×$3 + 90 万×$0.3 + 1000×$15 = 585000
-	if cost, source := mgr.CalculateWithSource(sonnet.ID, "claude-sonnet-4-5", Tokens{Input: 1_000_000, CacheRead: 900_000, Output: 1000}); cost != 585_000 || source != PriceSourceCatalog {
-		t.Fatalf("catalog cache cost = %d %q, want 585000 catalog", cost, source)
-	}
-	// 目录未给缓存价的条目（Gemini）仍按输入价全价计，不静默打折。
-	if cost, source := mgr.CalculateWithSource(flash.ID, "gemini-2.5-flash", Tokens{Input: 1_000_000, CacheRead: 500_000}); cost != 300_000 || source != PriceSourceCatalog {
-		t.Fatalf("catalog without cache price = %d %q, want 300000 at full input price", cost, source)
-	}
-	created, err := mgr.ApplyPreset(context.Background(), sonnet.ID, "anthropic", []string{"claude-sonnet-4-5"})
-	if err != nil || created != 1 {
-		t.Fatalf("apply preset = %d %v, want 1", created, err)
-	}
 	if cost, source := mgr.CalculateWithSource(sonnet.ID, "claude-sonnet-4-5", Tokens{Input: 1_000_000, CacheRead: 900_000, Output: 1000}); cost != 585_000 || source != PriceSourceOverride {
-		t.Fatalf("applied preset cost = %d %q, want 585000 override", cost, source)
+		t.Fatalf("override cache cost = %d %q, want 585000 override", cost, source)
+	}
+	// 未设缓存价的条目仍按输入价全价计，不静默打折。
+	if cost, source := mgr.CalculateWithSource(flash.ID, "gemini-2.5-flash", Tokens{Input: 1_000_000, CacheRead: 500_000}); cost != 300_000 || source != PriceSourceOverride {
+		t.Fatalf("override without cache price = %d %q, want 300000 at full input price", cost, source)
 	}
 	effective := mgr.Effective(sonnet.ID, []string{"claude-sonnet-4-5"})
-	if len(effective) != 1 || effective[0].CacheReadMicrosPerMillion != 300_000 || effective[0].CacheWriteMicrosPerMillion != 3_750_000 {
+	if len(effective) != 1 || effective[0].Source != PriceSourceOverride || effective[0].CacheReadMicrosPerMillion != 300_000 || effective[0].CacheWriteMicrosPerMillion != 0 {
 		t.Fatalf("effective prices = %#v", effective)
 	}
 }

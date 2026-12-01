@@ -18,7 +18,6 @@ import {
   useToggleChannel,
   useUpdateKey,
   useUpsertPriceOverride,
-  useUsagePrices,
 } from '../api/hooks'
 import {
   Alert,
@@ -50,7 +49,7 @@ import { DataTable, DataTableColumnToggle, type DataTableColumn, NumberField } f
 import { NumberFormField } from '../components/ui-forms'
 import { notify } from '../components/Toaster'
 import ModelPicker from '../components/ModelPicker'
-import type { Channel, ChannelCatalogDiff, ChannelDetail, ChannelTimeouts, EffectivePrice, TestResult } from '../api/types'
+import type { Channel, ChannelCatalogDiff, ChannelDetail, ChannelTimeouts, TestResult } from '../api/types'
 import type { ColumnVisibilityState } from '@tanstack/react-table'
 import { CHANNEL_PRESETS, CUSTOM_CHANNEL_PRESET, findChannelPreset, uniquePresetName } from '../lib/channelPresets'
 import { channelStateTone, fmtInt, fmtMs, fmtTime, formatRemainingSeconds, keyImportMessage, stateLabel, statusRank } from '../lib/format'
@@ -668,7 +667,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const preview = usePreviewChannelModels()
   const channels = useChannels()
   const channelDetail = useChannel(channel?.id ?? null)
-  const usagePrices = useUsagePrices()
   const upsertPrice = useUpsertPriceOverride()
   const addKeys = useBatchAddKeys({ silentError: true })
   const formID = 'channel-form'
@@ -757,32 +755,8 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const guard = useUnsavedGuard(formState.isDirty)
   const close = guard.guard(onClose)
 
-  // 预设渠道的价格由内置目录兜底：编辑时用服务端算好的生效价格（覆盖 → 全局默认 → 目录），
-  // 新建时还没有渠道记录，只能按目录预览当前填写的模型。
-  const typedModels = splitLines(models).map((model) => watch('mapping')[model] || model)
-  const catalogPrices: EffectivePrice[] =
-    presetMode && usagePrices.data
-      ? Array.from(new Set(typedModels)).flatMap((model) => {
-          const entry = usagePrices.data?.catalog?.entries.find((item) => item.preset_id === presetId && item.model === model)
-          return entry
-            ? [
-                {
-                  model,
-                  input_micros_per_million: entry.input_micros_per_million,
-                  output_micros_per_million: entry.output_micros_per_million,
-                  cache_read_micros_per_million: entry.cache_read_micros_per_million ?? 0,
-                  cache_write_micros_per_million: entry.cache_write_micros_per_million ?? 0,
-                  source: 'catalog' as const,
-                  source_url: entry.source_url,
-                },
-              ]
-            : []
-        })
-      : []
-  // 编辑时服务端价格只覆盖已保存的模型；刚在文本框里新增的模型直接按目录预览
-  const serverPrices = channelDetail.data?.prices ?? []
-  const knownModels = new Set(serverPrices.map((item) => item.model))
-  const priceRows = channel ? [...serverPrices, ...catalogPrices.filter((item) => !knownModels.has(item.model))] : catalogPrices
+  // 生效价格（覆盖 → 全局默认 → 未计价）由服务端按已保存的模型计算；新建时尚无渠道记录，不展示价格
+  const priceRows = channelDetail.data?.prices ?? []
 
   const applyPreset = (id: string) => {
     setValue('presetId', id, { shouldDirty: true })

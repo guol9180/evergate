@@ -126,7 +126,6 @@ func (a *API) RegisterRoutes(r gin.IRouter) {
 	session.PUT("/usage/prices/default", a.setDefaultUsagePrice)
 	session.POST("/usage/prices/overrides", a.upsertUsagePriceOverride)
 	session.DELETE("/usage/prices/overrides/:id", a.deleteUsagePriceOverride)
-	session.POST("/channels/:id/prices/apply-preset", a.applyPresetPrice)
 	session.GET("/channels", a.listChannels)
 	session.GET("/model-catalog", a.modelCatalog)
 	session.POST("/channels", a.createChannel)

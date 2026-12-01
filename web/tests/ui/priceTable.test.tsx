@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import PriceTable, { fmtPriceMicros } from '../../src/components/PriceTable'
+import PriceTable, { fmtPriceMicros, PriceSourceBadge } from '../../src/components/PriceTable'
 import ModelPicker from '../../src/components/ModelPicker'
 
 describe('PriceTable', () => {
@@ -15,7 +15,7 @@ describe('PriceTable', () => {
             output_micros_per_million: 600000,
             cache_read_micros_per_million: 0,
             cache_write_micros_per_million: 0,
-            source: 'catalog',
+            source: 'default',
           },
           {
             model: 'unknown-model',
@@ -31,8 +31,14 @@ describe('PriceTable', () => {
     expect(screen.getByText('gpt-4o-mini')).toBeTruthy()
     expect(screen.getByText('$0.15')).toBeTruthy()
     expect(screen.getByText('$0.60')).toBeTruthy()
-    expect(screen.getByText('预设价格')).toBeTruthy()
+    expect(screen.getByText('全局默认')).toBeTruthy()
     expect(screen.getByText('未计价')).toBeTruthy()
+  })
+
+  // 内置目录已下线，但历史日志的 price_source 仍可能为 catalog，徽标必须继续如实标注
+  it('still labels catalog as the price source for historical logs', () => {
+    render(<PriceSourceBadge source="catalog" />)
+    expect(screen.getByText('预设价格')).toBeTruthy()
   })
 
   it('keeps two decimals for normal prices and expands only below one cent', () => {
@@ -51,7 +57,7 @@ describe('PriceTable', () => {
             output_micros_per_million: 15000000,
             cache_read_micros_per_million: 300000,
             cache_write_micros_per_million: 3750000,
-            source: 'catalog',
+            source: 'override',
           },
           {
             model: 'gpt-4o',
@@ -67,7 +73,7 @@ describe('PriceTable', () => {
             output_micros_per_million: 2500000,
             cache_read_micros_per_million: 0,
             cache_write_micros_per_million: 0,
-            source: 'catalog',
+            source: 'default',
           },
         ]}
       />,

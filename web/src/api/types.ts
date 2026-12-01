@@ -169,7 +169,7 @@ export interface ChannelDetail {
   prices?: EffectivePrice[]
 }
 
-/** 某渠道某模型的生效价格及来源（override / default / catalog / 空表示未计价）。 */
+/** 某渠道某模型的生效价格及来源（override / default / 空表示未计价）。 */
 export interface EffectivePrice {
   model: string
   input_micros_per_million: number
@@ -177,8 +177,7 @@ export interface EffectivePrice {
   /** 缓存读写价（微美元 / 百万 token）；0 表示未设置，计费时按输入价 */
   cache_read_micros_per_million: number
   cache_write_micros_per_million: number
-  source: 'override' | 'default' | 'catalog' | ''
-  source_url?: string
+  source: 'override' | 'default' | ''
 }
 
 export interface TestResult {
@@ -285,7 +284,7 @@ export interface RequestLog {
   cost_micros: number
   cost_status: string
   cost: number
-  /** 计价来源：override / default / catalog；空表示历史日志或未计价 */
+  /** 计价来源：override / default / catalog（历史日志，内置目录已下线）；空表示历史日志或未计价 */
   price_source?: '' | 'override' | 'default' | 'catalog'
   ip: string
   user_agent: string
@@ -407,20 +406,9 @@ export interface ModelPrice {
   updated_at: string
 }
 
-export interface CatalogEntry {
-  preset_id: string
-  model: string
-  input_micros_per_million: number
-  output_micros_per_million: number
-  cache_read_micros_per_million?: number
-  cache_write_micros_per_million?: number
-  source_url: string
-}
-
 export interface UsagePrices {
   default: ModelPrice | null
   overrides: ModelPrice[]
-  catalog?: { as_of: string; note: string; entries: CatalogEntry[] }
 }
 
 /** /admin/api/logs/stats：基于全部匹配行的聚合（T75）。 */

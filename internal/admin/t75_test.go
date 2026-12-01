@@ -348,7 +348,9 @@ func readAll(t *testing.T, resp *http.Response) string {
 	return sb.String()
 }
 
-func TestPresetPriceCatalogAndApply(t *testing.T) {
+// 内置价格目录已下线：价格列表不再暴露 catalog，带 preset_id 的渠道没有覆盖与全局默认时即为未计价；
+// apply-preset 路由随功能移除。
+func TestPresetChannelPricesWithoutCatalog(t *testing.T) {
 	env := newEnv(t)
 	cookie := readyCookie(t, env)
 	code, body, _ := env.req(t, "POST", "/admin/api/channels", cookie, `{"name":"openai-main","type":"openai","preset_id":"openai","base_url":"https://api.openai.com/v1","models":["gpt-4o","gpt-4o-mini"]}`)
@@ -356,31 +358,37 @@ func TestPresetPriceCatalogAndApply(t *testing.T) {
 		t.Fatalf("create: %d %s", code, body)
 	}
 	code, body, _ = env.req(t, "GET", "/admin/api/usage/prices", cookie, "")
-	if code != http.StatusOK || !strings.Contains(body, `"catalog"`) || !strings.Contains(body, `"as_of"`) || !strings.Contains(body, `"preset_id":"openai"`) {
-		t.Fatalf("prices should expose the embedded catalog: %d %s", code, body)
+	if code != http.StatusOK {
+		t.Fatalf("prices: %d %s", code, body)
+	}
+	var prices struct {
+		Data struct {
+			Default   json.RawMessage   `json:"default"`
+			Overrides []json.RawMessage `json:"overrides"`
+			Catalog   json.RawMessage   `json:"catalog"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(body), &prices); err != nil {
+		t.Fatalf("prices body: %v %s", err, body)
+	}
+	if len(prices.Data.Catalog) != 0 || !strings.Contains(body, `"default":null`) {
+		t.Fatalf("prices must not expose catalog and default must be null: %s", body)
+	}
+	// 带 preset_id 的渠道：没有覆盖也没有全局默认 → 未计价（source 为空）
+	code, body, _ = env.req(t, "GET", "/admin/api/channels/1", cookie, "")
+	if code != http.StatusOK || !strings.Contains(body, `"source":""`) || strings.Contains(body, `"source":"catalog"`) {
+		t.Fatalf("preset channel must be unpriced without catalog: %d %s", code, body)
+	}
+	// 全局默认设置后，同一渠道按 default 来源计价
+	if code, body, _ = env.req(t, "PUT", "/admin/api/usage/prices/default", cookie, `{"input_micros_per_million":1000000,"output_micros_per_million":2000000}`); code != http.StatusOK {
+		t.Fatalf("set default: %d %s", code, body)
 	}
 	code, body, _ = env.req(t, "GET", "/admin/api/channels/1", cookie, "")
-	if code != http.StatusOK || !strings.Contains(body, `"source":"catalog"`) {
-		t.Fatalf("channel detail should expose catalog-sourced effective prices: %d %s", code, body)
+	if code != http.StatusOK || !strings.Contains(body, `"source":"default"`) {
+		t.Fatalf("preset channel should use default price: %d %s", code, body)
 	}
-	code, body, _ = env.req(t, "POST", "/admin/api/channels/1/prices/apply-preset", cookie, "")
-	if code != http.StatusOK || !strings.Contains(body, `"created":2`) {
-		t.Fatalf("apply preset: %d %s", code, body)
-	}
-	code, body, _ = env.req(t, "POST", "/admin/api/channels/1/prices/apply-preset", cookie, "")
-	if code != http.StatusOK || !strings.Contains(body, `"created":0`) {
-		t.Fatalf("apply preset twice must be idempotent: %d %s", code, body)
-	}
-	code, body, _ = env.req(t, "GET", "/admin/api/audit-logs?action=price.apply_preset", cookie, "")
-	if code != http.StatusOK || !strings.Contains(body, `"total":2`) {
-		t.Fatalf("apply preset should be audited: %d %s", code, body)
-	}
-	// 自定义渠道没有预设价格
-	code, body, _ = env.req(t, "POST", "/admin/api/channels", cookie, `{"name":"custom","type":"openai-compatible","base_url":"https://example.com/v1","models":["m"]}`)
-	if code != http.StatusOK {
-		t.Fatalf("create custom: %d %s", code, body)
-	}
-	if code, body, _ = env.req(t, "POST", "/admin/api/channels/2/prices/apply-preset", cookie, ""); code != http.StatusBadRequest {
-		t.Fatalf("custom channel apply must be rejected: %d %s", code, body)
+	// 路由随功能移除
+	if code, _, _ := env.req(t, "POST", "/admin/api/channels/1/prices/apply-preset", cookie, ""); code != http.StatusNotFound {
+		t.Fatalf("apply-preset must be gone: %d", code)
 	}
 }

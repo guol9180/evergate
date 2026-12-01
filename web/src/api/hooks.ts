@@ -12,7 +12,6 @@ import type {
   Channel,
   ChannelDetail,
   ChannelTimeouts,
-  EffectivePrice,
   ConfigImportResult,
   LogModelFacet,
   LogStats,
@@ -619,19 +618,6 @@ export function useSetDefaultPrice() {
   return useMutation({
     mutationFn: (data: PriceFields) => api<UsagePrices>('/admin/api/usage/prices/default', { method: 'PUT', body: JSON.stringify(data) }),
     onSuccess: (data) => qc.setQueryData(['usage-prices'], data),
-  })
-}
-
-/** 把预设目录价格一键写成该渠道的模型覆盖（只补缺不覆盖）。 */
-export function useApplyPresetPrice() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (channelId: number) =>
-      api<{ created: number; prices: EffectivePrice[] }>(`/admin/api/channels/${channelId}/prices/apply-preset`, { method: 'POST' }),
-    onSuccess: (data, channelId) => {
-      qc.setQueryData<ChannelDetail>(['channel', channelId], (current) => (current ? { ...current, prices: data.prices } : current))
-      void qc.invalidateQueries({ queryKey: ['usage-prices'] })
-    },
   })
 }
 

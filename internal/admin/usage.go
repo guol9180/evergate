@@ -78,21 +78,7 @@ func (a *API) getUsageReport(c *gin.Context) {
 }
 
 func (a *API) listUsagePrices(c *gin.Context) {
-	if a.opt.Usage == nil {
-		fail(c, http.StatusServiceUnavailable, "pricing_not_ready", "计价配置未初始化")
-		return
-	}
-	global, overrides, err := a.opt.Usage.List(c.Request.Context())
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "prices_query_failed", "价格查询失败")
-		return
-	}
-	asOf, note, entries, err := usage.Catalog()
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "catalog_unavailable", "内置价格目录不可用")
-		return
-	}
-	ok(c, gin.H{"default": global, "overrides": overrides, "catalog": gin.H{"as_of": asOf, "note": note, "entries": entries}})
+	a.respondUsagePrices(c)
 }
 
 func (a *API) setDefaultUsagePrice(c *gin.Context) {
@@ -182,12 +168,7 @@ func (a *API) respondUsagePrices(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "prices_query_failed", "价格查询失败")
 		return
 	}
-	asOf, note, entries, err := usage.Catalog()
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "catalog_unavailable", "内置价格目录不可用")
-		return
-	}
-	ok(c, gin.H{"default": global, "overrides": overrides, "catalog": gin.H{"as_of": asOf, "note": note, "entries": entries}})
+	ok(c, gin.H{"default": global, "overrides": overrides})
 }
 
 // parseDateParam 解析用户本地日（YYYY-MM-DD）；缺省用 fallback 所在时区的日期。
