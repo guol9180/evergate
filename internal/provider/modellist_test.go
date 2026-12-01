@@ -189,6 +189,46 @@ func TestListModelsUsesOpenCodeGoCatalogEndpoint(t *testing.T) {
 	}
 }
 
+// 多协议网关（自定义 messages_path）：目录走 OpenAI 风格 base + /models + Bearer，不能被 supports_anthropic 带到 /v1/models + x-api-key。
+func TestListModelsCustomMessagesPathUsesOpenAICatalog(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/provider/v1/models" {
+			t.Errorf("path = %q, want OpenAI-style catalog under the provider base", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if auth := r.Header.Get("Authorization"); auth != "Bearer sk-goat" {
+			t.Errorf("Authorization = %q", auth)
+		}
+		if r.Header.Get("x-api-key") != "" {
+			t.Errorf("x-api-key must not be sent to a multi-protocol gateway")
+		}
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"deepseek/deepseek-v4-flash"},{"id":"kimi/kimi-k3.1-pro"}]}`))
+	}))
+	defer server.Close()
+
+	result, err := ListModels(context.Background(), server.Client(), &store.Channel{
+		BaseURL: server.URL + "/provider/v1", SupportsAnthropic: true, SupportsResponses: true, MessagesPath: "/messages",
+	}, "sk-goat")
+	if err != nil {
+		t.Fatalf("list gateway models: %v", err)
+	}
+	if !reflect.DeepEqual(result.Models, []string{"deepseek/deepseek-v4-flash", "kimi/kimi-k3.1-pro"}) {
+		t.Fatalf("models = %#v", result.Models)
+	}
+	if result.Protocol != "openai-compatible" {
+		t.Fatalf("protocol = %q", result.Protocol)
+	}
+}
+
+// Anthropic 官方渠道（messages_path 为空）目录端点维持 /v1/models + x-api-key。
+func TestListModelsOfficialAnthropicKeepsAnthropicCatalog(t *testing.T) {
+	endpoint := ModelListEndpointFor(&store.Channel{BaseURL: "https://api.anthropic.com", SupportsAnthropic: true})
+	if endpoint.Protocol != "anthropic" || endpoint.Path != "/v1/models" {
+		t.Fatalf("endpoint = %+v", endpoint)
+	}
+}
+
 func TestListModelsParsesOpenRouterStylePricing(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

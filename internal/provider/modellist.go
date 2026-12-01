@@ -40,6 +40,16 @@ type ModelListEndpoint struct {
 // ModelListEndpointFor 按 Anthropic → Gemini → OpenAI 兼容的优先级选择端点。
 func ModelListEndpointFor(ch *store.Channel) ModelListEndpoint {
 	switch {
+	// 自定义 Messages 路径意味着第三方多协议网关（如 Command Code）：同一 base 下 Chat / Responses / Messages 并存，
+	// 模型目录统一挂在 OpenAI 风格的 base + /models，鉴权用 Bearer；Anthropic 分支的 /v1/models + x-api-key 对它们不成立。
+	case ch.MessagesPath != "":
+		return ModelListEndpoint{
+			Protocol: "openai-compatible",
+			Path:     "/models",
+			Authorize: func(req *http.Request, key string) {
+				req.Header.Set("Authorization", "Bearer "+key)
+			},
+		}
 	case ch.SupportsAnthropic:
 		return ModelListEndpoint{
 			Protocol: "anthropic",
