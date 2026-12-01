@@ -699,6 +699,10 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       supportsResponses: z.boolean(),
       supportsAnthropic: z.boolean(),
       supportsGemini: z.boolean(),
+      messagesPath: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || (/^\/[^?#]*$/.test(value) && value.length <= 128), t('channels.form.messagesPathInvalid')),
       priority: boundedInt(-1000, 1000, t('channels.form.intInvalid')),
       weight: boundedInt(1, 10000, t('channels.form.intInvalid')),
       connectSec: boundedInt(1, 300, t('channels.form.timeoutInt')).nullable(),
@@ -725,6 +729,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       supportsResponses: channel?.supports_responses ?? false,
       supportsAnthropic: channel?.supports_anthropic ?? false,
       supportsGemini: channel?.supports_gemini ?? false,
+      messagesPath: channel?.messages_path ?? '',
       priority: channel?.priority ?? 0,
       weight: channel?.weight ?? 1,
       connectSec: channel?.timeout_config?.connect_sec ?? null,
@@ -738,6 +743,8 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const presetId = watch('presetId')
   const supportsResponses = watch('supportsResponses')
   const supportsAnthropic = watch('supportsAnthropic')
+  const messagesPath = watch('messagesPath')
+  const messagesPathHint = messagesPath?.trim() || '/v1/messages'
   const supportsGemini = watch('supportsGemini')
   const models = watch('models')
   const keysText = watch('keysText')
@@ -782,6 +789,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     setValue('supportsResponses', next.supportsResponses, { shouldDirty: true })
     setValue('supportsAnthropic', next.supportsAnthropic, { shouldDirty: true })
     setValue('supportsGemini', next.supportsGemini ?? false, { shouldDirty: true })
+    setValue('messagesPath', next.messagesPath ?? '', { shouldDirty: true })
     setValue('name', next.defaultName, { shouldDirty: true })
   }
   // 切换为自定义：保留预设已填的地址与协议作为起点，解锁名称 / 协议 / 调度字段；保存时清空 preset_id
@@ -837,6 +845,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           supports_responses: values.supportsResponses,
           supports_anthropic: values.supportsAnthropic,
           supports_gemini: values.supportsGemini,
+          messages_path: values.messagesPath,
           ...(Object.keys(timeouts).length ? { timeout_config: timeouts } : {}),
         },
         {
@@ -944,7 +953,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           label="Base URL"
           hint={tf('channels.form.baseUrlHint', {
             paths: [
-              supportsAnthropic ? '/v1/messages' : '',
+              supportsAnthropic ? messagesPathHint : '',
               supportsResponses ? '/responses' : '',
               supportsGemini ? '/v1beta/models/{model}' : '',
               '/chat/completions',
@@ -996,6 +1005,15 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
               onChange={(enabled) => setValue('supportsGemini', enabled, { shouldDirty: true })}
               label={t('channels.proto.gemini.title')}
             />
+            {supportsAnthropic && (
+              <Field
+                label={t('channels.form.messagesPath')}
+                hint={t('channels.form.messagesPathHint')}
+                error={formState.errors.messagesPath?.message}
+              >
+                <Input {...register('messagesPath')} placeholder="/v1/messages" className="font-mono text-xs" />
+              </Field>
+            )}
           </div>
         )}
         {!presetMode && (

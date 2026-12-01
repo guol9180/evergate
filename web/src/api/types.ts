@@ -130,6 +130,7 @@ export interface Channel {
   supports_responses: boolean
   supports_anthropic: boolean
   supports_gemini: boolean
+  messages_path?: string
   timeout_config: ChannelTimeouts | null
   /** 上游目录同步差异（只提示，不改写 models）；checked_at 为空表示尚未同步 */
   catalog_diff?: ChannelCatalogDiff | null

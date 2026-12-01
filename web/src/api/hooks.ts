@@ -277,6 +277,7 @@ export interface ChannelSaveInput {
   supports_responses?: boolean
   supports_anthropic?: boolean
   supports_gemini?: boolean
+  messages_path?: string
   timeout_config?: ChannelTimeouts
 }
 

@@ -8,6 +8,8 @@ export interface ChannelPreset {
   supportsResponses: boolean
   supportsAnthropic: boolean
   supportsGemini?: boolean
+  // 原生 Messages 的上游路径；缺省 /v1/messages（Anthropic 官方）。第三方网关把 Messages 挂在别处时填写。
+  messagesPath?: string
   defaultName: string
   descKey: MessageKey
   warningKey?: MessageKey
@@ -49,6 +51,17 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     supportsAnthropic: false,
     defaultName: 'kimi-main',
     descKey: 'preset.kimi.desc',
+    modelsPlaceholder: 'moonshot-v1-8k\nmoonshot-v1-32k',
+  },
+  {
+    id: 'kimi-intl',
+    labelKey: 'preset.kimi-intl.label',
+    baseUrl: 'https://api.moonshot.ai/v1',
+    type: 'openai-compatible',
+    supportsResponses: true,
+    supportsAnthropic: false,
+    defaultName: 'kimi-intl',
+    descKey: 'preset.kimi-intl.desc',
     modelsPlaceholder: 'moonshot-v1-8k\nmoonshot-v1-32k',
   },
   {
@@ -109,28 +122,6 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     modelsPlaceholder: 'claude-sonnet-4-5\nclaude-opus-4-1',
   },
   {
-    id: 'deepseek-anthropic',
-    labelKey: 'preset.deepseek-anthropic.label',
-    baseUrl: 'https://api.deepseek.com/anthropic',
-    type: 'anthropic-compatible',
-    supportsResponses: false,
-    supportsAnthropic: true,
-    defaultName: 'deepseek-anthropic',
-    descKey: 'preset.deepseek-anthropic.desc',
-    modelsPlaceholder: 'deepseek-chat\ndeepseek-reasoner',
-  },
-  {
-    id: 'kimi-anthropic',
-    labelKey: 'preset.kimi-anthropic.label',
-    baseUrl: 'https://api.moonshot.ai/anthropic',
-    type: 'anthropic-compatible',
-    supportsResponses: false,
-    supportsAnthropic: true,
-    defaultName: 'kimi-anthropic',
-    descKey: 'preset.kimi-anthropic.desc',
-    modelsPlaceholder: 'kimi-k2-0905-preview',
-  },
-  {
     id: 'gemini',
     labelKey: 'preset.gemini.label',
     baseUrl: 'https://generativelanguage.googleapis.com',
@@ -141,6 +132,18 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     defaultName: 'gemini-main',
     descKey: 'preset.gemini.desc',
     modelsPlaceholder: 'gemini-2.5-pro\ngemini-2.5-flash',
+  },
+  {
+    id: 'command-code-goat',
+    labelKey: 'preset.command-code-goat.label',
+    baseUrl: 'https://api.commandcode.ai/provider/v1',
+    type: 'openai-compatible',
+    supportsResponses: true,
+    supportsAnthropic: true,
+    messagesPath: '/messages',
+    defaultName: 'command-code-goat',
+    descKey: 'preset.command-code-goat.desc',
+    modelsPlaceholder: 'deepseek/deepseek-v4-flash\nkimi/kimi-k3.1-pro',
   },
 ]
 
