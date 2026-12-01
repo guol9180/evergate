@@ -36,6 +36,7 @@
 | P5（已完成） | 内置浏览器体验审查修复与预设/价格/目录/首启：T96 单实例互斥按数据目录隔离、T88 全局布局与导航修复、T89 表单反馈与信息表达修复、T90 i18n 字典补全、T91 渠道预设/自定义分离与四协议、T92 预设模型价格、T98 全局控件尺寸与对齐统一、T93 下游模型目录接口、T94 首启管理员设置向导、T97 全页面 UI/UX 逐项验收、T99 统一反馈体系与三方原语替换、T100 登录空表单校验与提示文案、T101 概览事实条与侧栏底栏重排、T102 分段控件与下拉选择重做、T95 发布 v0.7.0 | 各卡按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint/test/build 通过；T97 矩阵全绿后才进入发版；v0.7.0 按发版检查清单发布 |
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
+| P8（进行中） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复（P1）、T141 供应商预设去重 + 接入 Command Code Goat（P2）、T142 计费模式重设计——按量 / 订阅套餐（P1，先建卡后规划） | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -76,6 +77,38 @@ P0 功能完成定义（1–10 全部通过）：
 > 来源：2026-11-27 用户确认候选组件清单（[审查报告 G 节](./docs/research/2026-11-27-全量代码质量审查.md#g-候选组件清单待用户确认)）：除第 21 项外全部采纳；设计见 [组件化替换方案](./docs/design/P7-组件化替换方案.md)。
 
 > 来源：P3 待复验任务（由 T73 拆分）。
+
+### P8 批次：v0.8.0 发版后产品调整（2026-12-01 用户反馈触发）
+
+#### T143: 设置页升级后「先正常显示再闪成渲染出错」修复（P1，用户报告缺陷）
+
+- 目标：修复真实环境从 v0.7.0 升级到 v0.8.0 后，点击设置页先正常渲染（Spinner）再被路由级错误边界替换为「这个页面渲染出错」的缺陷；定位真实异常并修复根因，而非绕过
+- 验收标准：① 在含降级链数据（`model_fallbacks` 表非空，含 ≥2 条候选的规则）的数据库上打开设置页，稳定渲染不触发错误边界；② 浏览器控制台无 `evergate ui crashed` 记录；③ 18787 开发实例构造同等数据复现后修复，UI 测试覆盖「数据后到 → RuleCard 挂载」路径；④ `npm run lint` / `npm test` / `npm run build` 通过
+- 边界：只修设置页崩溃根因；不顺带重构设置页其他卡片；不碰 8787 真实实例（只读取其现象描述与用户提供的控制台堆栈）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-01 计划 建卡：只读定位——`Settings.tsx` 本身无 effect，`isPending` 期间渲染 Spinner（对应「先正常显示」），数据到达后 `ModelFallbackCard` 经 `useFieldArray` 挂载 `RuleCard`（对应「闪错」）；嫌疑点 `ModelFallbackCard.tsx:128` 在渲染期直接修改 `ids` state 数组（`ids[i] = crypto.randomUUID()`），由 T135（fe04827）引入、v0.8.0 首次带上；开发库无降级链数据故此前验收未暴露。实施前先在 18787 构造数据复现拿到真实堆栈定罪，再改
+
+#### T141: 供应商预设去重 + 接入 Command Code Goat（P2，用户需求）
+
+- 目标：落实「一个供应商一条标准协议预设」——删除 DeepSeek / Kimi 的 Anthropic 兼容重复项，补齐 Kimi 国际站，新增 Command Code Goat；为 Goat 的 Messages 端点路径差异给渠道增加可配置 `messages_path` 与双鉴权头
+- 验收标准：① 预设下拉 11 条（含 Goat），无 `deepseek-anthropic` / `kimi-anthropic`，全仓搜索两 id 零命中（归档文档除外）；② Goat 真实验证（18787 开发实例 + 用户提供 key）：「从上游拉取」列出带厂商前缀的模型；下游 `POST /v1/chat/completions` 200；下游 `POST /v1/messages` 200 且上游 URL 为 `/provider/v1/messages`、请求头同时含 `x-api-key` 与 `Authorization: Bearer`；③ 回归：Anthropic 官方渠道 `/v1/messages` 仍走 `/v1/messages`；单测覆盖 `messagesPathOf` 空 / 自定义两分支；④ 自定义渠道勾选 Anthropic 时显示「Messages 路径」输入，非法值（不以 `/` 开头、含 `?`）400；⑤ 配置导出 / 导入含 `messages_path` 往返一致；⑥ `go test -p 1 ./...`、`go vet`、`make coverage-relay` ≥81%、web lint / test / build、`prettier --check` 通过，`make build-web` 后提交 `web/dist`
+- 边界：不调整现有预设的 Base URL / 协议 / 价格；不动 `bigmodel-coding` / `zai-coding` / `opencode-go`；不为 Goat / Kimi-intl 内置价格（订阅套餐口径归 T142）；存量 `deepseek-anthropic` / `kimi-anthropic` 渠道表单落到「自定义」、`preset_id` 保存时清空、价格走全局默认 / unpriced（用户已确认不迁移）；不发布版本
+- 阻塞项：Goat 真实验证需用户提供 GOAT 套餐 API key（可绕行：先完成代码与单测，真实验证待 key）；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-01 计划 建卡：预设最终列表 11 条 + 自定义——OpenAI / DeepSeek / Kimi（`api.moonshot.cn/v1`）/ Kimi 国际站（新增，`api.moonshot.ai/v1`）/ 智谱 BigModel / 智谱 Coding Plan / Z.ai Coding Plan / Anthropic / Gemini / OpenCode Go / Command Code Goat（新增，`api.commandcode.ai/provider/v1`，`messagesPath: '/messages'`，Responses + Messages 全开）。技术点：转发层原生 Messages 固定拼 `base + /v1/messages` 且用 `x-api-key`，Goat 为 `/provider/v1/messages` + Bearer，故新增 `Channel.MessagesPath`（空值维持原行为）并在原生 Messages 分支同时发 Bearer。价格目录删 `deepseek-anthropic` 2 条
+
+#### T142: 计费模式重设计——按量计费 / 订阅套餐（P1，用户需求，先建卡后规划）
+
+- 目标：当前成本按 token × 单价计算，对订阅套餐（智谱 Coding Plan / OpenCode Go / Command Code Goat 等「付月费 → 按 credits 扣」）没有意义（用户主要使用此类渠道，仅 DeepSeek 官方为真实按量充值）。重设计为渠道级「计费模式」：按量计费（现有 token × 单价）与订阅套餐（配置月费与套餐额度，按实际支出折算），使成本报表反映真实支出
+- 验收标准：待规划阶段细化（渠道表单「计费模式」字段、月费 / 额度配置、成本报表按模式分摊、历史数据不迁移）
+- 边界：不改变请求日志 usage 记录；不迁移历史成本数据；不删除现有按量计费路径
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-01 计划 建卡：方向已由用户确认——区分按量 / 套餐两种计费模式；月费与额度在渠道级配置（非预设内置）；与 T141 分离、预设先行。细节（字段、折算口径、报表展示）待 T141 完成后单独规划
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
