@@ -50,8 +50,8 @@ const nav: { to: string; label: MessageKey; end?: boolean; icon: typeof LayoutDa
   { to: '/', label: 'nav.dashboard', icon: LayoutDashboard, end: true },
   { to: '/channels', label: 'nav.channels', icon: Waypoints },
   { to: '/tokens', label: 'nav.tokens', icon: KeyRound },
-  { to: '/logs', label: 'nav.logs', icon: ScrollText },
   { to: '/playground', label: 'nav.playground', icon: FlaskConical },
+  { to: '/logs', label: 'nav.logs', icon: ScrollText },
   { to: '/usage', label: 'nav.usage', icon: BarChart3 },
   { to: '/settings', label: 'nav.settings', icon: Settings },
 ]
