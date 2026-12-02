@@ -1,0 +1,7 @@
+# gitleaks 按指纹忽略历史误报（格式 commit:path:rule:line）。
+# persist_test.go 的 master_key / session_secret 是 base64 的 "master-test-key" / "session-test-key" 占位值，
+# 用于验证配置写回；历史 commit 的误报只能按指纹忽略（allowlist 与行内注释对已提交内容不生效）。
+647169a2565c5ad1741bf44ec24b68b112fbb934:internal/config/persist_test.go:generic-api-key:18
+647169a2565c5ad1741bf44ec24b68b112fbb934:internal/config/persist_test.go:generic-api-key:19
+647169a2565c5ad1741bf44ec24b68b112fbb934:internal/config/persist_test.go:generic-api-key:31
+647169a2565c5ad1741bf44ec24b68b112fbb934:internal/config/persist_test.go:generic-api-key:34
