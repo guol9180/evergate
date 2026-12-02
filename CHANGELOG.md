@@ -2,6 +2,14 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.11.1
+
+- 本版本为 `v0.11.1` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest
+- 修复 Codex 调用报 `unsupported Responses tool type "tool_search"`：新版 Codex 在 Responses 请求里声明 OpenAI 内置的 `tool_search` 元工具，路由到 Chat Completions 渠道时被兜底分支拒绝。现在与「非 external 的 `web_search`」一致地跳过该元工具（被搜索的 function 工具仍逐个传给上游，模型直接调用即可），历史中的 `tool_search_call` / `tool_search_output` / `web_search_call` 记录同样跳过且不影响 `function_call` / 输出配对；`web_search` 的 `external_web_access=true` 仍显式 400
+- 发版流水线提速（v0.11.0 实测 tag → 资产就绪 17m13s）：tag 对应 commit 已有绿色 `ci.yml` 运行时跳过 release 内整套重复质量门禁（查不到则回退完整门禁）；GitHub Release 提前创建，Linux 资产与 Windows 安装器并行上传；npm registry 元数据等待改为有界 120s 且超时降级为警告（`npm publish` 与 `dist-tag add` 已成功，元数据滞后属 registry 侧；v0.11.0 的两次「假失败」均源于此）
+- 依赖升级：lucide-react 0.468 → 0.577、typescript-eslint 8.73 → 8.74、vite 6.4.5 → 6.4.6、actions/setup-node 4 → 6
+- dependabot 治理：minor + patch 按生态分组为每周一个 PR，major 仍单独开 PR；开启仓库「合并后自动删除 head 分支」
+
 ## v0.11.0
 
 - 本版本为 `v0.11.0` 正式版（新增功能 + 破坏性变更 → MINOR），发布到 npm `latest` 与 GitHub Latest；核心变化是**退役费用统计功能**并把用量页 / 概览页改造为「AI 调用用量账本」（T150）

@@ -13,12 +13,43 @@ on:
 
 permissions:
   contents: write
+  # gate-ci 需要读取 ci.yml 的运行记录（T154）
+  actions: read
 
 env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
 jobs:
+  # gate-ci 复用 main push 时已经跑过的 ci.yml：同 commit 有成功运行就跳过 release 里的整套质量门禁，
+  # 避免每次发版重复 5+ 分钟。查不到（历史 tag / CI 已过期 / API 失败）一律回退完整 quality。
+  gate-ci:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.ci.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Check ci.yml already green on this commit
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          green=$(gh run list --workflow ci.yml --commit "$sha" --status success --limit 1 --json databaseId --jq 'length' 2>/dev/null || true)
+          if [ "$green" = "1" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "ci.yml already passed on $sha; release quality checks will be skipped."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "No successful ci.yml run found for $sha; running the full release quality gate."
+          fi
+
   quality:
+    needs: gate-ci
+    # gate-ci 判定可跳过时整个 job 跳过；跳过不算失败，下游用 if 放行。
+    if: ${{ needs.gate-ci.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,8 +105,43 @@ jobs:
       - name: Check diff whitespace
         run: git diff --check
 
-  release:
+  # 先建 GitHub Release（body / prerelease 来自 CHANGELOG），让 release 与 windows-installer 可以并行上传（T154）。
+  create-release:
     needs: quality
+    if: ${{ !cancelled() && (needs.quality.result == 'success' || needs.quality.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ env.RELEASE_TAG }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Validate release tag and changelog
+        id: gate
+        run: |
+          git fetch --no-tags origin main
+          node scripts/release-gate.mjs \
+            --tag "$RELEASE_TAG" \
+            --changelog CHANGELOG.md \
+            --main-ref origin/main
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          body: ${{ steps.gate.outputs.body }}
+          generate_release_notes: false
+          prerelease: ${{ steps.gate.outputs.prerelease == 'true' }}
+          make_latest: false
+
+  release:
+    needs: create-release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -184,21 +250,23 @@ jobs:
             fi
             npm dist-tag add "$pkg@$VERSION" "$NPM_TAG" >/dev/null
           done
-          deadline=$((SECONDS + 360))
+          # publish 与 dist-tag add 已成功；registry 元数据传播慢属 npm 侧延迟，不应让整个发版失败
+          # （v0.11.0 两次假失败均源于此）。有界等待后降级为 warning。
+          deadline=$((SECONDS + 120))
           for dir in evergate-win32-x64 evergate-linux-amd64 evergate-darwin-arm64 evergate; do
             pkg=$(node -p "require('./dist-npm/$dir/package.json').name")
             while true; do
-              got=$(npm view "$pkg@$VERSION" version 2>/dev/null || true)
-              tagged=$(npm view "$pkg" "dist-tags.$NPM_TAG" 2>/dev/null || true)
+              got=$(npm view --prefer-online "$pkg@$VERSION" version 2>/dev/null || true)
+              tagged=$(npm view --prefer-online "$pkg" "dist-tags.$NPM_TAG" 2>/dev/null || true)
               if [ "$got" = "$VERSION" ] && [ "$tagged" = "$VERSION" ]; then
                 break
               fi
               if [ "$SECONDS" -ge "$deadline" ]; then
-                echo "::error::$pkg registry metadata did not settle (version=$got tag=$tagged)"
-                exit 1
+                echo "::warning::$pkg registry metadata did not settle in time (version=${got:-missing} tag=${tagged:-missing}); publish already succeeded, continuing"
+                break
               fi
               echo "waiting for $pkg registry metadata (version=$got tag=$tagged)"
-              sleep 10
+              sleep 5
             done
           done
           if [ "$NPM_TAG" = "next" ]; then
@@ -213,18 +281,14 @@ jobs:
         if: steps.npm.outputs.enabled != 'true'
         run: echo "Neither NPM_TOKEN nor NPM_TRUSTED_PUBLISHING is configured; staged npm packages were not published."
 
-      - name: Attach to Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          files: release/*
-          body: ${{ steps.gate.outputs.body }}
-          generate_release_notes: false
-          prerelease: ${{ steps.gate.outputs.prerelease == 'true' }}
-          make_latest: false
+      # Release 由 create-release 建好，这里只补 Linux 资产（windows-installer 并行补 Windows 资产）。
+      - name: Attach Linux assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" release/* --clobber
 
   windows-installer:
-    needs: release
+    needs: create-release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -302,7 +366,7 @@ jobs:
 
   macos-installer:
     if: ${{ vars.ENABLE_MACOS_INSTALLER == 'true' }}
-    needs: release
+    needs: create-release
     runs-on: macos-14
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
@@ -467,16 +531,16 @@ jobs:
             npm publish ./dist-updates --access public --tag "$npm_tag" $PROVENANCE_FLAG
           fi
           npm dist-tag add "$pkg@$version" "$npm_tag" >/dev/null
-          deadline=$((SECONDS + 360))
+          deadline=$((SECONDS + 120))
           while true; do
-            got=$(npm view "$pkg@$version" version 2>/dev/null || true)
-            tagged=$(npm view "$pkg" "dist-tags.$npm_tag" 2>/dev/null || true)
+            got=$(npm view --prefer-online "$pkg@$version" version 2>/dev/null || true)
+            tagged=$(npm view --prefer-online "$pkg" "dist-tags.$npm_tag" 2>/dev/null || true)
             if [ "$got" = "$version" ] && [ "$tagged" = "$version" ]; then
               break
             fi
             if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::$pkg registry metadata did not settle (version=$got tag=$tagged)"
-              exit 1
+              echo "::warning::$pkg registry metadata did not settle in time (version=${got:-missing} tag=${tagged:-missing}); publish already succeeded, continuing"
+              break
             fi
             echo "waiting for $pkg registry metadata (version=$got tag=$tagged)"
             sleep 5

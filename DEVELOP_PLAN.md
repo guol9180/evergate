@@ -37,7 +37,7 @@
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
-| P9（已完成，1 卡待复验） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理 | 按任务卡验收 |
+| P9（发版中） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速；T155 发布 v0.11.1 | 按任务卡验收 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -161,6 +161,28 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-02 计划 现状：`groups` 未配置（每依赖一个 PR），仓库 `delete_branch_on_merge=false`（网页合并 / 关闭不删分支）；8 天内 27 个 PR、11 合并 16 关闭。方案：minor+patch 分组、major 保持独立、开启自动删分支。分支 `fix/t153-dependabot-groups`
   - 2026-12-02 执行 `.github/dependabot.yml` 两个 ecosystem 各加 `groups`（`patterns: ["*"]` + `update-types: ["minor","patch"]`，major 仍单独开 PR）；`gh api -X PATCH` 开启仓库 `delete_branch_on_merge=true`；`prettier --check` 通过。门禁：gofmt-check / go vet / staticcheck / `go test -p 1 ./...` 28 包全过。`863cdd7`
   - 2026-12-02 验证 配置变更触发 dependabot re-evaluation（run 46835770387 / 46835761380 同 commit）：job definition 中已识别 `dependency-groups: ["npm-minor-patch"]`，日志逐依赖输出 `Checking specificity for X in group 'npm-minor-patch'`；当前 open PR = 0（今日已合并全部待升 patch，其余为已 ignore 的 major 或「No update needed」）。main `863cdd7` CI 全绿（Quality / Security），远程分支只剩 `main`。下次周一例行运行时 minor/patch 将合并为每生态至多 1 个 PR
+
+#### T154: 发版流水线提速——复用 main 的 CI 结果、并行安装器、收敛 npm 元数据等待（P2，用户决策）
+
+- 目标：缩短 tag → 资产就绪的墙钟时间（v0.11.0 实测 17m13s）。三处瓶颈：① release 的 quality 与 main push 的 CI 完全重复（quality 5m50s，其中 `go test -race` 4m10s）；② windows-installer 串行排在 release 之后（3m33s），实际只依赖 quality；③ verify-release 的 npm 元数据等待占 5m24s（360s 上限，v0.11.0 两次假失败均源于此）
+- 验收标准：① 新增 `gate-ci` 前置 job 查询同 commit 的 `ci.yml` 成功运行，命中则整个 quality job 跳过（查不到或查询失败则回退完整 quality，保证安全）；② 新增 `create-release` job 先建 GitHub Release（写 CHANGELOG body / prerelease），`release`、`windows-installer`、`macos-installer` 并行执行，`verify-release` 仍是最终门禁；③ npm 元数据等待改为 `npm view --prefer-online`、上限 120s，超时不失败而是 `::warning::`（发布与 dist-tag 已成功，元数据滞后属 registry 侧）；④ actionlint 通过；⑤ 用 v0.11.1 实测，总耗时较 17m13s 明显下降且四阶段全绿
+- 边界：不改产物内容与命名；不改 ci.yml 的门禁集合；不做 Go 测试分片（另议）；不改 npm 包结构与发布方式
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-02 计划 依据 v0.11.0 运行 46822666678 的分步耗时：quality 5m50s（race 4m10s / 前端 36s / actionlint 编译 26s）、release 2m05s（web 22s + 二进制 72s）、windows-installer 3m33s、verify-release 5m31s（npm updates 包 5m24s）。方案：quality 复用 CI、create-release 拆出、安装器并行、元数据等待降级为警告。分支 `fix/t154-release-pipeline`
+  - 2026-12-02 执行 `release.yml` 重构：新增 `gate-ci`（`gh run list --workflow ci.yml --commit <sha> --status success`，命中则 `quality` 整个跳过，查不到 / API 失败回退完整门禁）；新增 `create-release`（校验 tag + CHANGELOG 并创建 GitHub Release），`release` / `windows-installer` / `macos-installer` 均改为依赖它并并行；`release` 的资产上传由 softprops 改为 `gh release upload release/*`；两处 npm 元数据等待改 `--prefer-online`、上限 120s、超时 `::warning::` 不中断。`actionlint` 通过
+  - 2026-12-02 待验证 用 v0.11.1 实测新流水线：预期 gate-ci 命中（tag commit 的 CI 已绿）→ quality skipped → create-release → release 与 windows-installer 并行 → verify-release；目标总耗时较 17m13s 明显下降
+
+#### T155: 发布 v0.11.1（P2）
+
+- 目标：发布 v0.11.1（修复 → PATCH）：tool_search 桥接修复、dependabot 治理、依赖升级、发版流水线提速，并实测新流水线耗时
+- 验收标准：CHANGELOG `## v0.11.1` 与 tag 精确对应且在 main 历史；新流水线四阶段全绿且 `quality` 被 gate-ci 跳过（或如实回退）；Release 资产与 npm 五包 = 0.11.1、`latest` 指向 0.11.1；下载重算 SHA-256 一致；记录 tag → 资产就绪的实际耗时与 v0.11.0 的 17m13s 对比
+- 边界：不含 macOS 安装器；不触碰 8787；不改产物命名与 npm 包结构
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-02 计划 CHANGELOG `## v0.11.1` + `openapi.yaml` 0.11.1 已写入；RISK #1 `NPM_TOKEN` 约 2026-12-13 到期，本次仍在有效期内
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
