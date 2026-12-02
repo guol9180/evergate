@@ -37,7 +37,7 @@
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
-| P9（发版中） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排） | 按任务卡验收 |
+| P9（已完成，1 卡待复验） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理 | 按任务卡验收 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -127,15 +127,28 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-02 验证 全新安装（npm `@heguoliang/evergate-win32-x64@0.11.0`，临时目录 + 端口 18789，`EVERGATE_INITIAL_ADMIN_PASSWORD` 自动建管理员故 setup_required=false 为预期）：`current_version=v0.11.0`；`/usage/prices` ×2 与 `apply-preset` 路由 404；渠道详情无 `billing_mode` / `prices`；`usage/report` 无 `cost_*` / `priced_requests` / `subscription` 且含 `no_usage_requests`；`logs/stats` 含 `tokens_in / tokens_out`。dist 产物：含「用量统计」不含「用量成本」、无 `/admin/api/usage/prices` 调用、无 `cost_micros` / `billing_mode`；nav 数组顺序 `dashboard → channels → tokens → playground → logs → usage → settings`（i18n 字典里的键顺序与菜单无关）。11 项 PASS，3 项脚本时序假设错误（非产品问题）。临时实例已停，8787 未触碰
   - 2026-12-02 关卡 代码已发布，拆出 T151v 真实升级复验
 
-#### T151v: 复验 v0.10.0 → v0.11.0 真实旧→新升级（P3，待人工复验）
+#### T151v: 复验 v0.10.0 → v0.11.0 真实旧→新升级（P3，用户已复验）
 
 - 目标：补齐 T151 剩余的人工复验项（发版清单第 4 节）
 - 验收标准：在 8787 已安装的 v0.10.0 实例上通过管理台触发更新到 v0.11.0，经历下载 / 校验 / 安装 / 重启四阶段；配置、数据库、自启动选择保留；升级后：侧栏顺序为「概览 → 渠道 → 令牌 → 调试台 → 日志 → 用量统计 → 设置」、用量页无任何金额、概览「今日 Token」有数、日志详情无成本列
 - 边界：只复验升级链路与 T150 / 菜单现象；发现缺陷另建修复卡
-- 阻塞项：需用户在 8787 真实实例上手动操作；类型：待复验；重启条件：用户有空执行；复查日期 2026-12-15
-- 状态：planned
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
 - 进度：
   - 2026-12-02 计划 由 T151 拆出
+  - 2026-12-02 验证 用户 2026-12-02 确认 8787 已完成 v0.10.0 → v0.11.0 升级并正常验收，关卡
+#### T152: Codex 的 `tool_search` 内置工具桥接 400 修复 + 远程分支清理（P1，用户报告）
+
+- 目标：① Codex 调用 `/v1/responses` 报 `unsupported Responses tool type "tool_search"`——新版 Codex 在 tools 里声明 OpenAI 内置的 Tool Search 元工具，R→CC 桥接只认 function / namespace / custom / web_search，其他类型直接 400；② 远程仓库 5 条 dependabot 分支（#22–#25）逐一判定合并 / 关闭并补 ignore，杜绝反复开 PR
+- 验收标准：① 请求 tools 含 `tool_search` + function 工具、路由到 Chat 渠道时 200，上游收到 function 工具、不含 `tool_search`；历史含 `tool_search_call` 时不报错且 function_call / output 配对不变；`web_search` 的 external 变体仍 400；② 远程只剩 `main`；`dependabot.yml` 对 `eslint` major 与 `@vitejs/plugin-react` major 加 ignore；合并的两个 PR 在 rebase 后 CI 绿
+- 边界：不实现 tool_search 的真实搜索语义（Chat 中间格式没有对应形态，丢弃是可接受降级）；不为 eslint 10 / vite 7+ 做人工迁移（另建卡）；不改 Codex 侧配置
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-02 定位 产生原因：Codex 新版 Responses 请求声明 `{"type":"tool_search"}`（OpenAI 内置 Tool Search，让模型在大量工具中按语义搜索）；EverGate `appendResponsesToolsToChat` 的 `default` 分支对未知工具类型 400。只在路由到**不支持原生 Responses 的渠道**（走 R→CC 桥接）时触发；`supports_responses=true` 的渠道原样透传不会报错。处置：与「非 external 的 web_search」同款——`tool_search` 静默跳过（被搜索的 function 工具仍在 tools 里逐个传上游，模型直接调用，只是失去「搜索」元能力）；历史 items 的 `tool_search_call` / `tool_search_output` / `web_search_call` 同样跳过，`function_call` / `function_call_output` 仍按 call_id 配对；`web_search` 的 `external_web_access=true` 保持 400 不变
+  - 2026-12-02 执行 `responses.go` 两处 case 扩展；测试 `t152_tool_search_test.go`（`TestResponsesToolSearchBridgedAsDropped`：tools 含 tool_search + read_file → 200、上游 tools[0].Function.Name = read_file、body 不含 tool_search；历史含 tool_search_call + function_call + output → calls=1 / results=1；`TestResponsesExternalWebSearchStillRejected`：external web_search 仍 400 且上游零命中）。relay 全过、覆盖率 83%。约束文档「Responses 工具与 namespace」补内置工具处置一条
+  - 2026-12-02 执行 远程分支清理（5 条 dependabot，全部自动创建，无人工分支）：**#24 typescript-eslint 8.73→8.74（patch）与 #23 lucide-react 0.468→0.577 合并**——先 `@dependabot rebase` 到含 T148 / T150 的 main 重跑 CI，本地 checkout 验证 lucide 跳 109 个 0.x 版本：tsc 0 / eslint 0 / build ✓ / UI 150/150，图标名无破坏性变更；CI 绿后 squash 合并、分支自动删除。**#22 eslint 9→10 关闭**：`eslint-plugin-jsx-a11y@6.10.2` peer 不接受 eslint 10（ERESOLVE），需等插件跟进。**#25 @vitejs/plugin-react 4→6 关闭**：要求 vite 7+，当前 vite 6（vite 8 已按 T146 压制），需与 vite 一起人工迁移。`dependabot.yml` 补 `eslint` / `@vitejs/plugin-react` 的 major ignore（T146 的 ignore 清单漏了 `eslint` 本身；lucide-react 的 `semver-major` ignore 对 0.x 无效，故 #23 是 dependabot 重新开的）。远程现只剩 `main`
+
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`

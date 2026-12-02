@@ -328,6 +328,9 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 			assistantWithTools = -1
 		case "additional_tools", "configuration_update":
 			// 已在 parseResponsesInput / tools registry 阶段处理。
+		case "tool_search_call", "tool_search_output", "web_search_call":
+			// OpenAI 内置工具（Tool Search / Web Search）的调用记录：Chat 中间格式没有对应形态，
+			// 丢弃即可——function 工具自身的调用与结果仍由下面的分支按 call_id 配对。
 		case "function_call":
 			name := registry.UpstreamName(item.Namespace, item.Name, false)
 			appendToolCall(&messages, &assistantWithTools, item.CallID, name, item.Arguments)
@@ -493,7 +496,10 @@ func appendResponsesToolsToChat(out *[]chatTool, tools []responsesTool, namespac
 			if err := appendResponsesToolsToChat(out, tool.Tools, nestedNamespace, registry); err != nil {
 				return err
 			}
-		case "web_search":
+		case "web_search", "tool_search":
+			// OpenAI 内置工具：Chat Completions 没有对应形态。web_search 的 external 变体会让模型
+			// 真的去抓网页，静默丢弃会改变语义，必须显式拒绝；其余只是让模型「搜索 / 联网」的元工具，
+			// 丢弃后 function 工具仍逐个传给上游，模型直接调用即可，属于可接受的降级。
 			if tool.External != nil && *tool.External {
 				return fmt.Errorf("responses web_search tool is not supported by Chat Completions upstreams")
 			}

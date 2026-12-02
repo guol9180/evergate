@@ -28,3 +28,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@eslint/js"
         update-types: ["version-update:semver-major"]
+      # eslint 10 需等 eslint-plugin-jsx-a11y 放开 peer（2026-12-02 ERESOLVE）；plugin-react 6 要求 vite 7+，
+      # 与 vite 8 一起另建卡人工迁移
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@vitejs/plugin-react"
+        update-types: ["version-update:semver-major"]
