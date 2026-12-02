@@ -24,7 +24,6 @@ import (
 	"evergate/internal/settings"
 	"evergate/internal/store"
 	"evergate/internal/update"
-	"evergate/internal/usage"
 )
 
 // Options 管理 API 装配依赖。
@@ -41,7 +40,6 @@ type Options struct {
 	Update          *update.Checker
 	Settings        *settings.Manager
 	Health          *health.Prober
-	Usage           *usage.Manager
 	SelfUpdate      *selfupdate.Manager
 	ConfigPath      string
 	DataDir         string
@@ -122,10 +120,6 @@ func (a *API) RegisterRoutes(r gin.IRouter) {
 	session.GET("/model-fallbacks", a.listModelFallbacks)
 	session.PUT("/model-fallbacks", a.replaceModelFallbacks)
 	session.GET("/usage/report", a.getUsageReport)
-	session.GET("/usage/prices", a.listUsagePrices)
-	session.PUT("/usage/prices/default", a.setDefaultUsagePrice)
-	session.POST("/usage/prices/overrides", a.upsertUsagePriceOverride)
-	session.DELETE("/usage/prices/overrides/:id", a.deleteUsagePriceOverride)
 	session.GET("/channels", a.listChannels)
 	session.GET("/model-catalog", a.modelCatalog)
 	session.POST("/channels", a.createChannel)
@@ -201,7 +195,6 @@ type channelDTO struct {
 	SupportsResponses   bool                  `json:"supports_responses"`
 	SupportsAnthropic   bool                  `json:"supports_anthropic"`
 	SupportsGemini      bool                  `json:"supports_gemini"`
-	BillingMode         string                `json:"billing_mode"`
 	MessagesPath        string                `json:"messages_path"`
 	Timeouts            store.ChannelTimeouts `json:"timeout_config"`
 	// CatalogDiff 是最近一次上游目录同步的差异提示（只提示，不改写模型列表）。
@@ -224,15 +217,12 @@ type channelReq struct {
 	SupportsAnthropic *bool                 `json:"supports_anthropic"`
 	SupportsGemini    *bool                 `json:"supports_gemini"`
 	MessagesPath      *string               `json:"messages_path"`
-	BillingMode       *string               `json:"billing_mode"`
 	Timeouts          store.ChannelTimeouts `json:"timeout_config"`
 }
 
 type modelPreviewItem struct {
 	PublicModel   string `json:"public_model"`
 	UpstreamModel string `json:"upstream_model"`
-	// 上游目录若带 OpenRouter 风格 pricing，则给出微美元 / 百万 token，便于一键写入价格覆盖
-	PriceMicros *provider.ModelPriceHint `json:"price_micros,omitempty"`
 }
 
 type catalogChannelRef struct {

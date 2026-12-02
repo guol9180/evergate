@@ -19,7 +19,7 @@ func secondAPI(t *testing.T, env *testEnv, configure func(*Options)) *testEnv {
 	t.Helper()
 	opts := Options{
 		DB: env.db, MasterKey: env.master, Pool: env.pool, Session: NewSessionManager("test-secret", time.Hour),
-		Settings: env.setting, Usage: env.usage,
+		Settings:   env.setting,
 		ConfigPath: filepath.Join(t.TempDir(), "evergate.yml"), DBPath: env.dbPath,
 		DataDir: filepath.Join(t.TempDir(), "data"), ConfigSource: "default",
 		Playground: func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"stub": true}}) },
@@ -33,7 +33,7 @@ func secondAPI(t *testing.T, env *testEnv, configure func(*Options)) *testEnv {
 	api.RegisterRoutes(engine)
 	gw := httptest.NewServer(engine)
 	t.Cleanup(gw.Close)
-	return &testEnv{engine: engine, db: env.db, dbPath: env.dbPath, gw: gw, pool: env.pool, setting: env.setting, usage: env.usage, master: env.master}
+	return &testEnv{engine: engine, db: env.db, dbPath: env.dbPath, gw: gw, pool: env.pool, setting: env.setting, master: env.master}
 }
 
 func sessionCookie(t *testing.T, resp *http.Response) string {

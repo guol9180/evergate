@@ -36,34 +36,23 @@ func (q ReportQuery) DayBounds() (time.Time, time.Time, error) {
 }
 
 type ReportTotals struct {
-	Requests             int64   `json:"requests"`
-	Success              int64   `json:"success"`
-	TokensIn             int64   `json:"tokens_in"`
-	TokensOut            int64   `json:"tokens_out"`
-	CacheReadTokens      int64   `json:"cache_read_tokens"`
-	CostMicros           int64   `json:"cost_micros"`
-	Cost                 float64 `json:"cost"`
-	PricedRequests       int64   `json:"priced_requests"`
-	UnpricedRequests     int64   `json:"unpriced_requests"`
-	NoUsageRequests      int64   `json:"no_usage_requests"`
-	SubscriptionRequests int64   `json:"subscription_requests"`
-	UnknownCostRequests  int64   `json:"unknown_cost_requests"`
+	Requests        int64 `json:"requests"`
+	Success         int64 `json:"success"`
+	TokensIn        int64 `json:"tokens_in"`
+	TokensOut       int64 `json:"tokens_out"`
+	CacheReadTokens int64 `json:"cache_read_tokens"`
+	// NoUsageRequests 是成功但上游未返回 usage 的请求数；Token 总量含这部分时不可信，前端据此提示。
+	NoUsageRequests int64 `json:"no_usage_requests"`
 }
 
 type DailyPoint struct {
-	Date            string  `json:"hour"` // UTC 小时起点（RFC3339），前端按本地日分桶
-	Requests        int64   `json:"requests"`
-	Success         int64   `json:"success"`
-	TokensIn        int64   `json:"tokens_in"`
-	TokensOut       int64   `json:"tokens_out"`
-	CacheReadTokens int64   `json:"cache_read_tokens"`
-	CostMicros      int64   `json:"cost_micros"`
-	Cost            float64 `json:"cost"`
-	Priced          int64   `json:"priced_requests"`
-	Unpriced        int64   `json:"unpriced_requests"`
-	NoUsage         int64   `json:"no_usage_requests"`
-	Subscription    int64   `json:"subscription_requests"`
-	Unknown         int64   `json:"unknown_cost_requests"`
+	Date            string `json:"hour"` // UTC 小时起点（RFC3339），前端按本地日分桶
+	Requests        int64  `json:"requests"`
+	Success         int64  `json:"success"`
+	TokensIn        int64  `json:"tokens_in"`
+	TokensOut       int64  `json:"tokens_out"`
+	CacheReadTokens int64  `json:"cache_read_tokens"`
+	NoUsage         int64  `json:"no_usage_requests"`
 	// FirstTokenAvgMS 是该小时成功请求的首 token 平均延迟（毫秒），无样本时为 nil。
 	FirstTokenAvgMS *float64 `json:"first_token_avg_ms,omitempty"`
 	// FirstTokenSamples 是该小时参与首 token 均值的样本数，供前端按本地日加权平均。
@@ -71,21 +60,15 @@ type DailyPoint struct {
 }
 
 type DimensionRow struct {
-	ID                   int64   `json:"id"`
-	Name                 string  `json:"name"`
-	NameKind             string  `json:"name_kind,omitempty"` // synthetic: unattributed（未命中渠道）/ playground（无令牌）/ deleted（已删除）
-	Requests             int64   `json:"requests"`
-	Success              int64   `json:"success"`
-	TokensIn             int64   `json:"tokens_in"`
-	TokensOut            int64   `json:"tokens_out"`
-	CacheReadTokens      int64   `json:"cache_read_tokens"`
-	CostMicros           int64   `json:"cost_micros"`
-	Cost                 float64 `json:"cost"`
-	PricedRequests       int64   `json:"priced_requests"`
-	UnpricedRequests     int64   `json:"unpriced_requests"`
-	NoUsageRequests      int64   `json:"no_usage_requests"`
-	SubscriptionRequests int64   `json:"subscription_requests"`
-	UnknownCostRequests  int64   `json:"unknown_cost_requests"`
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	NameKind        string `json:"name_kind,omitempty"` // synthetic: unattributed（未命中渠道）/ playground（无令牌）/ deleted（已删除）
+	Requests        int64  `json:"requests"`
+	Success         int64  `json:"success"`
+	TokensIn        int64  `json:"tokens_in"`
+	TokensOut       int64  `json:"tokens_out"`
+	CacheReadTokens int64  `json:"cache_read_tokens"`
+	NoUsageRequests int64  `json:"no_usage_requests"`
 	// 首 token 延迟（毫秒）来自仍保留的请求日志；日志已按保留策略清理时为 nil。
 	FirstTokenAvgMS   *float64 `json:"first_token_avg_ms,omitempty"`
 	FirstTokenP50MS   *int64   `json:"first_token_p50_ms,omitempty"`
@@ -100,27 +83,19 @@ type Report struct {
 	TopChannels []DimensionRow `json:"top_channels"`
 	TopModels   []DimensionRow `json:"top_models"`
 	TopTokens   []DimensionRow `json:"top_tokens"`
-	// SubscriptionRows 是区间内有套餐请求的渠道（不限条数），只带 token 用量，供用量页「订阅套餐用量」表使用；
-	// 与 TopChannels 分开是因为后者按请求数截断前 10，套餐渠道可能落在外面。
-	SubscriptionRows []DimensionRow `json:"subscription_rows"`
 }
 
 type reportAggregate struct {
-	ChannelID            int64  `gorm:"column:channel_id"`
-	Model                string `gorm:"column:model"`
-	TokenID              int64  `gorm:"column:token_id"`
-	Date                 string `gorm:"column:day"`
-	Requests             int64  `gorm:"column:requests"`
-	Success              int64  `gorm:"column:success"`
-	TokensIn             int64  `gorm:"column:tokens_in"`
-	TokensOut            int64  `gorm:"column:tokens_out"`
-	CacheReadTokens      int64  `gorm:"column:cache_read_tokens"`
-	CostMicros           int64  `gorm:"column:cost_micros"`
-	PricedRequests       int64  `gorm:"column:priced_requests"`
-	UnpricedRequests     int64  `gorm:"column:unpriced_requests"`
-	NoUsageRequests      int64  `gorm:"column:no_usage_requests"`
-	SubscriptionRequests int64  `gorm:"column:subscription_requests"`
-	UnknownCostRequests  int64  `gorm:"column:unknown_cost_requests"`
+	ChannelID       int64  `gorm:"column:channel_id"`
+	Model           string `gorm:"column:model"`
+	TokenID         int64  `gorm:"column:token_id"`
+	Date            string `gorm:"column:day"`
+	Requests        int64  `gorm:"column:requests"`
+	Success         int64  `gorm:"column:success"`
+	TokensIn        int64  `gorm:"column:tokens_in"`
+	TokensOut       int64  `gorm:"column:tokens_out"`
+	CacheReadTokens int64  `gorm:"column:cache_read_tokens"`
+	NoUsageRequests int64  `gorm:"column:no_usage_requests"`
 }
 
 func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
@@ -143,7 +118,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 		return db
 	}
 
-	// 总量与计价计数一次查询取回：同一份 WHERE 不必扫两遍
+	// 总量与 usage 完整性计数一次查询取回：同一份 WHERE 不必扫两遍
 	var totals reportAggregate
 	if err := filter(db.Model(&store.UsageDaily{})).
 		Select(`
@@ -152,12 +127,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 			COALESCE(SUM(tokens_in), 0) AS tokens_in,
 			COALESCE(SUM(tokens_out), 0) AS tokens_out,
 			COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,
-			COALESCE(SUM(cost_micros), 0) AS cost_micros,
-			COALESCE(SUM(priced_requests), 0) AS priced_requests,
-			COALESCE(SUM(unpriced_requests), 0) AS unpriced_requests,
-			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests,
-			COALESCE(SUM(subscription_requests), 0) AS subscription_requests,
-			COALESCE(SUM(unknown_cost_requests), 0) AS unknown_cost_requests
+			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests
 		`).Scan(&totals).Error; err != nil {
 		return report, err
 	}
@@ -165,10 +135,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 		Requests: totals.Requests, Success: totals.Success,
 		TokensIn: totals.TokensIn, TokensOut: totals.TokensOut,
 		CacheReadTokens: totals.CacheReadTokens,
-		CostMicros:      totals.CostMicros, Cost: float64(totals.CostMicros) / 1_000_000,
-		PricedRequests: totals.PricedRequests, UnpricedRequests: totals.UnpricedRequests,
-		NoUsageRequests: totals.NoUsageRequests, SubscriptionRequests: totals.SubscriptionRequests,
-		UnknownCostRequests: totals.UnknownCostRequests,
+		NoUsageRequests: totals.NoUsageRequests,
 	}
 
 	// 按 UTC 小时分组返回，由前端按本地日分桶（每日一条），避免服务端猜测用户时区
@@ -181,12 +148,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 			COALESCE(SUM(tokens_in), 0) AS tokens_in,
 			COALESCE(SUM(tokens_out), 0) AS tokens_out,
 			COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,
-			COALESCE(SUM(cost_micros), 0) AS cost_micros,
-			COALESCE(SUM(priced_requests), 0) AS priced_requests,
-			COALESCE(SUM(unpriced_requests), 0) AS unpriced_requests,
-			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests,
-			COALESCE(SUM(subscription_requests), 0) AS subscription_requests,
-			COALESCE(SUM(unknown_cost_requests), 0) AS unknown_cost_requests
+			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests
 		`).Group("day").Order("day asc").Scan(&daily).Error; err != nil {
 		return report, err
 	}
@@ -196,9 +158,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 			Date: row.Date, Requests: row.Requests, Success: row.Success,
 			TokensIn: row.TokensIn, TokensOut: row.TokensOut,
 			CacheReadTokens: row.CacheReadTokens,
-			CostMicros:      row.CostMicros, Cost: float64(row.CostMicros) / 1_000_000,
-			Priced: row.PricedRequests, Unpriced: row.UnpricedRequests,
-			NoUsage: row.NoUsageRequests, Subscription: row.SubscriptionRequests, Unknown: row.UnknownCostRequests,
+			NoUsage:         row.NoUsageRequests,
 		})
 	}
 
@@ -219,15 +179,6 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 	report.TopModels = modelRows
 	fillDimensionNames(db, report.TopChannels, &store.Channel{})
 	fillDimensionNames(db, report.TopTokens, &store.Token{})
-	subscriptionFilter := func(db *gorm.DB) *gorm.DB {
-		return filter(db).Where("subscription_requests > 0")
-	}
-	subscriptionRows, err := dimensionRows(subscriptionFilter, db, "channel_id", 0)
-	if err != nil {
-		return report, err
-	}
-	report.SubscriptionRows = subscriptionRows
-	fillDimensionNames(db, report.SubscriptionRows, &store.Channel{})
 	// 首 token 延迟不能从聚合表求和推导（P50 需要原始值），按同一筛选扫 request_logs：
 	// 按模型 / 渠道给出均值与最近秩 P50，按小时给出均值供趋势图切换指标。
 	if err := attachLatency(db, start, endExclusive, q, &report); err != nil {
@@ -236,7 +187,7 @@ func BuildReport(db *gorm.DB, q ReportQuery) (Report, error) {
 	return report, nil
 }
 
-// dimensionRows 按列聚合；limit 为 0 表示不截断（套餐渠道数量有限，需全部列出）。
+// dimensionRows 按列聚合，按请求数取前 limit 条。
 func dimensionRows(filter func(*gorm.DB) *gorm.DB, db *gorm.DB, column string, limit int) ([]DimensionRow, error) {
 	var aggregates []reportAggregate
 	query := filter(db.Model(&store.UsageDaily{})).
@@ -246,17 +197,10 @@ func dimensionRows(filter func(*gorm.DB) *gorm.DB, db *gorm.DB, column string, l
 			COALESCE(SUM(tokens_in), 0) AS tokens_in,
 			COALESCE(SUM(tokens_out), 0) AS tokens_out,
 			COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,
-			COALESCE(SUM(cost_micros), 0) AS cost_micros,
-			COALESCE(SUM(priced_requests), 0) AS priced_requests,
-			COALESCE(SUM(unpriced_requests), 0) AS unpriced_requests,
-			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests,
-			COALESCE(SUM(subscription_requests), 0) AS subscription_requests,
-			COALESCE(SUM(unknown_cost_requests), 0) AS unknown_cost_requests`).
+			COALESCE(SUM(no_usage_requests), 0) AS no_usage_requests`).
 		Group(column).
-		Order("requests DESC, cost_micros DESC")
-	if limit > 0 {
-		query = query.Limit(limit)
-	}
+		Order("requests DESC").
+		Limit(limit)
 	if err := query.Scan(&aggregates).Error; err != nil {
 		return nil, err
 	}
@@ -289,10 +233,7 @@ func dimensionRows(filter func(*gorm.DB) *gorm.DB, db *gorm.DB, column string, l
 			NameKind: nameKind,
 			TokensIn: row.TokensIn, TokensOut: row.TokensOut,
 			CacheReadTokens: row.CacheReadTokens,
-			CostMicros:      row.CostMicros, Cost: float64(row.CostMicros) / 1_000_000,
-			PricedRequests: row.PricedRequests, UnpricedRequests: row.UnpricedRequests,
-			NoUsageRequests: row.NoUsageRequests, SubscriptionRequests: row.SubscriptionRequests,
-			UnknownCostRequests: row.UnknownCostRequests,
+			NoUsageRequests: row.NoUsageRequests,
 		})
 	}
 	return rows, nil

@@ -33,7 +33,6 @@ import (
 	"evergate/internal/settings"
 	"evergate/internal/store"
 	"evergate/internal/telemetry"
-	"evergate/internal/usage"
 )
 
 const maxRelayRequestBody = 16 << 20
@@ -55,7 +54,6 @@ type Options struct {
 	Now       func() time.Time
 	LogWriter *LogWriter // 可为 nil（测试中不落日志）
 	Settings  *settings.Manager
-	Usage     *usage.Manager
 	Affinity  *affinity.Table   // 可为 nil：New 时创建默认进程内亲和表
 	Metrics   *metrics.Registry // 可为 nil：New 时创建默认注册表
 	Tracer    *telemetry.Tracer // 可为 nil：禁用链路导出
@@ -157,12 +155,11 @@ type hitRecord struct {
 	cacheWriteTokens int64
 	reasoningTokens  int64
 	usageSeen        bool
-	subscription     bool
 }
 
-// billableTokens 命中记录 → 可计费用量；额度扣减与成本共用同一口径（输入侧含缓存读写）。
-func (h *hitRecord) billableTokens() usage.Tokens {
-	return usage.Tokens{Input: h.promptTokens, CacheRead: h.cachedTokens, CacheWrite: h.cacheWriteTokens, Output: h.completionTokens}
+// billableTokens 命中记录 → 可计费用量（输入侧含缓存读写），供令牌额度扣减。
+func (h *hitRecord) billableTokens() (input, output int64) {
+	return h.promptTokens, h.completionTokens
 }
 
 // HandleChatCompletions 处理 POST /v1/chat/completions（含 stream:true SSE）。
@@ -401,7 +398,6 @@ func (r *Relay) finishRequest(c *gin.Context, start time.Time, hit *hitRecord, t
 	}
 	tokenID, tokenName := tokenFromContext(c)
 	total := r.opt.Now().Sub(start)
-	costMicros, costStatus, priceSource := r.requestCost(status, hit)
 	r.opt.LogWriter.Submit(&store.RequestLog{
 		TokenID: tokenID, TokenName: tokenName,
 		Source:    requestSource(c),
@@ -415,8 +411,7 @@ func (r *Relay) finishRequest(c *gin.Context, start time.Time, hit *hitRecord, t
 		PromptTokens: hit.promptTokens, CompletionTokens: hit.completionTokens,
 		TotalTokens: hit.totalTokens, CachedTokens: hit.cachedTokens, CacheWriteTokens: hit.cacheWriteTokens,
 		ReasoningTokens: hit.reasoningTokens,
-		CostMicros:      costMicros, Cost: float64(costMicros) / 1_000_000, CostStatus: costStatus, PriceSource: priceSource,
-		IP: c.ClientIP(), UserAgent: c.Request.UserAgent(),
+		IP:              c.ClientIP(), UserAgent: c.Request.UserAgent(),
 		ConfigOverride: configSummaryFromContext(c),
 	})
 }
@@ -500,27 +495,6 @@ func (r *Relay) updateAffinity(c *gin.Context, hit *hitRecord, status int, errTy
 	}
 }
 
-// requestCost 返回微美元成本、成本状态与价格来源（override / default / catalog）。
-func (r *Relay) requestCost(status int, hit *hitRecord) (int64, string, string) {
-	if status < http.StatusOK || status >= http.StatusBadRequest || hit == nil {
-		return 0, "", ""
-	}
-	if !hit.usageSeen || hit.promptTokens+hit.completionTokens <= 0 {
-		return 0, usage.CostStatusNoUsage, ""
-	}
-	if r.opt.Usage == nil {
-		return 0, usage.CostStatusUnpriced, ""
-	}
-	if hit.subscription {
-		return 0, usage.CostStatusSubscription, ""
-	}
-	costMicros, source := r.opt.Usage.CalculateWithSource(hit.channelID, hit.upstreamModel, hit.billableTokens())
-	if source == "" {
-		return 0, usage.CostStatusUnpriced, ""
-	}
-	return costMicros, usage.CostStatusPriced, source
-}
-
 // enforceTokenGovernance 在调用上游前执行模型白名单与额度预检。
 // TokenAuth 已负责身份、停用、过期与 IP 白名单；这里需要请求体中的 model。
 // 额度预检只看鉴权快照，不逐请求回查 used_quota：并发下快照可能略旧，
@@ -563,9 +537,9 @@ func (r *Relay) settleTokenUsage(c *gin.Context, hit *hitRecord) (string, string
 	if err := c.Request.Context().Err(); err != nil {
 		return "client_disconnected_no_usage_charge", "client disconnected before settlement; quota not charged"
 	}
-	// 额度按输入 + 输出 token 计，输入侧含缓存读写，与成本口径同源。
-	tokens := hit.billableTokens()
-	charged := tokens.Input + tokens.Output
+	// 额度按输入 + 输出 token 计，输入侧含缓存读写。
+	input, output := hit.billableTokens()
+	charged := input + output
 	if charged <= 0 {
 		if !hit.usageSeen {
 			return "usage_missing", "upstream success response did not include usage; quota not charged"
@@ -974,7 +948,6 @@ func (r *Relay) recordHit(c *gin.Context, hit *hitRecord, ch *store.Channel, key
 	hit.keyID = key.ID
 	hit.upstreamModel = upstreamModel
 	hit.firstTokenMS = firstTokenLatency.Milliseconds()
-	hit.subscription = ch.IsSubscription()
 	if r.opt.Metrics != nil {
 		r.opt.Metrics.FirstToken.Observe(firstTokenLatency.Seconds(), protocolLabel(c))
 	}

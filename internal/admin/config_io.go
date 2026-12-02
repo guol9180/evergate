@@ -16,7 +16,6 @@ import (
 
 	"evergate/internal/settings"
 	"evergate/internal/store"
-	"evergate/internal/usage"
 )
 
 // configExportVersion 导出文件结构版本；导入端据此拒绝未知版本。
@@ -37,7 +36,6 @@ type configChannelEntry struct {
 	SupportsAnthropic bool                  `json:"supports_anthropic"`
 	SupportsGemini    bool                  `json:"supports_gemini"`
 	MessagesPath      string                `json:"messages_path"`
-	BillingMode       string                `json:"billing_mode"`
 	Timeouts          store.ChannelTimeouts `json:"timeout_config"`
 }
 
@@ -47,25 +45,6 @@ type configFallbackEntry struct {
 	Fallbacks       []string `json:"fallbacks"`
 }
 
-// configPriceEntry 价格覆盖；ChannelName 用于跨实例重映射（id 不稳定）。
-type configPriceEntry struct {
-	ChannelName            string `json:"channel_name"`
-	Model                  string `json:"model"`
-	InputMicrosPerMillion  int64  `json:"input_micros_per_million"`
-	OutputMicrosPerMillion int64  `json:"output_micros_per_million"`
-	// 缓存价仅在导出时已设置才出现；旧版本导出文件没有这两项，导入时不触碰目标实例的现有值。
-	CacheReadMicrosPerMillion  *int64 `json:"cache_read_micros_per_million,omitempty"`
-	CacheWriteMicrosPerMillion *int64 `json:"cache_write_micros_per_million,omitempty"`
-}
-
-func (e configPriceEntry) priceInput() usage.PriceInput {
-	return usage.PriceInput{
-		Input: e.InputMicrosPerMillion, Output: e.OutputMicrosPerMillion,
-		CacheRead: e.CacheReadMicrosPerMillion, CacheWrite: e.CacheWriteMicrosPerMillion,
-	}
-}
-
-// configTokenEntry 令牌治理字段；KeyHash 永不导出，导入的令牌需用户重新创建明文。
 type configTokenEntry struct {
 	Name            string   `json:"name"`
 	Enabled         bool     `json:"enabled"`
@@ -85,8 +64,6 @@ type configExport struct {
 	Channels       []configChannelEntry  `json:"channels"`
 	ModelFallbacks []configFallbackEntry `json:"model_fallbacks"`
 	Settings       *settings.Values      `json:"settings"`
-	PriceDefault   *configPriceEntry     `json:"price_default"`
-	PriceOverrides []configPriceEntry    `json:"price_overrides"`
 	Tokens         []configTokenEntry    `json:"tokens"`
 	Note           string                `json:"note"`
 }
@@ -118,11 +95,6 @@ func (a *API) exportConfig(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "fallbacks_query_failed", "查询降级链失败")
 		return
 	}
-	var prices []*store.ModelPrice
-	if err := a.opt.DB.Order("channel_id asc, model asc").Find(&prices).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "prices_query_failed", "查询价格失败")
-		return
-	}
 	var tokens []*store.Token
 	if err := a.opt.DB.Order("id asc").Find(&tokens).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "tokens_query_failed", "查询令牌失败")
@@ -133,7 +105,6 @@ func (a *API) exportConfig(c *gin.Context) {
 		Version: configExportVersion, ExportedAt: a.now().UTC().Format("2006-01-02T15:04:05Z"),
 		Channels:       make([]configChannelEntry, 0, len(channels)),
 		ModelFallbacks: make([]configFallbackEntry, 0, len(fallbacks)),
-		PriceOverrides: make([]configPriceEntry, 0, len(prices)),
 		Tokens:         make([]configTokenEntry, 0, len(tokens)),
 		Note:           "Upstream keys and token hashes are never exported. Import tokens to restore governance only; create new token keys afterwards.",
 	}
@@ -145,7 +116,6 @@ func (a *API) exportConfig(c *gin.Context) {
 			Models:   ch.Models, ModelMapping: ch.ModelMapping, Enabled: ch.Enabled,
 			SupportsResponses: ch.SupportsResponses, SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
 			MessagesPath: ch.MessagesPath,
-			BillingMode:  ch.BillingMode,
 			Timeouts:     ch.Timeouts,
 		})
 	}
@@ -155,23 +125,6 @@ func (a *API) exportConfig(c *gin.Context) {
 	if a.opt.Settings != nil {
 		values := a.opt.Settings.Snapshot().Values
 		out.Settings = &values
-	}
-	for _, p := range prices {
-		entry := configPriceEntry{
-			Model: p.Model, InputMicrosPerMillion: p.InputMicrosPerMillion, OutputMicrosPerMillion: p.OutputMicrosPerMillion,
-		}
-		if p.CacheReadMicrosPerMillion > 0 {
-			entry.CacheReadMicrosPerMillion = &p.CacheReadMicrosPerMillion
-		}
-		if p.CacheWriteMicrosPerMillion > 0 {
-			entry.CacheWriteMicrosPerMillion = &p.CacheWriteMicrosPerMillion
-		}
-		if p.ChannelID == 0 && p.Model == "" {
-			out.PriceDefault = &entry
-			continue
-		}
-		entry.ChannelName = channelName[p.ChannelID]
-		out.PriceOverrides = append(out.PriceOverrides, entry)
 	}
 	for _, t := range tokens {
 		entry := configTokenEntry{
@@ -188,7 +141,7 @@ func (a *API) exportConfig(c *gin.Context) {
 	ok(c, out)
 }
 
-// importConfig 按名称幂等 upsert 渠道/令牌，整体替换降级链，upsert 设置与价格；所有条目先校验后落库，任一条目非法则整体拒绝。
+// importConfig 按名称幂等 upsert 渠道/令牌，整体替换降级链，upsert 设置；所有条目先校验后落库，任一条目非法则整体拒绝。
 func (a *API) importConfig(c *gin.Context) {
 	var in configExport
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -208,7 +161,6 @@ func (a *API) importConfig(c *gin.Context) {
 			Priority: &ch.Priority, Weight: &ch.Weight, Models: ch.Models, ModelMapping: ch.ModelMapping,
 			SupportsResponses: &ch.SupportsResponses, SupportsAnthropic: &ch.SupportsAnthropic, SupportsGemini: &ch.SupportsGemini,
 			MessagesPath: &ch.MessagesPath,
-			BillingMode:  &ch.BillingMode,
 			Timeouts:     ch.Timeouts,
 		}
 		if err := req.normalize(); err != nil {
@@ -236,20 +188,6 @@ func (a *API) importConfig(c *gin.Context) {
 		fail(c, http.StatusServiceUnavailable, "settings_not_ready", "系统设置未配置")
 		return
 	}
-	// 价格数值先校验，渠道名映射在事务内完成；非法价格不开启事务。
-	for _, p := range in.PriceOverrides {
-		if err := usage.ValidatePrice(p.priceInput()); err != nil {
-			fail(c, http.StatusBadRequest, "config_price_overrides_invalid", "price_overrides: "+err.Error())
-			return
-		}
-	}
-	if in.PriceDefault != nil {
-		if err := usage.ValidatePrice(in.PriceDefault.priceInput()); err != nil {
-			fail(c, http.StatusBadRequest, "config_price_default_invalid", "price_default: "+err.Error())
-			return
-		}
-	}
-
 	result := configImportResult{}
 	// 全量写入在单事务内完成：任一表失败整体回滚，不产生半成品。
 	err = a.opt.DB.Transaction(func(tx *gorm.DB) error {
@@ -268,7 +206,6 @@ func (a *API) importConfig(c *gin.Context) {
 					SupportsResponses: derefBool(req.SupportsResponses, false), SupportsAnthropic: derefBool(req.SupportsAnthropic, false),
 					SupportsGemini: derefBool(req.SupportsGemini, false), Timeouts: req.Timeouts,
 					MessagesPath: derefString(req.MessagesPath, ""),
-					BillingMode:  derefString(req.BillingMode, store.BillingPayAsYouGo),
 				}
 				if err := tx.Create(ch).Error; err != nil {
 					return fmt.Errorf("导入渠道失败: %w", err)
@@ -285,7 +222,6 @@ func (a *API) importConfig(c *gin.Context) {
 				existing.SupportsAnthropic = derefBool(req.SupportsAnthropic, existing.SupportsAnthropic)
 				existing.SupportsGemini = derefBool(req.SupportsGemini, existing.SupportsGemini)
 				existing.MessagesPath = derefString(req.MessagesPath, existing.MessagesPath)
-				existing.BillingMode = derefString(req.BillingMode, existing.BillingMode)
 				if err := tx.Save(&existing).Error; err != nil {
 					return fmt.Errorf("更新渠道失败: %w", err)
 				}
@@ -310,45 +246,6 @@ func (a *API) importConfig(c *gin.Context) {
 				return &importFailure{status: http.StatusBadRequest, code: "config_settings_invalid", message: "settings: " + err.Error()}
 			}
 			result.Updated++
-		}
-		// 价格：渠道名 → 本实例 id 重映射；找不到渠道的覆盖跳过。
-		if a.opt.Usage != nil {
-			var channels []*store.Channel
-			if err := tx.Find(&channels).Error; err != nil {
-				return fmt.Errorf("查询渠道失败: %w", err)
-			}
-			idByName := make(map[string]int64, len(channels))
-			for _, ch := range channels {
-				idByName[ch.Name] = ch.ID
-			}
-			var def *usage.PriceInput
-			if in.PriceDefault != nil {
-				price := in.PriceDefault.priceInput()
-				def = &price
-			}
-			overrides := make([]usage.ImportPrice, 0, len(in.PriceOverrides))
-			for _, p := range in.PriceOverrides {
-				id, found := idByName[strings.TrimSpace(p.ChannelName)]
-				if !found {
-					result.Skipped++
-					result.Errors = append(result.Errors, "price override skipped: channel not found: "+p.ChannelName)
-					continue
-				}
-				overrides = append(overrides, usage.ImportPrice{ChannelID: id, Model: p.Model, Price: p.priceInput()})
-			}
-			if err := a.opt.Usage.ApplyImport(tx, def, overrides); err != nil {
-				return &importFailure{status: http.StatusBadRequest, code: "config_price_overrides_invalid", message: "price_overrides: " + err.Error()}
-			}
-			if def != nil {
-				result.Updated++
-			}
-			result.Updated += int64(len(overrides))
-		} else if in.PriceDefault != nil || len(in.PriceOverrides) > 0 {
-			result.Skipped += int64(len(in.PriceOverrides))
-			if in.PriceDefault != nil {
-				result.Skipped++
-			}
-			result.Errors = append(result.Errors, "prices skipped: usage pricing not initialised")
 		}
 		// 令牌：只恢复治理字段。导出不含明文 key，导入时以随机不可知 key 建为禁用，用户需在管理台重新创建令牌。
 		for _, t := range in.Tokens {
@@ -423,6 +320,5 @@ func (a *API) importConfig(c *gin.Context) {
 			a.opt.Logger.Warn("reload settings after import failed", slog.Any("error", rerr))
 		}
 	}
-	a.reloadPrices()
 	ok(c, gin.H{"result": result})
 }

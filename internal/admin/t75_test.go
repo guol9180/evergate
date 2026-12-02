@@ -16,7 +16,7 @@ func seedLog(t *testing.T, env *testEnv, status int, totalMS int64, model string
 	t.Helper()
 	if err := env.db.Create(&store.RequestLog{
 		CreatedAt: time.Now().UTC(), StatusCode: status, Model: model, TotalMS: totalMS,
-		ChannelName: "c", TokenName: "t", CostStatus: "priced", CostMicros: 12,
+		ChannelName: "c", TokenName: "t",
 	}).Error; err != nil {
 		t.Fatalf("seed log: %v", err)
 	}
@@ -350,45 +350,26 @@ func readAll(t *testing.T, resp *http.Response) string {
 
 // 内置价格目录已下线：价格列表不再暴露 catalog，带 preset_id 的渠道没有覆盖与全局默认时即为未计价；
 // apply-preset 路由随功能移除。
-func TestPresetChannelPricesWithoutCatalog(t *testing.T) {
+// 费用统计功能已退役：价格管理路由全部下线，渠道详情不再携带 prices。
+func TestPricingRoutesRemoved(t *testing.T) {
 	env := newEnv(t)
 	cookie := readyCookie(t, env)
-	code, body, _ := env.req(t, "POST", "/admin/api/channels", cookie, `{"name":"openai-main","type":"openai","preset_id":"openai","base_url":"https://api.openai.com/v1","models":["gpt-4o","gpt-4o-mini"]}`)
-	if code != http.StatusOK {
+	for _, path := range []string{
+		"GET /admin/api/usage/prices",
+		"PUT /admin/api/usage/prices/default",
+		"POST /admin/api/usage/prices/overrides",
+		"DELETE /admin/api/usage/prices/overrides/1",
+		"POST /admin/api/channels/1/prices/apply-preset",
+	} {
+		method, route, _ := strings.Cut(path, " ")
+		if code, _, _ := env.req(t, method, route, cookie, "{}"); code != http.StatusNotFound {
+			t.Fatalf("%s must be gone, got %d", path, code)
+		}
+	}
+	if code, body, _ := env.req(t, "POST", "/admin/api/channels", cookie, `{"name":"openai-main","type":"openai","preset_id":"openai","base_url":"https://api.openai.com/v1","models":["gpt-4o"]}`); code != http.StatusOK {
 		t.Fatalf("create: %d %s", code, body)
 	}
-	code, body, _ = env.req(t, "GET", "/admin/api/usage/prices", cookie, "")
-	if code != http.StatusOK {
-		t.Fatalf("prices: %d %s", code, body)
-	}
-	var prices struct {
-		Data struct {
-			Default   json.RawMessage   `json:"default"`
-			Overrides []json.RawMessage `json:"overrides"`
-			Catalog   json.RawMessage   `json:"catalog"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal([]byte(body), &prices); err != nil {
-		t.Fatalf("prices body: %v %s", err, body)
-	}
-	if len(prices.Data.Catalog) != 0 || !strings.Contains(body, `"default":null`) {
-		t.Fatalf("prices must not expose catalog and default must be null: %s", body)
-	}
-	// 带 preset_id 的渠道：没有覆盖也没有全局默认 → 未计价（source 为空）
-	code, body, _ = env.req(t, "GET", "/admin/api/channels/1", cookie, "")
-	if code != http.StatusOK || !strings.Contains(body, `"source":""`) || strings.Contains(body, `"source":"catalog"`) {
-		t.Fatalf("preset channel must be unpriced without catalog: %d %s", code, body)
-	}
-	// 全局默认设置后，同一渠道按 default 来源计价
-	if code, body, _ = env.req(t, "PUT", "/admin/api/usage/prices/default", cookie, `{"input_micros_per_million":1000000,"output_micros_per_million":2000000}`); code != http.StatusOK {
-		t.Fatalf("set default: %d %s", code, body)
-	}
-	code, body, _ = env.req(t, "GET", "/admin/api/channels/1", cookie, "")
-	if code != http.StatusOK || !strings.Contains(body, `"source":"default"`) {
-		t.Fatalf("preset channel should use default price: %d %s", code, body)
-	}
-	// 路由随功能移除
-	if code, _, _ := env.req(t, "POST", "/admin/api/channels/1/prices/apply-preset", cookie, ""); code != http.StatusNotFound {
-		t.Fatalf("apply-preset must be gone: %d", code)
+	if code, body, _ := env.req(t, "GET", "/admin/api/channels/1", cookie, ""); code != http.StatusOK || strings.Contains(body, `"prices"`) || strings.Contains(body, `"billing_mode"`) {
+		t.Fatalf("channel detail must not carry prices or billing_mode: %d %s", code, body)
 	}
 }

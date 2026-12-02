@@ -60,10 +60,6 @@ func assemble(b *bootstrapped) (*runtime, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load runtime settings: %w", err)
 	}
-	usageMgr, err := usage.Load(db)
-	if err != nil {
-		return nil, fmt.Errorf("load usage pricing: %w", err)
-	}
 	runtimeDefaults := settingsMgr.Snapshot().ConfigDefaults()
 	poolMgr := pool.NewManager(
 		runtimeDefaults.Cooldown.FailThreshold,
@@ -145,7 +141,6 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		Now:       nowFn,
 		LogWriter: logWriter,
 		Settings:  settingsMgr,
-		Usage:     usageMgr,
 		Metrics:   metricsReg,
 		Tracer:    b.tracer,
 		OnAlert: func(event, summary string, details map[string]any) {
@@ -163,7 +158,6 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		Update:         updateChecker,
 		Settings:       settingsMgr,
 		Health:         prober,
-		Usage:          usageMgr,
 		ConfigPath:     b.paths.ConfigPath,
 		DataDir:        b.paths.DataDir,
 		ConfigSource:   b.paths.Source,

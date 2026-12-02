@@ -1,6 +1,6 @@
 package admin
 
-// 渠道：CRUD、启停、连通测试、上游模型预览、目录与预设价格。
+// 渠道：CRUD、启停、连通测试、上游模型预览与目录同步。
 
 import (
 	"context"
@@ -18,10 +18,8 @@ import (
 
 	"evergate/internal/config"
 	"evergate/internal/health"
-	"evergate/internal/provider"
 	"evergate/internal/router"
 	"evergate/internal/store"
-	"evergate/internal/usage"
 )
 
 func (a *API) toChannelDTO(ch *store.Channel, keyCount, availableKeyCount int64, status string) channelDTO {
@@ -32,7 +30,6 @@ func (a *API) toChannelDTO(ch *store.Channel, keyCount, availableKeyCount int64,
 		Enabled: ch.Enabled, Status: status, SupportsResponses: ch.SupportsResponses,
 		SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
 		MessagesPath:      ch.MessagesPath,
-		BillingMode:       ch.BillingMode,
 		AvailableKeyCount: availableKeyCount,
 		LastProbeAt:       ch.LastProbeAt, LastProbeResult: ch.LastProbeResult,
 		LastProbeStatusCode: ch.LastProbeStatusCode, LastProbeLatencyMS: ch.LastProbeLatencyMS,
@@ -197,16 +194,6 @@ func (r *channelReq) normalize() error {
 		}
 		*r.MessagesPath = p
 	}
-	if r.BillingMode != nil {
-		mode := strings.TrimSpace(*r.BillingMode)
-		if mode == "" {
-			mode = store.BillingPayAsYouGo
-		}
-		if mode != store.BillingPayAsYouGo && mode != store.BillingSubscription {
-			return errors.New("billing_mode 只允许 pay_as_you_go / subscription")
-		}
-		*r.BillingMode = mode
-	}
 	r.Models = models
 	r.ModelMapping = mapping
 	return nil
@@ -284,7 +271,6 @@ func (a *API) createChannel(c *gin.Context) {
 		SupportsAnthropic: derefBool(req.SupportsAnthropic, false),
 		SupportsGemini:    derefBool(req.SupportsGemini, false),
 		MessagesPath:      derefString(req.MessagesPath, ""),
-		BillingMode:       derefString(req.BillingMode, store.BillingPayAsYouGo),
 		Timeouts:          req.Timeouts,
 	}
 	if err := a.opt.DB.Create(ch).Error; err != nil {
@@ -295,7 +281,6 @@ func (a *API) createChannel(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "channel_create_failed", "创建失败")
 		return
 	}
-	a.reloadPrices()
 	ok(c, a.toChannelDTO(ch, 0, 0, store.ChannelStatusActive))
 }
 
@@ -325,34 +310,7 @@ func (a *API) getChannel(c *gin.Context) {
 	}
 	status := health.DeriveStatus(ch, keys, a.opt.Pool.StateMachine().State)
 	dto := a.toChannelDTO(ch, int64(len(keys)), int64(health.AvailableKeyCount(keys, a.opt.Pool.StateMachine().State)), status)
-	ok(c, gin.H{"channel": dto, "keys": keyItems, "prices": a.effectivePrices(ch)})
-}
-
-// upstreamModels 把对外模型名换成供应商实际计费的上游模型名（无映射时同名）。
-func upstreamModels(ch *store.Channel) []string {
-	out := make([]string, 0, len(ch.Models))
-	for _, model := range ch.Models {
-		if upstream := ch.ModelMapping[model]; upstream != "" {
-			out = append(out, upstream)
-		} else {
-			out = append(out, model)
-		}
-	}
-	return out
-}
-
-func (a *API) effectivePrices(ch *store.Channel) []usage.EffectivePrice {
-	if a.opt.Usage == nil {
-		return nil
-	}
-	return a.opt.Usage.Effective(ch.ID, upstreamModels(ch))
-}
-
-// reloadPrices 渠道的 preset_id 决定内置价格目录能否命中，渠道增删改后刷新计价快照。
-func (a *API) reloadPrices() {
-	if a.opt.Usage != nil {
-		_ = a.opt.Usage.Reload()
-	}
+	ok(c, gin.H{"channel": dto, "keys": keyItems})
 }
 
 func (a *API) updateChannel(c *gin.Context) {
@@ -383,7 +341,6 @@ func (a *API) updateChannel(c *gin.Context) {
 	ch.SupportsAnthropic = derefBool(req.SupportsAnthropic, ch.SupportsAnthropic)
 	ch.SupportsGemini = derefBool(req.SupportsGemini, ch.SupportsGemini)
 	ch.MessagesPath = derefString(req.MessagesPath, ch.MessagesPath)
-	ch.BillingMode = derefString(req.BillingMode, ch.BillingMode)
 	if err := a.opt.DB.Model(ch).Select(channelEditableColumns).Updates(ch).Error; err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			fail(c, http.StatusConflict, "channel_name_taken", "渠道名称已被占用")
@@ -392,7 +349,6 @@ func (a *API) updateChannel(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "update_failed", "更新失败")
 		return
 	}
-	a.reloadPrices()
 	var keys []*store.ChannelKey
 	if err := a.opt.DB.Where("channel_id = ?", ch.ID).Find(&keys).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "query_failed", "查询失败")
@@ -406,7 +362,7 @@ func (a *API) updateChannel(c *gin.Context) {
 var channelEditableColumns = []string{
 	"name", "type", "base_url", "preset_id", "priority", "weight", "models", "model_mapping",
 	"supports_responses", "supports_anthropic", "supports_gemini", "timeout_config",
-	"messages_path", "billing_mode",
+	"messages_path",
 }
 
 func (a *API) deleteChannel(c *gin.Context) {
@@ -434,7 +390,6 @@ func (a *API) deleteChannel(c *gin.Context) {
 			a.opt.Pool.ForgetKey(keyID)
 		}
 	}
-	a.reloadPrices()
 	ok(c, gin.H{"deleted": true})
 }
 
@@ -600,17 +555,13 @@ func (a *API) previewChannelModels(c *gin.Context) {
 	items := make([]modelPreviewItem, 0, len(result.Models))
 	for _, upstreamModel := range result.Models {
 		aliases := aliasesByUpstream[upstreamModel]
-		var hint *provider.ModelPriceHint
-		if price, ok := result.Prices[upstreamModel]; ok {
-			hint = &price
-		}
 		if len(aliases) == 0 {
-			items = append(items, modelPreviewItem{PublicModel: upstreamModel, UpstreamModel: upstreamModel, PriceMicros: hint})
+			items = append(items, modelPreviewItem{PublicModel: upstreamModel, UpstreamModel: upstreamModel})
 			continue
 		}
 		sort.Strings(aliases)
 		for _, publicModel := range aliases {
-			items = append(items, modelPreviewItem{PublicModel: publicModel, UpstreamModel: upstreamModel, PriceMicros: hint})
+			items = append(items, modelPreviewItem{PublicModel: publicModel, UpstreamModel: upstreamModel})
 		}
 	}
 	sort.Slice(items, func(i, j int) bool {

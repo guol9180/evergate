@@ -20,7 +20,6 @@ import (
 	"evergate/internal/pool"
 	"evergate/internal/settings"
 	"evergate/internal/store"
-	"evergate/internal/usage"
 )
 
 type testEnv struct {
@@ -30,7 +29,6 @@ type testEnv struct {
 	gw      *httptest.Server
 	pool    *pool.Manager
 	setting *settings.Manager
-	usage   *usage.Manager
 	master  string
 }
 
@@ -69,13 +67,9 @@ func newEnvOpts(t testing.TB, withAdmin bool) *testEnv {
 	prober := health.NewProber(health.ProberOptions{
 		DB: db, MasterKey: master, Pool: pl, Now: func() time.Time { return time.Now().UTC() },
 	})
-	usageMgr, err := usage.Load(db)
-	if err != nil {
-		t.Fatalf("load usage: %v", err)
-	}
 	api := New(Options{
 		DB: db, MasterKey: master, Pool: pl, Session: NewSessionManager("test-secret", time.Hour),
-		Settings: settingMgr, Health: prober, Usage: usageMgr,
+		Settings: settingMgr, Health: prober,
 		ConfigPath: filepath.Join(t.TempDir(), "evergate.yml"), DBPath: dbPath,
 		DataDir: filepath.Join(t.TempDir(), "data"), ConfigSource: "default",
 		Playground: func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"stub": true}}) },
@@ -90,7 +84,7 @@ func newEnvOpts(t testing.TB, withAdmin bool) *testEnv {
 			_ = sqlDB.Close()
 		}
 	})
-	return &testEnv{engine: e, db: db, dbPath: dbPath, gw: gw, pool: pl, setting: settingMgr, usage: usageMgr, master: master}
+	return &testEnv{engine: e, db: db, dbPath: dbPath, gw: gw, pool: pl, setting: settingMgr, master: master}
 }
 
 func (e *testEnv) req(t *testing.T, method, path, cookie, body string) (int, string, *http.Response) {

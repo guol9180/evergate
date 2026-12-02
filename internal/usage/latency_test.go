@@ -24,7 +24,7 @@ func TestReportFirstTokenLatencyByModelChannelAndHour(t *testing.T) {
 	log := func(channel int64, model string, offset time.Duration, status, firstToken int) store.RequestLog {
 		return store.RequestLog{
 			CreatedAt: hour.Add(offset), ChannelID: channel, Model: model, StatusCode: status,
-			FirstTokenMS: int64(firstToken), PromptTokens: 1, CompletionTokens: 1, CostStatus: CostStatusPriced,
+			FirstTokenMS: int64(firstToken), PromptTokens: 1, CompletionTokens: 1,
 		}
 	}
 	logs := []store.RequestLog{

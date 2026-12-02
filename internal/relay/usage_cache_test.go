@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,10 +9,7 @@ import (
 	"time"
 
 	"evergate/internal/store"
-	"evergate/internal/usage"
 )
-
-func ptrOf(v int64) *int64 { return &v }
 
 // 表驱动：各协议 usage 的输入侧拆分口径。缓存读 / 缓存写必须进可计费输入，
 // 且已含于输入计数的协议（OpenAI / Responses / DeepSeek）不得重复累加。
@@ -86,9 +82,9 @@ func TestMessagesBridgeUsageExcludesCacheReadFromInput(t *testing.T) {
 	}
 }
 
-// 集成：缓存 token 进入成本与令牌额度；缓存价未设置时按输入价全价计（宁可高估）。
-func TestCacheTokensBilledAndChargedAcrossProtocols(t *testing.T) {
-	t.Run("anthropic native bills cache read and write", func(t *testing.T) {
+// 集成：缓存 token 进入令牌额度（输入 + 输出，输入侧含缓存读写）；各协议 usage 归一化后落到请求日志。
+func TestCacheTokensChargedAcrossProtocols(t *testing.T) {
+	t.Run("anthropic native charges cache read and write", func(t *testing.T) {
 		env := newEnv(t)
 		up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
 			if strings.Contains(body, `"stream":true`) {
@@ -106,11 +102,6 @@ func TestCacheTokensBilledAndChargedAcrossProtocols(t *testing.T) {
 		})
 		env.addAnthropicChannel(t, "anthropic-cache", up.server.URL, 0, []string{"m"}, nil, "sk")
 		token, plain := env.addToken(t, "anthropic-cache", func(tok *store.Token) { tok.Quota = 10_000 })
-		if err := env.usage.SetDefault(context.Background(), usage.PriceInput{
-			Input: 1_000_000, Output: 2_000_000, CacheRead: ptrOf(100_000), CacheWrite: ptrOf(1_250_000),
-		}); err != nil {
-			t.Fatalf("set default price: %v", err)
-		}
 		gateway := env.authGateway(t)
 		for _, stream := range []bool{false, true} {
 			body := fmt.Sprintf(`{"model":"m","max_tokens":32,"messages":[{"role":"user","content":"hi"}],"stream":%t}`, stream)
@@ -125,10 +116,8 @@ func TestCacheTokensBilledAndChargedAcrossProtocols(t *testing.T) {
 			t.Fatalf("logs = %d, want 2", len(logs))
 		}
 		for _, log := range logs {
-			// 普通 3×$1 + 缓存读 200×$0.1 + 缓存写 20×$1.25 + 输出 7×$2 = 62 微美元
-			if log.PromptTokens != 223 || log.CachedTokens != 200 || log.CacheWriteTokens != 20 || log.CompletionTokens != 7 ||
-				log.CostMicros != 62 || log.CostStatus != usage.CostStatusPriced {
-				t.Fatalf("anthropic cache usage/cost = %#v", log)
+			if log.PromptTokens != 223 || log.CachedTokens != 200 || log.CacheWriteTokens != 20 || log.CompletionTokens != 7 {
+				t.Fatalf("anthropic cache usage = %#v", log)
 			}
 		}
 		var stored store.Token
@@ -141,7 +130,7 @@ func TestCacheTokensBilledAndChargedAcrossProtocols(t *testing.T) {
 		}
 	})
 
-	t.Run("openai cached falls back to full input price until a cache price is set", func(t *testing.T) {
+	t.Run("openai cached usage lands on the log and quota", func(t *testing.T) {
 		env := newEnv(t)
 		up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -150,70 +139,25 @@ func TestCacheTokensBilledAndChargedAcrossProtocols(t *testing.T) {
 		})
 		env.addChannel(t, "openai-cache", up.server.URL, 0, []string{"m"}, nil, "sk")
 		token, plain := env.addToken(t, "openai-cache", func(tok *store.Token) { tok.Quota = 10_000 })
-		if err := env.usage.SetDefault(context.Background(), usage.PriceInput{Input: 1_000_000, Output: 2_000_000}); err != nil {
-			t.Fatalf("set default price: %v", err)
-		}
 		gateway := env.authGateway(t)
 		const body = `{"model":"m","messages":[{"role":"user","content":"hi"}]}`
 		if resp, respBody := authPost(t, gateway, "/v1/chat/completions", plain, body); resp.StatusCode != http.StatusOK {
-			t.Fatalf("first request: %d %s", resp.StatusCode, respBody)
-		}
-		if _, err := env.usage.UpsertOverride(context.Background(), 1, "m", usage.PriceInput{
-			Input: 1_000_000, Output: 2_000_000, CacheRead: ptrOf(100_000),
-		}); err != nil {
-			t.Fatalf("set cache price: %v", err)
-		}
-		if resp, respBody := authPost(t, gateway, "/v1/chat/completions", plain, body); resp.StatusCode != http.StatusOK {
-			t.Fatalf("second request: %d %s", resp.StatusCode, respBody)
+			t.Fatalf("request: %d %s", resp.StatusCode, respBody)
 		}
 		env.logWriter.Close()
 		logs := logsForToken(t, env, token.ID)
-		if len(logs) != 2 {
-			t.Fatalf("logs = %d, want 2", len(logs))
+		if len(logs) != 1 {
+			t.Fatalf("logs = %d, want 1", len(logs))
 		}
-		// 未设缓存价：100×$1 + 10×$2 = 120；设后：普通 20×$1 + 缓存读 80×$0.1 + 输出 10×$2 = 48
-		if logs[0].CostMicros != 120 || logs[1].CostMicros != 48 || logs[1].PriceSource != usage.PriceSourceOverride {
-			t.Fatalf("cost progression = %d → %d (%s), want 120 → 48", logs[0].CostMicros, logs[1].CostMicros, logs[1].PriceSource)
-		}
-		for _, log := range logs {
-			if log.PromptTokens != 100 || log.CachedTokens != 80 || log.CacheWriteTokens != 0 || log.CompletionTokens != 10 {
-				t.Fatalf("openai cached usage = %#v", log)
-			}
+		if logs[0].PromptTokens != 100 || logs[0].CachedTokens != 80 || logs[0].CacheWriteTokens != 0 || logs[0].CompletionTokens != 10 {
+			t.Fatalf("openai cached usage = %#v", logs[0])
 		}
 		var stored store.Token
 		if err := env.db.First(&stored, token.ID).Error; err != nil {
 			t.Fatalf("read token: %v", err)
 		}
-		if stored.UsedQuota != 220 {
-			t.Fatalf("used quota = %d, want 220", stored.UsedQuota)
-		}
-	})
-
-	t.Run("channel override supplies cache prices", func(t *testing.T) {
-		env := newEnv(t)
-		up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"id":"x","choices":[{"message":{"role":"assistant","content":"ok"}}],` +
-				`"usage":{"prompt_tokens":1000000,"completion_tokens":1000,"total_tokens":1001000,"prompt_tokens_details":{"cached_tokens":900000}}}`))
-		})
-		env.addChannel(t, "sonnet", up.server.URL, 0, []string{"claude-sonnet-4-5"}, nil, "sk")
-		// 渠道 + 模型覆盖价：输入 $3 / 缓存读 $0.3 / 输出 $15（USD / 百万 token）
-		if _, err := env.usage.UpsertOverride(context.Background(), 1, "claude-sonnet-4-5", usage.PriceInput{
-			Input: 3_000_000, Output: 15_000_000, CacheRead: ptrOf(300_000),
-		}); err != nil {
-			t.Fatalf("set override price: %v", err)
-		}
-		if resp, respBody := env.chat(t, `{"model":"claude-sonnet-4-5","messages":[{"role":"user","content":"hi"}]}`); resp.StatusCode != http.StatusOK {
-			t.Fatalf("request: %d %s", resp.StatusCode, respBody)
-		}
-		env.logWriter.Close()
-		var log store.RequestLog
-		if err := env.db.First(&log).Error; err != nil {
-			t.Fatalf("read log: %v", err)
-		}
-		// 覆盖价：普通 10 万×$3 + 缓存读 90 万×$0.3 + 输出 1000×$15 = 585000 微美元
-		if log.CostMicros != 585_000 || log.PriceSource != usage.PriceSourceOverride || log.CostStatus != usage.CostStatusPriced {
-			t.Fatalf("override cache cost = %#v, want 585000 override", log)
+		if stored.UsedQuota != 110 {
+			t.Fatalf("used quota = %d, want 110", stored.UsedQuota)
 		}
 	})
 }

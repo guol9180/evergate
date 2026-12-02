@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"context"
 	"encoding/csv"
 	"encoding/json"
 	"net/http"
@@ -46,7 +45,7 @@ func TestLogExportEscapesFormulasAndCarriesUsageColumns(t *testing.T) {
 	cookie := readyCookie(t, env)
 	log := store.RequestLog{
 		CreatedAt: time.Now().UTC(), Source: "api", Model: "m", ChannelName: "=SUM(A1)",
-		TokenName: "-2+3", ErrorMessage: "@cmd", CostStatus: "priced", PriceSource: "override",
+		TokenName: "-2+3", ErrorMessage: "@cmd",
 		CachedTokens: 11, CacheWriteTokens: 12, ReasoningTokens: 13, StatusCode: 200,
 		RetryTrace: []store.RetryAttempt{{Attempt: 1}, {Attempt: 2}},
 	}
@@ -69,7 +68,7 @@ func TestLogExportEscapesFormulasAndCarriesUsageColumns(t *testing.T) {
 	for i, name := range header {
 		index[name] = i
 	}
-	for _, col := range []string{"source", "cached_tokens", "cache_write_tokens", "reasoning_tokens", "retry_count", "price_source"} {
+	for _, col := range []string{"source", "cached_tokens", "cache_write_tokens", "reasoning_tokens", "retry_count"} {
 		if _, ok := index[col]; !ok {
 			t.Fatalf("missing column %q in %v", col, header)
 		}
@@ -121,11 +120,6 @@ func TestConfigImportRollsBackOnLateFailure(t *testing.T) {
 	if tokens != 0 {
 		t.Fatalf("token must not persist, got %d", tokens)
 	}
-	var prices int64
-	env.db.Model(&store.ModelPrice{}).Count(&prices)
-	if prices != 0 {
-		t.Fatalf("price must roll back, got %d rows", prices)
-	}
 	if got := env.setting.Snapshot().ConnectTimeoutMS; got != before.ConnectTimeoutMS {
 		t.Fatalf("settings must roll back, got %d want %d", got, before.ConnectTimeoutMS)
 	}
@@ -138,7 +132,8 @@ func TestConfigImportRollsBackOnLateFailure(t *testing.T) {
 	}
 }
 
-func TestConfigImportCommitsSettingsAndPrices(t *testing.T) {
+// 配置导入含旧版本的价格字段时整体拒绝（版本号不变但价格不再接受），设置与渠道不受影响。
+func TestConfigImportCommitsSettingsAndIgnoresLegacyPrices(t *testing.T) {
 	env := newEnv(t)
 	cookie := readyCookie(t, env)
 	values := env.setting.Snapshot().Values
@@ -157,15 +152,12 @@ func TestConfigImportCommitsSettingsAndPrices(t *testing.T) {
 	if got := env.setting.Snapshot().ConnectTimeoutMS; got != 1500 {
 		t.Fatalf("settings snapshot not published after commit: %d", got)
 	}
-	global, overrides, err := env.usage.List(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if global == nil || global.InputMicrosPerMillion != 123 || len(overrides) != 1 || overrides[0].Model != "m" {
-		t.Fatalf("prices not committed: %+v %+v", global, overrides)
+	var channels int64
+	env.db.Model(&store.Channel{}).Where("name = ?", "commit-me").Count(&channels)
+	if channels != 1 {
+		t.Fatalf("channel must be imported, got %d", channels)
 	}
 }
-
 func TestChannelKeyAndTokenSecretsNeverSerialized(t *testing.T) {
 	env := newEnv(t)
 	cookie := readyCookie(t, env)

@@ -218,7 +218,7 @@ func (a *API) exportLogs(c *gin.Context) {
 	_ = w.Write([]string{
 		"id", "created_at", "source", "model", "upstream_model", "original_model", "channel", "token", "status_code",
 		"first_token_ms", "total_ms", "prompt_tokens", "cached_tokens", "cache_write_tokens", "completion_tokens",
-		"reasoning_tokens", "total_tokens", "retry_count", "cost_micros", "cost_status", "price_source",
+		"reasoning_tokens", "total_tokens", "retry_count",
 		"error_type", "error_message",
 	})
 	for _, l := range logs {
@@ -230,8 +230,7 @@ func (a *API) exportLogs(c *gin.Context) {
 			strconv.FormatInt(l.PromptTokens, 10), strconv.FormatInt(l.CachedTokens, 10),
 			strconv.FormatInt(l.CacheWriteTokens, 10), strconv.FormatInt(l.CompletionTokens, 10),
 			strconv.FormatInt(l.ReasoningTokens, 10), strconv.FormatInt(l.TotalTokens, 10),
-			strconv.Itoa(len(l.RetryTrace)), strconv.FormatInt(l.CostMicros, 10),
-			csvCell(l.CostStatus), csvCell(l.PriceSource), csvCell(l.ErrorType),
+			strconv.Itoa(len(l.RetryTrace)), csvCell(l.ErrorType),
 			csvCell(httpx.TruncateRunes(l.ErrorMessage, 500)),
 		})
 	}

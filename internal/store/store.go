@@ -99,7 +99,6 @@ func AllModels() []any {
 		&Token{},
 		&RequestLog{},
 		&UsageDaily{},
-		&ModelPrice{},
 		&ModelFallback{},
 		&Admin{},
 		&RuntimeSetting{},

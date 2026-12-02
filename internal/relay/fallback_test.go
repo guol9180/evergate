@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"evergate/internal/store"
-	"evergate/internal/usage"
 )
 
 func TestIsInternalTraceType(t *testing.T) {
@@ -49,9 +48,6 @@ func TestBudgetThresholdFallsBackBeforeOriginalModel(t *testing.T) {
 	token, plain := env.addToken(t, "budget", func(token *store.Token) {
 		token.Quota, token.UsedQuota = 100, 85
 	})
-	if err := env.usage.SetDefault(t.Context(), usage.PriceInput{Input: 1_000_000, Output: 1_000_000}); err != nil {
-		t.Fatal(err)
-	}
 	gateway := env.authGateway(t)
 
 	resp, body := authPost(t, gateway, "/v1/chat/completions", plain, `{"model":"expensive","messages":[{"role":"user","content":"hi"}]}`)
@@ -72,8 +68,8 @@ func TestBudgetThresholdFallsBackBeforeOriginalModel(t *testing.T) {
 	if len(log.RetryTrace) != 2 || log.RetryTrace[0].Reason != fallbackReasonBudget || log.RetryTrace[1].StatusCode != http.StatusOK {
 		t.Fatalf("retry trace = %#v", log.RetryTrace)
 	}
-	if log.CostStatus != usage.CostStatusPriced || log.CostMicros != 5 {
-		t.Fatalf("cost = %d %s", log.CostMicros, log.CostStatus)
+	if log.PromptTokens != 3 || log.CompletionTokens != 2 {
+		t.Fatalf("usage = %#v", log)
 	}
 }
 
