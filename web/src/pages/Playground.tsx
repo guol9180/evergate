@@ -25,7 +25,7 @@ import {
   UpstreamError,
 } from '../components/ui'
 import { CodeEditor, NumberField } from '../components/ui-ext'
-import { fmtInt, fmtMs, fmtRequestCost, httpStatusTone } from '../lib/format'
+import { fmtInt, fmtMs, httpStatusTone } from '../lib/format'
 import { errorMessage } from '../lib/errors'
 import { code } from '../lib/codeHighlighter'
 import { createLiveText, useLiveText, type LiveText } from '../lib/liveText'
@@ -400,7 +400,6 @@ const TracePanel = memo(function TracePanel({ meta }: { meta: PlaygroundMeta }) 
             <UsageChip label={t('usage.input')} value={fmtInt(meta.usage.prompt_tokens)} />
             <UsageChip label={t('usage.output')} value={fmtInt(meta.usage.completion_tokens)} />
             <UsageChip label={t('usage.total')} value={fmtInt(meta.usage.total_tokens)} />
-            <UsageChip label={t('table.cost')} value={fmtRequestCost(meta.cost_micros, meta.cost_status)} />
             {meta.usage.cached_tokens > 0 && <UsageChip label={t('usage.cached')} value={fmtInt(meta.usage.cached_tokens)} />}
             {meta.usage.reasoning_tokens > 0 && <UsageChip label={t('usage.reasoning')} value={fmtInt(meta.usage.reasoning_tokens)} />}
           </>

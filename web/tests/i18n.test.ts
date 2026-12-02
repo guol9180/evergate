@@ -72,8 +72,8 @@ test('en resources are typed against zh-CN: every zh key has an en value and vic
 
 test('tf() treats a "count" param as plain interpolation (no plural lookup side effects)', () => {
   setLocale('zh-CN')
-  assert.equal(tf('chart.costIssues', { count: 3 }), '3 条未完整计价')
+  assert.equal(tf('chart.noUsageCount', { count: 3 }), '3 条')
   setLocale('en')
-  assert.equal(tf('chart.costIssues', { count: 1 }), '1 not fully priced')
+  assert.equal(tf('chart.noUsageCount', { count: 1 }), '1')
   setLocale('zh-CN')
 })

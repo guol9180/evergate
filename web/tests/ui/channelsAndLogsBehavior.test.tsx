@@ -16,7 +16,6 @@ vi.mock('../../src/api/hooks', async (importOriginal) => {
     ...actual,
     useChannels: () => ({ data: { items: [] }, isPending: false }),
     useTokens: () => ({ data: { items: [] }, isPending: false }),
-    useUsagePrices: () => ({ data: undefined, isPending: false }),
     useChannel: () => ({ data: undefined, isPending: false }),
     useLogs: (filters: Record<string, unknown>) => {
       state.logsFilters = filters

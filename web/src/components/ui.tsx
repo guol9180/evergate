@@ -629,7 +629,7 @@ export function SegmentedControl<T extends string>({
             if (option.value !== value) onChange(option.value)
           }}
           className={cn(
-            'min-w-0 flex-1 shrink items-center justify-center rounded-md font-medium text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand data-[state=on]:bg-surface data-[state=on]:text-foreground data-[state=on]:shadow-sm disabled:opacity-50',
+            'flex-[1_0_auto] items-center justify-center whitespace-nowrap rounded-md font-medium text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand data-[state=on]:bg-surface data-[state=on]:text-foreground data-[state=on]:shadow-sm disabled:opacity-50',
             size === 'sm' ? 'h-6 px-2 text-xs' : 'h-7 px-3 text-sm',
           )}
         >

@@ -13,9 +13,13 @@ function goCodes(): Set<string> {
     ...readdirSync(join(root, 'internal/admin'))
       .filter((name) => name.endsWith('.go') && !name.endsWith('_test.go'))
       .map((name) => join(root, 'internal/admin', name)),
+    // SPA 兜底 404（未注册的 /admin/api 路径）走 c.JSON 直接写 code，不在 admin 的 fail() 体系内
+    ...readdirSync(join(root, 'internal/server'))
+      .filter((name) => name.endsWith('.go') && !name.endsWith('_test.go'))
+      .map((name) => join(root, 'internal/server', name)),
     join(root, 'internal/relay/playground.go'),
   ]
-  const patterns = [/\bfail\(c, [^,]+, "([a-z_]+)", /g, /FailCode\(c, [^,]+, "([a-z_]+)", /g, /code: "([a-z_]+)"/g]
+  const patterns = [/\bfail\(c, [^,]+, "([a-z_]+)", /g, /FailCode\(c, [^,]+, "([a-z_]+)", /g, /code: "([a-z_]+)"/g, /"code": "([a-z_]+)"/g]
   for (const file of files) {
     const src = readFileSync(file, 'utf8')
     for (const pattern of patterns) for (const match of src.matchAll(pattern)) codes.add(match[1])

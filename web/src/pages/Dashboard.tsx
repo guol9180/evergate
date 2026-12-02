@@ -1,13 +1,20 @@
 import { useMemo, useState } from 'react'
 import NumberFlow, { type Format } from '@number-flow/react'
 import { Link } from 'react-router-dom'
-import { Activity, AlertTriangle, ArrowRight, Download, KeyRound, Plug, Timer, TowerControl, Waypoints, Zap } from 'lucide-react'
+import { Activity, AlertTriangle, ArrowRight, Coins, Download, KeyRound, Plug, TowerControl, Waypoints, Zap } from 'lucide-react'
 import { useChannels, useLogsStats, useTokens, useUpdateStatus } from '../api/hooks'
 import { Alert, Button, Card, ContentSwap, Empty, LoadError, PageHeader, PageSkeleton, StatusBadge } from '../components/ui'
 import { TimeText } from '../components/ui-ext'
 import { DataTable } from '../components/ui-ext'
 import { UpdateDialog } from '../components/UpdateDialog'
 import { channelStateTone, fmtInt, fmtMs, stateLabel, statusRank } from '../lib/format'
+
+/** 概览 KPI 的今日 Token 用紧凑写法（12.3k / 4.5M），与 KPI 卡的视觉密度匹配。 */
+function fmtTokensShort(n: number): string {
+  if (n >= 1_000_000) return ` ${Number((n / 1_000_000).toFixed(1))}M `
+  if (n >= 1_000) return ` ${Number((n / 1_000).toFixed(1))}k `
+  return String(n)
+}
 import { upstreamLabel } from '../lib/upstream'
 import { currentBasePath } from '../lib/runtime'
 import { usePageTitle } from '../lib/usePageTitle'
@@ -208,7 +215,7 @@ export default function Dashboard() {
     { label: t('dashboard.kpi.today'), flow: s?.total ?? 0, icon: Activity },
     // 接口给的是已乘 100 的百分数（87.5 = 87.5%），只补后缀，不再按 percent 格式化
     { label: t('dashboard.kpi.successRate'), flow: s?.success_rate ?? 0, suffix: '%', format: { maximumFractionDigits: 1 }, icon: Zap },
-    { label: t('dashboard.kpi.p95'), text: fmtMs(s?.p95_ms ?? undefined), icon: Timer },
+    { label: t('dashboard.kpi.todayTokens'), text: s ? fmtTokensShort(s.tokens_in + s.tokens_out) : '—', icon: Coins },
     { label: t('dashboard.kpi.abnormal'), flow: chs.filter((c) => c.status !== 'active').length, icon: AlertTriangle },
   ]
 

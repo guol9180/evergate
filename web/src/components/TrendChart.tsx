@@ -1,16 +1,15 @@
 import { useMemo } from 'react'
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import type { UsageDailyPoint } from '../api/types'
-import { fmtInt, fmtMoney, fmtMs } from '../lib/format'
+import { fmtInt, fmtMs } from '../lib/format'
 import { t, tf } from '../lib/i18n'
 
 /** 趋势图可切换的柱状指标；成功率折线始终保留。 */
-export type TrendMetric = 'requests' | 'tokens' | 'cost' | 'firstToken'
+export type TrendMetric = 'requests' | 'tokens' | 'firstToken'
 
 export const TREND_METRICS: readonly { value: TrendMetric; label: Parameters<typeof t>[0] }[] = [
   { value: 'requests', label: 'chart.metric.requests' },
   { value: 'tokens', label: 'chart.metric.tokens' },
-  { value: 'cost', label: 'chart.metric.cost' },
   { value: 'firstToken', label: 'chart.metric.firstToken' },
 ]
 
@@ -32,8 +31,6 @@ function metricDataKey(metric: TrendMetric): keyof TrendRow {
   switch (metric) {
     case 'tokens':
       return 'totalTokens'
-    case 'cost':
-      return 'cost_micros'
     case 'firstToken':
       return 'first_token_avg_ms'
     default:
@@ -45,8 +42,6 @@ function formatMetricValue(metric: TrendMetric, row: TrendRow): string {
   switch (metric) {
     case 'tokens':
       return row.totalTokens == null ? '—' : fmtInt(row.totalTokens)
-    case 'cost':
-      return fmtMoney(row.cost_micros)
     case 'firstToken':
       return row.first_token_avg_ms == null ? '—' : fmtMs(row.first_token_avg_ms)
     default:
@@ -55,7 +50,7 @@ function formatMetricValue(metric: TrendMetric, row: TrendRow): string {
 }
 
 /**
- * 用量趋势：柱 = 所选指标（请求 / Token / 成本 / 首 token 延迟），线 = 成功率。
+ * 用量趋势：柱 = 所选指标（请求 / Token / 首 token 延迟），线 = 成功率。
  * 使用 Recharts ComposedChart，数据量固定为按天聚合，SVG 渲染足够且交互/主题一致。
  */
 export function TrendChart({
@@ -78,7 +73,7 @@ export function TrendChart({
     [data],
   )
   const dataKey = metricDataKey(metric)
-  const axisFormatter = (value: number) => (metric === 'cost' ? `$${compactNumber(value / 1_000_000)}` : compactNumber(value))
+  const axisFormatter = (value: number) => compactNumber(value)
 
   return (
     <div className={`w-full ${className}`}>
@@ -144,8 +139,6 @@ function ChartTooltip({ active, payload, metric }: TooltipContentProps & { metri
   const row = payload[0]?.payload as TrendRow | undefined
   if (!row) return null
   const current = metric ?? 'requests'
-  const costIssues = row.unpriced_requests + row.no_usage_requests + row.unknown_cost_requests
-  const costKnown = row.requests === 0 || row.priced_requests > 0 || costIssues === 0
   return (
     <div className="min-w-36 rounded-lg border border-line bg-surface/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
       <div className="font-medium text-foreground-soft">{row.date}</div>
@@ -174,14 +167,10 @@ function ChartTooltip({ active, payload, metric }: TooltipContentProps & { metri
             <dd className="tabular-nums text-foreground-soft">{fmtInt(row.cache_read_tokens)}</dd>
           </div>
         )}
-        <div className="flex items-center justify-between gap-4">
-          <dt className="text-subtle">{t('chart.cost')}</dt>
-          <dd className="tabular-nums text-foreground-soft">{costKnown ? fmtMoney(row.cost_micros) : '—'}</dd>
-        </div>
-        {costIssues > 0 && (
+        {!!row.no_usage_requests && (
           <div className="flex items-center justify-between gap-4 text-warning-text">
-            <dt>{t('chart.costStatus')}</dt>
-            <dd>{tf('chart.costIssues', { count: fmtInt(costIssues) })}</dd>
+            <dt>{t('chart.noUsage')}</dt>
+            <dd>{tf('chart.noUsageCount', { count: fmtInt(row.no_usage_requests) })}</dd>
           </div>
         )}
       </dl>

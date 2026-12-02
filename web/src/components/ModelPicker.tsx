@@ -5,14 +5,11 @@ import { cn } from 'cn'
 import { Badge, Button, Checkbox, Empty, ErrorText, Popover, PopoverAnchor, PopoverContent, SegmentedControl, Spinner } from './ui'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui-ext'
 import { t, tf } from '../lib/i18n'
-import { priceHint } from './PriceTable'
 
 export interface ModelPickerOption {
   publicModel: string
   upstreamModel: string
   context?: string
-  /** 上游目录声明的价格（USD / 百万 token，输入 / 输出）；有则可一并写入价格覆盖 */
-  price?: { input_micros_per_million: number; output_micros_per_million: number }
 }
 
 interface ModelPickerProps {
@@ -28,7 +25,7 @@ interface ModelPickerProps {
   error?: string
   truncated?: boolean
   protocol?: string
-  onApply: (models: string[], mode: 'append' | 'replace', withPrices: boolean) => void
+  onApply: (models: string[], mode: 'append' | 'replace') => void
 }
 
 /**
@@ -49,9 +46,7 @@ export default function ModelPicker({
   onApply,
 }: ModelPickerProps) {
   const [mode, setMode] = useState<'append' | 'replace'>('append')
-  const [withPrices, setWithPrices] = useState(true)
   const [overrides, setOverrides] = useState<Map<string, boolean>>(() => new Map())
-  const hasPrices = options.some((option) => option.price != null)
   // 选中态以 publicModel 为键：同名重复行只会表达同一个状态，这里直接去重
   const items = useMemo(() => {
     const seen = new Set<string>()
@@ -126,12 +121,6 @@ export default function ModelPicker({
                   <span className={cn('mt-0.5 block break-all text-xs', mapped ? 'text-brand-text' : 'text-subtle')}>
                     {mapped ? `${item.publicModel} → ${item.upstreamModel}` : tf('picker.upstreamSame', { model: item.upstreamModel })}
                     {item.context && <span className="text-subtle"> · {item.context}</span>}
-                    {item.price && (
-                      <span className="text-success-text">
-                        {' '}
-                        · {priceHint(item.price.input_micros_per_million, item.price.output_micros_per_million)}
-                      </span>
-                    )}
                   </span>
                 </span>
               </CommandItem>
@@ -181,16 +170,6 @@ export default function ModelPicker({
                 { value: 'replace', label: t('picker.replace') },
               ]}
             />
-            {hasPrices && (
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-success-text">
-                <Checkbox
-                  checked={withPrices}
-                  onCheckedChange={(next) => setWithPrices(next === true)}
-                  aria-label={t('picker.writePrices')}
-                />
-                {t('picker.writePrices')}
-              </label>
-            )}
           </div>
           <div className="flex gap-2">
             {/* 内联选择器嵌在表单里，叫"取消"会和弹窗自己的取消按钮同名；它只是收起，不丢弃已填内容 */}
@@ -200,7 +179,7 @@ export default function ModelPicker({
             <Button
               type="button"
               disabled={selected.size === 0 || loading || Boolean(error)}
-              onClick={() => onApply([...selected].sort(), mode, hasPrices && withPrices)}
+              onClick={() => onApply([...selected].sort(), mode)}
             >
               {t('picker.confirm')}
             </Button>

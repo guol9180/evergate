@@ -155,7 +155,7 @@ describe('ModelPicker（cmdk 多选）', () => {
     expect(screen.getByRole('button', { name: t('picker.confirm') }).hasAttribute('disabled')).toBe(true)
     await user.click(screen.getByText(t('picker.selectAll')))
     await user.click(screen.getByRole('button', { name: t('picker.confirm') }))
-    expect(onApply).toHaveBeenCalledWith(['alpha', 'beta', 'gamma'], 'append', false)
+    expect(onApply).toHaveBeenCalledWith(['alpha', 'beta', 'gamma'], 'append')
   })
 
   it('搜索框里 Enter 切换当前高亮项（键盘导航由 cmdk 负责），搜索词过滤列表', async () => {

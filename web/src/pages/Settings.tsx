@@ -127,7 +127,7 @@ export default function Settings() {
             <div className="min-w-0">
               <dt className="text-subtle">{t('settings.configSource')}</dt>
               <dd className="mt-1">
-                <Badge tone="neutral">{settings.data.paths.config_source || t('cost.unknown')}</Badge>
+                <Badge tone="neutral">{settings.data.paths.config_source || t('common.unknown')}</Badge>
               </dd>
             </div>
           </dl>

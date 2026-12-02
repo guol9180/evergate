@@ -22,7 +22,6 @@ vi.mock('../../src/api/hooks', async (importOriginal) => {
     useSaveAlerts: () => ({ mutate: state.save, isPending: false, isError: false, error: null }),
     useTestAlert: () => ({ mutate: state.test, isPending: false, isError: false, error: null }),
     useChannels: () => ({ data: state.channels, isPending: false, isError: false, error: null }),
-    useUsagePrices: () => ({ data: undefined, isPending: false, isError: false, error: null }),
   }
 })
 

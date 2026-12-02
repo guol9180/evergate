@@ -56,7 +56,6 @@ vi.mock('../../src/api/hooks', async (importOriginal) => {
       isPending: false,
     }),
     useTokens: () => ({ data: { items: [] }, isPending: false }),
-    useUsagePrices: () => ({ data: undefined, isPending: false }),
     useChannel: () => ({ data: undefined, isPending: false }),
   }
 })

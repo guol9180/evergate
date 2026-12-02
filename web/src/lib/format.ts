@@ -52,26 +52,6 @@ export function fmtBytes(bytes: number | null | undefined): string {
   return `${text} ${units[unit]}`
 }
 
-/** 微美元 → 美元展示；去掉末尾多余的 0。 */
-export function fmtMoney(micros: number | null | undefined): string {
-  return `$${((micros ?? 0) / 1_000_000).toFixed(6).replace(/\.?0+$/, '')}`
-}
-
-export function fmtRequestCost(micros: number | null | undefined, status: string | null | undefined): string {
-  switch (status) {
-    case 'priced':
-      return fmtMoney(micros)
-    case 'unpriced':
-      return t('cost.unpriced')
-    case 'no_usage':
-      return t('cost.noUsage')
-    case 'subscription':
-      return t('cost.subscription')
-    default:
-      return t('cost.unknown')
-  }
-}
-
 /**
  * key 导入结果的统一文案（渠道 key 面板与新建渠道内联导入共用）：
  * 有新增走成功提示并附跳过数，全被跳过时明确告知没有新增，避免误以为导入成功。

@@ -24,8 +24,6 @@ const codeKeys: Record<string, MessageKey> = {
   channels_query_failed: 'error.channels_query_failed',
   config_channels_invalid: 'error.config_channels_invalid',
   config_fallbacks_invalid: 'error.config_fallbacks_invalid',
-  config_price_default_invalid: 'error.config_price_default_invalid',
-  config_price_overrides_invalid: 'error.config_price_overrides_invalid',
   config_settings_invalid: 'error.config_settings_invalid',
   config_tokens_invalid: 'error.config_tokens_invalid',
   conflict: 'error.conflict',
@@ -61,8 +59,6 @@ const codeKeys: Record<string, MessageKey> = {
   not_found: 'error.not_found',
   password_too_short: 'error.password_too_short',
   playground_disabled: 'error.playground_disabled',
-  prices_query_failed: 'error.prices_query_failed',
-  pricing_not_ready: 'error.pricing_not_ready',
   prober_not_ready: 'error.prober_not_ready',
   query_failed: 'error.query_failed',
   range_too_long: 'error.range_too_long',
@@ -97,8 +93,6 @@ const dynamicCodes = new Set([
   'fallbacks_save_failed',
   'config_channels_invalid',
   'config_fallbacks_invalid',
-  'config_price_default_invalid',
-  'config_price_overrides_invalid',
   'config_settings_invalid',
   'config_tokens_invalid',
 ])
@@ -118,8 +112,6 @@ function detailOf(message: string, code: string): string {
   const serverPrefix: Record<string, RegExp> = {
     config_channels_invalid: /^channels\[\d+\]:\s*/,
     config_fallbacks_invalid: /^model_fallbacks:\s*/,
-    config_price_default_invalid: /^price_default:\s*/,
-    config_price_overrides_invalid: /^price_overrides:\s*/,
     config_settings_invalid: /^settings:\s*/,
     config_tokens_invalid: /^tokens\[[^\]]*\]:\s*/,
   }

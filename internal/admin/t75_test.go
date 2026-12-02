@@ -60,6 +60,15 @@ func TestLogsStatsAndCSVExport(t *testing.T) {
 	seedLog(t, env, 200, 300, "m-a")
 	seedLog(t, env, 200, 500, "m-b")
 	seedLog(t, env, 503, 700, "m-b")
+	// 今日 Token 求和口径：输入 / 输出各 100 / 40；503 那条也计入（与请求数同口径，不按成败过滤）
+	for _, status := range []int{200, 503} {
+		if err := env.db.Create(&store.RequestLog{
+			CreatedAt: time.Now().UTC(), StatusCode: status, Model: "m-a", TotalMS: 50,
+			PromptTokens: 100, CompletionTokens: 40,
+		}).Error; err != nil {
+			t.Fatalf("seed token log: %v", err)
+		}
+	}
 
 	code, body, _ := env.req(t, "GET", "/admin/api/logs/stats", cookie, "")
 	if code != http.StatusOK {
@@ -72,11 +81,16 @@ func TestLogsStatsAndCSVExport(t *testing.T) {
 		t.Fatalf("decode stats: %v", err)
 	}
 	s := resp.Data.Stats
-	if s.Total != 4 || s.Success != 3 || s.SuccessRate == nil || *s.SuccessRate != 75 {
+	if s.Total != 6 || s.Success != 4 || s.TokensIn != 200 || s.TokensOut != 80 {
 		t.Fatalf("stats = %+v", s)
 	}
-	if s.P50MS == nil || *s.P50MS != 300 || s.P95MS == nil || *s.P95MS != 700 {
-		t.Fatalf("percentiles = p50=%v p95=%v, want 300/700", s.P50MS, s.P95MS)
+	// 成功率按全部请求算：4 / 6 = 66.7%
+	if s.SuccessRate == nil || *s.SuccessRate < 66.6 || *s.SuccessRate > 66.7 {
+		t.Fatalf("success rate = %v", s.SuccessRate)
+	}
+	// 延迟样本 50 / 50 / 100 / 300 / 500 / 700（ms）：最近秩 P50 = 第 3 位 100，P95 = 第 6 位 700
+	if s.P50MS == nil || *s.P50MS != 100 || s.P95MS == nil || *s.P95MS != 700 {
+		t.Fatalf("percentiles = p50=%v p95=%v, want 100/700", s.P50MS, s.P95MS)
 	}
 
 	// 筛选参数与 /logs 共用：只看 m-b 应得 2 条、成功率 50%。

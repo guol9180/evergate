@@ -54,14 +54,6 @@ test('only GOAT overrides the messages path', () => {
   )
 })
 
-// 付月费的套餐预设默认标记订阅（不按 token 计成本）；按量预设不带该标记（T142）
-test('only flat-rate plan presets default to subscription billing', () => {
-  const subscriptions = CHANNEL_PRESETS.filter((preset) => preset.subscription)
-    .map((preset) => preset.id)
-    .sort()
-  assert.deepEqual(subscriptions, ['bigmodel-coding', 'command-code-goat', 'opencode-go', 'zai-coding'])
-})
-
 test('preset channel names avoid the unique index with -2 / -3 suffixes', () => {
   assert.equal(uniquePresetName('bigmodel-main', []), 'bigmodel-main')
   assert.equal(uniquePresetName('bigmodel-main', ['bigmodel-main']), 'bigmodel-main-2')

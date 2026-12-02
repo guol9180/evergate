@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { parseAsInteger, parseAsIsoDateTime, parseAsString, useQueryState } from 'nuqs'
 import { endOfDay, startOfDay } from 'date-fns'
 import type { DateRange } from 'react-day-picker'
@@ -30,9 +29,8 @@ import { DataTable, DataTableColumnToggle, type DataTableColumn, DateRangePicker
 import type { ColumnVisibilityState } from '@tanstack/react-table'
 import { notify } from '../components/Toaster'
 import RetryTimeline, { lastAttempt } from '../components/RetryTimeline'
-import { PriceSourceBadge } from '../components/PriceTable'
 import type { RequestLog } from '../api/types'
-import { describeUpstreamError, fmtInt, fmtMs, fmtRequestCost, httpStatusTone, kindText, statusTone } from '../lib/format'
+import { describeUpstreamError, fmtInt, fmtMs, httpStatusTone, kindText, statusTone } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { modelFacetOptions } from '../lib/logModels'
 import { colon, t, tf } from '../lib/i18n'
@@ -241,13 +239,6 @@ export default function Logs() {
       className: 'text-xs text-muted-foreground',
       sortKey: (l) => l.total_tokens,
       cell: (l) => `${l.prompt_tokens}/${l.completion_tokens}`,
-    },
-    {
-      id: 'cost',
-      header: t('table.cost'),
-      className: 'whitespace-nowrap text-xs',
-      sortKey: (l) => l.cost_micros,
-      cell: (l) => fmtRequestCost(l.cost_micros, l.cost_status),
     },
     {
       id: 'token',
@@ -479,7 +470,8 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
     (last?.channel_name ? tf('logs.detail.lastAttemptOf', { channel: last.channel_name, note: t('logs.detail.lastAttempt') }) : '')
   const chain = modelChain(log)
   const upstream = describeUpstreamError(log.error_message)
-  const priced = log.cost_status === 'priced'
+  // 成功但输入 / 输出 token 均为 0：上游没有返回 usage，Token 数字不可信（口径与用量页 no_usage_requests 一致）
+  const noUsage = log.status_code >= 200 && log.status_code < 400 && (log.prompt_tokens || 0) + (log.completion_tokens || 0) === 0
   const attempts = log.retry_trace ?? []
   const tint =
     tone === 'success'
@@ -548,7 +540,7 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
         <dl className="mt-3 grid grid-cols-3 gap-2">
           <SummaryStat label={t('table.firstToken')} value={fmtMs(log.first_token_ms || undefined)} />
           <SummaryStat label={t('table.totalMs')} value={fmtMs(log.total_ms || undefined)} />
-          <SummaryStat label={t('table.cost')} value={fmtRequestCost(log.cost_micros, log.cost_status)} muted={!priced} />
+          <SummaryStat label={t('log.field.totalTokens')} value={fmtInt(log.total_tokens || 0)} />
         </dl>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-line-strong/50 pt-3">
           {channelID ? (
@@ -567,16 +559,7 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
         </div>
       </section>
 
-      <Disclosure
-        title={t('logs.section.usage')}
-        badge={
-          priced ? undefined : (
-            <Badge tone="warning" compact>
-              {fmtRequestCost(log.cost_micros, log.cost_status)}
-            </Badge>
-          )
-        }
-      >
+      <Disclosure title={t('logs.section.usage')}>
         <div className="grid grid-cols-3 gap-2">
           <TokenStat label={t('log.field.promptTokens')} value={fmtInt(log.prompt_tokens)} />
           <TokenStat label={t('log.field.completionTokens')} value={fmtInt(log.completion_tokens)} />
@@ -585,34 +568,9 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
           {!!log.cache_write_tokens && <TokenStat label={t('log.field.cacheWriteTokens')} value={fmtInt(log.cache_write_tokens)} />}
           {!!log.reasoning_tokens && <TokenStat label={t('log.field.reasoningTokens')} value={fmtInt(log.reasoning_tokens)} />}
         </div>
-        {/* 成本数值已在摘要带；这里只补来源与未计价原因 */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line-soft pt-3 text-xs">
-          <span className="text-subtle">{t('usage.price.sourceLabel')}</span>
-          {log.price_source ? (
-            <PriceSourceBadge source={log.price_source} />
-          ) : (
-            <span className="text-foreground-soft">{t('cost.unknown')}</span>
-          )}
-        </div>
-        {!priced && (
-          <Alert
-            tone={log.cost_status === 'unpriced' ? 'warning' : 'neutral'}
-            className="mt-2"
-            action={
-              log.cost_status === 'unpriced' ? (
-                <Link to="/usage" className="text-xs font-medium underline underline-offset-2">
-                  {t('cost.setPrices')}
-                </Link>
-              ) : undefined
-            }
-          >
-            {log.cost_status === 'unpriced'
-              ? tf('cost.unpricedReason', { model: log.upstream_model || log.model })
-              : log.cost_status === 'no_usage'
-                ? t('cost.noUsageReason')
-                : log.cost_status === 'subscription'
-                  ? t('cost.subscriptionReason')
-                  : t('cost.unknownReason')}
+        {noUsage && (
+          <Alert tone="neutral" className="mt-2">
+            <p>{t('logs.detail.noUsage')}</p>
           </Alert>
         )}
       </Disclosure>

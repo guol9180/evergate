@@ -29,7 +29,6 @@ import type {
   UpdateJob,
   UpdateProgress,
   UpdateStatus,
-  UsagePrices,
   UsageReport,
 } from './types'
 
@@ -544,7 +543,6 @@ export function useImportConfig() {
       qc.invalidateQueries({ queryKey: ['tokens'] })
       qc.invalidateQueries({ queryKey: ['model-fallbacks'] })
       qc.invalidateQueries({ queryKey: ['system-settings'] })
-      qc.invalidateQueries({ queryKey: ['usage-prices'] })
     },
   })
 }
@@ -595,49 +593,5 @@ export function useUsageReport(filters: UsageFilters) {
   return useQuery({
     queryKey: ['usage-report', filters],
     queryFn: () => api<UsageReport>(`/admin/api/usage/report?${params.toString()}`),
-  })
-}
-
-export function useUsagePrices() {
-  return useQuery({
-    queryKey: ['usage-prices'],
-    queryFn: () => api<UsagePrices>('/admin/api/usage/prices'),
-  })
-}
-
-/** 价格写入载荷：缓存价为 0 表示未设置，计费时按输入价。 */
-export interface PriceFields {
-  input_micros_per_million: number
-  output_micros_per_million: number
-  cache_read_micros_per_million: number
-  cache_write_micros_per_million: number
-}
-
-export function useSetDefaultPrice() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (data: PriceFields) => api<UsagePrices>('/admin/api/usage/prices/default', { method: 'PUT', body: JSON.stringify(data) }),
-    onSuccess: (data) => qc.setQueryData(['usage-prices'], data),
-  })
-}
-
-export function useUpsertPriceOverride() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (data: PriceFields & { channel_id: number; model: string }) =>
-      api<UsagePrices>('/admin/api/usage/prices/overrides', { method: 'POST', body: JSON.stringify(data) }),
-    onSuccess: (data, variables) => {
-      qc.setQueryData(['usage-prices'], data)
-      // 渠道详情里带着生效价格，覆盖变了要重取，否则编辑弹窗的价格表还是旧值
-      void qc.invalidateQueries({ queryKey: ['channel', variables.channel_id] })
-    },
-  })
-}
-
-export function useDeletePriceOverride() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: number) => api<UsagePrices>(`/admin/api/usage/prices/overrides/${id}`, { method: 'DELETE' }),
-    onSuccess: (data) => qc.setQueryData(['usage-prices'], data),
   })
 }

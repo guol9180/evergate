@@ -2,18 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bucketByLocalDay, localDayKey } from '../src/lib/usage.ts'
 
-const point = (hour: string, requests: number, cost: number) => ({
+const point = (hour: string, requests: number, tokensIn: number) => ({
   hour,
   requests,
   success: requests,
-  tokens_in: 0,
+  tokens_in: tokensIn,
   tokens_out: 0,
-  cost_micros: cost,
-  cost: cost / 1e6,
-  priced_requests: 0,
-  unpriced_requests: 0,
   no_usage_requests: 0,
-  unknown_cost_requests: 0,
 })
 
 test('UTC hourly points are summed into the user local day (T109 ⑤)', () => {
@@ -26,7 +21,7 @@ test('UTC hourly points are summed into the user local day (T109 ⑤)', () => {
   assert.equal(same.length, 1)
   assert.equal(same[0].date, localDayKey(noon.toISOString()))
   assert.equal(same[0].requests, 5)
-  assert.equal(same[0].cost_micros, 25)
+  assert.equal(same[0].tokens_in, 25)
   // 前一天 23:00 的小时点归前一天，不并入「今天」
   const late = new Date(midnight.getTime() - 3_600_000)
   const split = bucketByLocalDay([point(late.toISOString(), 1, 1), point(midnight.toISOString(), 1, 1)])

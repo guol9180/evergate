@@ -15,7 +15,7 @@
 
 - **统一入口**：OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 与 Gemini API 四种协议，见[协议接入](./docs/agents/运维配置.md#协议接入)
 - **高可用**：多渠道与 key 池调度，故障自动切换、按预算模型降级
-- **管理台**：渠道、下游令牌、请求日志（重试轨迹）、调试台、用量成本、系统设置与审计日志
+- **管理台**：渠道、下游令牌、请求日志（重试轨迹）、调试台、用量统计、系统设置与审计日志
 - **轻量交付**：单二进制 + SQLite，无需 Docker / Redis / 外部数据库
 - **可运维**：Prometheus 指标、可选 OTLP 导出、一键更新
 
@@ -124,7 +124,7 @@ curl http://localhost:8787/v1/messages \
 
 ## 文档
 
-- [FAQ 与故障排查](./docs/agents/FAQ.md)：错误码含义、cooldown 恢复、成本显示、初始密码、备份迁移
+- [FAQ 与故障排查](./docs/agents/FAQ.md)：错误码含义、cooldown 恢复、usage 缺失、初始密码、备份迁移
 - [运维与配置](./docs/agents/运维配置.md)：路径、协议接入矩阵、健康探测、环境变量
 - [HTTPS 与反向代理](./docs/agents/HTTPS与反向代理.md)：Caddy / Nginx 最小配置
 - [回滚与备份](./docs/agents/回滚与备份.md)

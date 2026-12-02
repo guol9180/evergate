@@ -128,6 +128,8 @@ func (a *API) logModelFacets(c *gin.Context) {
 type logStats struct {
 	Total       int64    `json:"total"`
 	Success     int64    `json:"success"`
+	TokensIn    int64    `json:"tokens_in"`
+	TokensOut   int64    `json:"tokens_out"`
 	SuccessRate *float64 `json:"success_rate"`
 	P50MS       *int64   `json:"p50_ms"`
 	P95MS       *int64   `json:"p95_ms"`
@@ -143,18 +145,22 @@ func (a *API) logStatsHandler(c *gin.Context) {
 	var agg struct {
 		Total      int64 `gorm:"column:total"`
 		Success    int64 `gorm:"column:success"`
+		TokensIn   int64 `gorm:"column:tokens_in"`
+		TokensOut  int64 `gorm:"column:tokens_out"`
 		LatencyN   int64 `gorm:"column:latency_n"`
 		LatencySum int64 `gorm:"column:latency_sum"`
 	}
 	// 计数、成功率与均值一次聚合完成；2xx/3xx 计为成功，与筛选栏的 success 分组同口径。
 	if err := q.Select(`COUNT(*) AS total,
 		SUM(CASE WHEN status_code >= 200 AND status_code < 400 THEN 1 ELSE 0 END) AS success,
+		COALESCE(SUM(prompt_tokens), 0) AS tokens_in,
+		COALESCE(SUM(completion_tokens), 0) AS tokens_out,
 		SUM(CASE WHEN total_ms > 0 THEN 1 ELSE 0 END) AS latency_n,
 		COALESCE(SUM(CASE WHEN total_ms > 0 THEN total_ms END), 0) AS latency_sum`).Scan(&agg).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "query_failed", "查询失败")
 		return
 	}
-	stats := logStats{Total: agg.Total, Success: agg.Success}
+	stats := logStats{Total: agg.Total, Success: agg.Success, TokensIn: agg.TokensIn, TokensOut: agg.TokensOut}
 	if agg.Total > 0 {
 		rate := float64(agg.Success) / float64(agg.Total) * 100
 		stats.SuccessRate = &rate

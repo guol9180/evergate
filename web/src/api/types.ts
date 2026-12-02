@@ -131,7 +131,6 @@ export interface Channel {
   supports_anthropic: boolean
   supports_gemini: boolean
   messages_path?: string
-  billing_mode?: 'pay_as_you_go' | 'subscription'
   timeout_config: ChannelTimeouts | null
   /** 上游目录同步差异（只提示，不改写 models）；checked_at 为空表示尚未同步 */
   catalog_diff?: ChannelCatalogDiff | null
@@ -166,18 +165,6 @@ export interface ChannelKey {
 export interface ChannelDetail {
   channel: Channel
   keys: ChannelKey[]
-  prices?: EffectivePrice[]
-}
-
-/** 某渠道某模型的生效价格及来源（override / default / 空表示未计价）。 */
-export interface EffectivePrice {
-  model: string
-  input_micros_per_million: number
-  output_micros_per_million: number
-  /** 缓存读写价（微美元 / 百万 token）；0 表示未设置，计费时按输入价 */
-  cache_read_micros_per_million: number
-  cache_write_micros_per_million: number
-  source: 'override' | 'default' | ''
 }
 
 export interface TestResult {
@@ -197,13 +184,6 @@ export interface TestResult {
 export interface ModelPreviewItem {
   public_model: string
   upstream_model: string
-  /** 上游目录带 OpenRouter 风格 pricing 时的微美元 / 百万 token */
-  price_micros?: {
-    input_micros_per_million: number
-    output_micros_per_million: number
-    cache_read_micros_per_million?: number
-    cache_write_micros_per_million?: number
-  }
 }
 
 export interface ModelPreview {
@@ -281,11 +261,6 @@ export interface RequestLog {
   cached_tokens?: number
   cache_write_tokens?: number
   reasoning_tokens?: number
-  cost_micros: number
-  cost_status: string
-  cost: number
-  /** 计价来源：override / default / catalog（历史日志，内置目录已下线）；空表示历史日志或未计价 */
-  price_source?: '' | 'override' | 'default' | 'catalog'
   ip: string
   user_agent: string
   /** 请求级覆盖的脱敏摘要；为空表示没有覆盖 */
@@ -311,13 +286,8 @@ export interface UsageTotals {
   tokens_in: number
   tokens_out: number
   cache_read_tokens?: number
-  cost_micros: number
-  cost: number
-  priced_requests: number
-  unpriced_requests: number
+  /** 成功但上游未返回 usage 的请求数；Token 总量含这部分时不可信 */
   no_usage_requests: number
-  subscription_requests?: number
-  unknown_cost_requests: number
 }
 
 /** 聚合表按 UTC 小时落库：hour 为 UTC 整点起点（RFC3339） */
@@ -328,13 +298,7 @@ export interface UsageHourlyPoint {
   tokens_in: number
   tokens_out: number
   cache_read_tokens?: number
-  cost_micros: number
-  cost: number
-  priced_requests: number
-  unpriced_requests: number
   no_usage_requests: number
-  subscription_requests?: number
-  unknown_cost_requests: number
   first_token_avg_ms?: number
   first_token_samples?: number
 }
@@ -347,13 +311,7 @@ export interface UsageDailyPoint {
   tokens_in: number
   tokens_out: number
   cache_read_tokens?: number
-  cost_micros: number
-  cost: number
-  priced_requests: number
-  unpriced_requests: number
   no_usage_requests: number
-  subscription_requests?: number
-  unknown_cost_requests: number
   /** 该小时成功请求的首 token 平均延迟（ms）；日志已清理时缺省 */
   first_token_avg_ms?: number
   /** 参与首 token 均值的样本数，供按本地日加权平均 */
@@ -369,13 +327,7 @@ export interface UsageDimensionRow {
   tokens_in: number
   tokens_out: number
   cache_read_tokens?: number
-  cost_micros: number
-  cost: number
-  priced_requests: number
-  unpriced_requests: number
   no_usage_requests: number
-  subscription_requests?: number
-  unknown_cost_requests: number
   /** 首 token 延迟统计（ms）来自仍保留的请求日志；无样本时缺省 */
   first_token_avg_ms?: number
   first_token_p50_ms?: number
@@ -388,33 +340,15 @@ export interface UsageReport {
   totals: UsageTotals
   hourly: UsageHourlyPoint[]
   top_channels: UsageDimensionRow[]
-  /** 区间内有套餐请求的渠道（不限条数），只带 token 用量 */
-  subscription_rows?: UsageDimensionRow[]
   top_models: UsageDimensionRow[]
   top_tokens: UsageDimensionRow[]
 }
-
-export interface ModelPrice {
-  id: number
-  channel_id: number
-  model: string
-  input_micros_per_million: number
-  output_micros_per_million: number
-  cache_read_micros_per_million: number
-  cache_write_micros_per_million: number
-  created_at: string
-  updated_at: string
-}
-
-export interface UsagePrices {
-  default: ModelPrice | null
-  overrides: ModelPrice[]
-}
-
 /** /admin/api/logs/stats：基于全部匹配行的聚合（T75）。 */
 export interface LogStats {
   total: number
   success: number
+  tokens_in: number
+  tokens_out: number
   success_rate: number | null
   p50_ms: number | null
   p95_ms: number | null

@@ -3,7 +3,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { AlertTriangle, ChevronDown, ChevronRight, CircleDollarSign, KeyRound, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, KeyRound, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import {
   useBatchAddKeys,
   useChannel,
@@ -17,7 +17,6 @@ import {
   useTestChannel,
   useToggleChannel,
   useUpdateKey,
-  useUpsertPriceOverride,
 } from '../api/hooks'
 import {
   Alert,
@@ -37,7 +36,6 @@ import {
   Select,
   SettingRow,
   SkeletonRows,
-  Spinner,
   StatusBadge,
   Switch,
   Textarea,
@@ -57,7 +55,6 @@ import { applyModelSelection } from '../lib/modelSelection'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
 import ModelMappingEditor from '../components/ModelMappingEditor'
-import PriceTable from '../components/PriceTable'
 import TestAllPanel from '../components/TestAllPanel'
 import { describeError, errorCode, errorMessage } from '../lib/errors'
 import { upstreamLabel } from '../lib/upstream'
@@ -666,8 +663,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const save = useSaveChannel()
   const preview = usePreviewChannelModels()
   const channels = useChannels()
-  const channelDetail = useChannel(channel?.id ?? null)
-  const upsertPrice = useUpsertPriceOverride()
   const addKeys = useBatchAddKeys({ silentError: true })
   const formID = 'channel-form'
   const modelsId = useId()
@@ -697,7 +692,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       supportsResponses: z.boolean(),
       supportsAnthropic: z.boolean(),
       supportsGemini: z.boolean(),
-      subscription: z.boolean(),
       messagesPath: z
         .string()
         .trim()
@@ -728,7 +722,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       supportsResponses: channel?.supports_responses ?? false,
       supportsAnthropic: channel?.supports_anthropic ?? false,
       supportsGemini: channel?.supports_gemini ?? false,
-      subscription: channel?.billing_mode === 'subscription',
       messagesPath: channel?.messages_path ?? '',
       priority: channel?.priority ?? 0,
       weight: channel?.weight ?? 1,
@@ -746,7 +739,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const messagesPath = watch('messagesPath')
   const messagesPathHint = messagesPath?.trim() || '/v1/messages'
   const supportsGemini = watch('supportsGemini')
-  const subscription = watch('subscription')
   const models = watch('models')
   const keysText = watch('keysText')
   const preset = findChannelPreset(presetId)
@@ -754,9 +746,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   // 有未保存更改时关闭需确认（Esc / 遮罩 / 取消按钮都走这里）
   const guard = useUnsavedGuard(formState.isDirty)
   const close = guard.guard(onClose)
-
-  // 生效价格（覆盖 → 全局默认 → 未计价）由服务端按已保存的模型计算；新建时尚无渠道记录，不展示价格
-  const priceRows = channelDetail.data?.prices ?? []
 
   const applyPreset = (id: string) => {
     setValue('presetId', id, { shouldDirty: true })
@@ -766,7 +755,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     setValue('supportsResponses', next.supportsResponses, { shouldDirty: true })
     setValue('supportsAnthropic', next.supportsAnthropic, { shouldDirty: true })
     setValue('supportsGemini', next.supportsGemini ?? false, { shouldDirty: true })
-    setValue('subscription', next.subscription ?? false, { shouldDirty: true })
     setValue('messagesPath', next.messagesPath ?? '', { shouldDirty: true })
     setValue('name', next.defaultName, { shouldDirty: true })
   }
@@ -823,7 +811,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           supports_responses: values.supportsResponses,
           supports_anthropic: values.supportsAnthropic,
           supports_gemini: values.supportsGemini,
-          billing_mode: values.subscription ? 'subscription' : 'pay_as_you_go',
           messages_path: values.messagesPath,
           ...(Object.keys(timeouts).length ? { timeout_config: timeouts } : {}),
         },
@@ -919,7 +906,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
               {supportsResponses && <Badge tone="info">Responses</Badge>}
               {supportsAnthropic && <Badge tone="brand">Messages</Badge>}
               {supportsGemini && <Badge tone="success">Gemini</Badge>}
-              {subscription && <Badge tone="warning">{t('channels.billing.subscription')}</Badge>}
             </div>
           </Alert>
         )}
@@ -993,13 +979,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
                 <Input {...register('messagesPath')} placeholder="/v1/messages" className="font-mono text-xs" />
               </Field>
             )}
-            <SettingRow
-              title={t('channels.billing.subscription')}
-              description={t('channels.billing.subscriptionHint')}
-              checked={subscription}
-              onChange={(enabled) => setValue('subscription', enabled, { shouldDirty: true })}
-              label={t('channels.billing.subscription')}
-            />
           </div>
         )}
         {!presetMode && (
@@ -1099,14 +1078,13 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
               options={(preview.data?.items ?? []).map((item) => ({
                 publicModel: item.public_model,
                 upstreamModel: item.upstream_model,
-                price: item.price_micros,
               }))}
               initialModels={splitLines(models)}
               protocol={preview.data?.protocol}
               truncated={preview.data?.truncated}
               loading={preview.isPending}
               error={preview.isError ? describeError(preview.error, t('channels.form.fetchFailedTitle')).summary : undefined}
-              onApply={(selected, mode, withPrices) => {
+              onApply={(selected, mode) => {
                 const next = applyModelSelection(
                   splitLines(models),
                   selected,
@@ -1114,23 +1092,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
                   (preview.data?.items ?? []).map((item) => item.public_model),
                 )
                 setValue('models', next.join('\n'), { shouldDirty: true })
-                // 上游目录声明了价格时勾选"同时写入价格覆盖"，就把价格固化成渠道覆盖，之后目录变动不影响计费
-                if (withPrices && channel) {
-                  const picked = new Set(selected)
-                  const written = new Set<string>()
-                  for (const item of preview.data?.items ?? []) {
-                    if (!picked.has(item.public_model) || !item.price_micros || written.has(item.upstream_model)) continue
-                    written.add(item.upstream_model)
-                    upsertPrice.mutate({
-                      channel_id: channel.id,
-                      model: item.upstream_model,
-                      input_micros_per_million: item.price_micros.input_micros_per_million,
-                      output_micros_per_million: item.price_micros.output_micros_per_million,
-                      cache_read_micros_per_million: item.price_micros.cache_read_micros_per_million ?? 0,
-                      cache_write_micros_per_million: item.price_micros.cache_write_micros_per_million ?? 0,
-                    })
-                  }
-                }
                 setShowModelPicker(false)
                 preview.reset()
               }}
@@ -1148,23 +1109,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             <UpstreamError error={preview.error} title={t('channels.form.fetchFailedTitle')} className="mt-2" />
           )}
         </div>
-        {presetMode && (
-          <div className="space-y-2">
-            <div>
-              <div className="text-sm font-medium text-foreground-soft">{t('channels.form.prices')}</div>
-              <div className="text-xs text-subtle">{t('channels.form.pricesHint')}</div>
-            </div>
-            {channel && channelDetail.isPending ? (
-              <div className="flex justify-center py-3">
-                <Spinner />
-              </div>
-            ) : priceRows.length > 0 ? (
-              <PriceTable prices={priceRows} />
-            ) : (
-              <Empty compact icon={<CircleDollarSign size={20} />} title={t('channels.form.pricesEmpty')} />
-            )}
-          </div>
-        )}
         {!presetMode && (
           <ModelMappingEditor value={watch('mapping')} onChange={(next) => setValue('mapping', next, { shouldDirty: true })} />
         )}

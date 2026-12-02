@@ -60,10 +60,6 @@ const successLog: RequestLog = {
   prompt_tokens: 100,
   completion_tokens: 50,
   total_tokens: 150,
-  cost_micros: 2100,
-  cost_status: 'priced',
-  cost: 0.0021,
-  price_source: 'catalog',
   ip: '127.0.0.1',
   user_agent: 'curl/8.0',
 }
@@ -119,20 +115,16 @@ const failedLog: RequestLog = {
   prompt_tokens: 0,
   completion_tokens: 0,
   total_tokens: 0,
-  cost_micros: 0,
-  cost_status: 'no_usage',
-  cost: 0,
-  price_source: '',
 }
-const unpricedLog: RequestLog = {
+// 成功但输入 / 输出 token 均为 0：上游没有返回 usage，详情里给中性提示
+const noUsageLog: RequestLog = {
   ...successLog,
   id: 3,
   model: 'custom-model',
   upstream_model: 'custom-model',
-  cost_status: 'unpriced',
-  cost_micros: 0,
-  cost: 0,
-  price_source: '',
+  prompt_tokens: 0,
+  completion_tokens: 0,
+  total_tokens: 0,
 }
 
 function renderLogs() {
@@ -149,7 +141,7 @@ const dataRows = () => screen.getAllByRole('row').slice(1)
 
 describe('Logs list and detail (T108)', () => {
   beforeEach(() => {
-    state.logs = [successLog, failedLog, unpricedLog]
+    state.logs = [successLog, failedLog, noUsageLog]
     state.lastFilters = null
     state.lastInterval = undefined
     state.refetch.mockClear()
@@ -171,7 +163,7 @@ describe('Logs list and detail (T108)', () => {
     await user.click(screen.getByText('DeepSeek 备用'))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('503 失败')).toBeTruthy()
-    for (const section of ['用量与成本', '错误', '重试轨迹', '请求上下文']) {
+    for (const section of ['用量', '错误', '重试轨迹', '请求上下文']) {
       expect(within(dialog).getByText(section)).toBeTruthy()
     }
     // 摘要带已经回答的事实不再在下方分组里重复：时间 / 模型 / 渠道 / 耗时只出现一次
@@ -189,8 +181,6 @@ describe('Logs list and detail (T108)', () => {
     expect(within(dialog).getByText('模型降级')).toBeTruthy()
     expect(within(dialog).getByText('预算降级')).toBeTruthy()
     expect(within(dialog).queryByText(/令牌剩余额度低于阈值/)).toBeNull()
-    // 未计价 / 无 usage 给出原因
-    expect(within(dialog).getByText(/上游没有返回 usage/)).toBeTruthy()
   })
 
   it('filters by channel from the detail and closes the drawer', async () => {
@@ -223,13 +213,15 @@ describe('Logs list and detail (T108)', () => {
     await waitFor(() => expect(state.refetch).toHaveBeenCalledTimes(1))
   })
 
-  it('explains an unpriced request and links to the price settings', async () => {
+  it('flags a successful request without usage and carries no cost semantics', async () => {
     const user = userEvent.setup()
     renderLogs()
     await user.click(screen.getByText('custom-model'))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/没有生效价格/)).toBeTruthy()
-    expect(within(dialog).getByRole('link', { name: '去设置价格' }).getAttribute('href')).toBe('/usage')
+    expect(within(dialog).getByText(/上游未返回 usage/)).toBeTruthy()
+    // 费用功能已退役：详情里不再出现价格 / 成本 / 未计价
+    expect(within(dialog).queryByText(/没有生效价格|去设置价格|未计价|成本/)).toBeNull()
+    expect(within(dialog).queryByRole('link', { name: '去设置价格' })).toBeNull()
   })
 
   it('offers logged models as options instead of a free-text input', async () => {
