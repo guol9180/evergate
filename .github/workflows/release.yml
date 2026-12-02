@@ -107,8 +107,9 @@ jobs:
 
   # 先建 GitHub Release（body / prerelease 来自 CHANGELOG），让 release 与 windows-installer 可以并行上传（T154）。
   create-release:
-    needs: quality
-    if: ${{ !cancelled() && (needs.quality.result == 'success' || needs.quality.result == 'skipped') }}
+    needs: [gate-ci, quality]
+    # gate-ci 必须成功（否则 quality 是被失败连带跳过的，不能放行）；quality 成功或按 CI 复用跳过均可。
+    if: ${{ !cancelled() && needs.gate-ci.result == 'success' && (needs.quality.result == 'success' || needs.quality.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -142,6 +143,8 @@ jobs:
 
   release:
     needs: create-release
+    # quality 被 gate-ci 跳过时，没有显式 if 的下游 job 会被连带跳过（T154 实测）；显式放行。
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -289,6 +292,7 @@ jobs:
 
   windows-installer:
     needs: create-release
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -365,8 +369,8 @@ jobs:
           gh release upload $env:RELEASE_TAG $installer --clobber
 
   macos-installer:
-    if: ${{ vars.ENABLE_MACOS_INSTALLER == 'true' }}
     needs: create-release
+    if: ${{ !cancelled() && vars.ENABLE_MACOS_INSTALLER == 'true' && needs.create-release.result == 'success' }}
     runs-on: macos-14
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
