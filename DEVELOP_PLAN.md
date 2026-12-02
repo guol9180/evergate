@@ -37,7 +37,7 @@
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
-| P9（发版中） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速；T155 发布 v0.11.1 | 按任务卡验收 |
+| P9（已完成，1 卡待复验） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 待人工复验 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -180,9 +180,23 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.11.1` 与 tag 精确对应且在 main 历史；新流水线四阶段全绿且 `quality` 被 gate-ci 跳过（或如实回退）；Release 资产与 npm 五包 = 0.11.1、`latest` 指向 0.11.1；下载重算 SHA-256 一致；记录 tag → 资产就绪的实际耗时与 v0.11.0 的 17m13s 对比
 - 边界：不含 macOS 安装器；不触碰 8787；不改产物命名与 npm 包结构
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-02 计划 CHANGELOG `## v0.11.1` + `openapi.yaml` 0.11.1 已写入；RISK #1 `NPM_TOKEN` 约 2026-12-13 到期，本次仍在有效期内
+  - 2026-12-02 执行 tag `v0.11.1` → `685d70c`，首次 push 事件触发新流水线时暴露跳过级联缺陷（run 46840813198：gate-ci → quality skipped → create-release 成功，但 release / windows-installer / verify-release 被连带跳过，产物与 npm 均未发布）。修复 `cec0c74`：`release` / `windows-installer` / `macos-installer` 补显式 `if: !cancelled() && needs.create-release.result == 'success'`；`create-release` 改 `needs: [gate-ci, quality]` 并要求 gate-ci 成功，避免 gate-ci 失败时误放行。`actionlint` 通过、main CI 绿
+  - 2026-12-02 验证 用修复后的 workflow `workflow_dispatch` 重放 tag（run 46844150501）：gate-ci 7s → quality **skipped** → create-release 7s → release 4m12s 与 windows-installer 3m13s **并行** → verify-release 2m13s；总计 **6m50s**（2026-12-02T08:44:46Z → 08:51:36Z），较 v0.11.0 的 17m13s 下降 60%。四阶段全绿；两处 npm 元数据等待在 120s 后按设计降级为 warning（darwin / wrapper / updates），本机约 2 分钟后复查五包均 `latest=0.11.1`
+  - 2026-12-02 验证 GitHub Release `v0.11.1` 正式版为 Latest：Windows setup 10,774,712 B（SHA256 `04E471D4024AF2F2BB1F45CB881A29DA09702FCB3C8F14272E682C9B93855FF0`）、Linux tar.gz 11,909,347 B（SHA256 `CB962B7D19A9557806D3EA76F157F83FBAFD592CE287DF79790D97BB94F25141`）、checksums 207 B；下载重算一致。npm 五包 `latest=0.11.1`。全新安装冒烟（npm win32 包 → 临时目录 18789 + mock 18790）：`current_version=v0.11.1`；`POST /v1/responses` 携带 `tool_search` + function 工具返回 200，mock 上游实收 body 仅含 `read_file` function 工具、无 `tool_search`。临时进程已停，8787 未触碰
+  - 2026-12-02 关卡 代码已发布，拆出 T155v 真实升级复验
+
+#### T155v: 复验 v0.11.0 → v0.11.1 真实旧→新升级（P3，待人工复验）
+
+- 目标：补齐 T155 剩余的人工复验项（发版清单第 4 节）
+- 验收标准：在 8787 已安装的 v0.11.0 实例上通过管理台触发更新到 v0.11.1，经历下载 / 校验 / 安装 / 重启四阶段；配置、数据库、自启动选择保留；升级后 Codex 走 Chat 渠道发带 `tool_search` 的请求不再报 `unsupported Responses tool type`
+- 边界：只复验升级链路与 tool_search 现象；发现缺陷另建修复卡
+- 阻塞项：需用户在 8787 真实实例上手动操作；类型：待复验；重启条件：用户有空执行；复查日期 2026-12-15
+- 状态：planned
+- 进度：
+  - 2026-12-02 计划 由 T155 拆出
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
