@@ -37,7 +37,7 @@
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
-| P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token | 按任务卡验收 |
+| P9（发版中） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排） | 按任务卡验收 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -117,11 +117,25 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.11.0` 与 tag 精确对应且在 main 历史；本地门禁全过；CI 全绿；Release 四阶段全绿；Release 资产与 npm 五包版本 = 0.11.0、`latest` 指向 0.11.0；下载重算 SHA-256 一致；全新安装一次并回写证据；真实旧→新升级（v0.10.0 → v0.11.0）由用户手动
 - 边界：不包含 macOS 安装器；执行方不触碰 8787；不回改已发版资产
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-02 计划 建卡：用户决策「调整左侧菜单排列，处理完就发版」——菜单按配置 → 使用 → 观测 → 设置重排（调试台前移到令牌之后、用量紧跟日志），`b221a9c`；T150 分支快进合入 main；CHANGELOG `## v0.11.0` + `openapi.yaml` 0.11.0 已写入
   - 2026-12-02 验证 本地门禁全过：前端 `tsc -b` 0 / eslint 0 / prettier ✓ / `test:unit` 32/32 / UI 35 文件 150/150；Go `gofmt` 无 diff / `go vet` 0 / `go test -p 1` 28 包全过 / scheduler 95.3% / relay 83% / `make staticcheck` 0 / scripts 10/10 / actionlint 1.7.7 通过 / `make build-all` 四平台；`make build-web` 重建 `web/dist`（菜单调整后的产物，52 chunk 变化）
 
+  - 2026-12-02 验证 推送 main `fad8cce` → [CI 46817448317](https://github.com/guol9180/evergate/actions/runs/46817448317) success → annotated tag `v0.11.0` → 首次 Release run `46818215894`：quality 过、release 在「等待 npm registry 元数据稳定」步骤失败（四包 `+ @heguoliang/evergate*@0.11.0` 均已发布成功，但 6 分钟内 `npm view` 对 `evergate-win32-x64` 仍返回空——registry 传播延迟，非发布失败；本机 10 分钟后复查陆续稳定）。按清单 `workflow_dispatch` 重放同 tag → run `46820473775` **quality 失败于 gitleaks**：dispatch 事件扫全部 291 个历史提交，翻出 2026-11-09 `647169a` 的 `persist_test.go` 占位密钥（base64 的 `master-test-key` / `session-test-key`）4 处 `generic-api-key` 误报；tag push 事件只扫事件范围（「No commits to scan」）所以此前从未暴露。定位与修复：`.gitleaks.toml` 的 `[[allowlists]] paths` 在 8.24.3 `[extend] useDefault` 下不生效（本地 `go run gitleaks@v8.24.3` 复现：加 `regexes` / 调换顺序 / `[allowlist]` 单数均无效；去掉 extend 则无规则等于不扫描）；`gitleaks:allow` 行内注释对历史提交无效；`.gitleaksignore` 的 line 位不支持 `*` 通配——改为四条精确 fingerprint 后本地 `detect` exit 0。`7aa0820`
+  - 2026-12-02 决策 **重建 tag**：修复 `.gitleaksignore` 必须可达于 tag（release.yml quality 以 `ref: RELEASE_TAG` checkout），而 GitHub Release 尚未创建、npm 仅四包已发且 publish 步骤幂等（`already published; skipping`），删除远程 `v0.11.0` 并重新打到 `7aa0820` 推送 → [Release run 46822666678](https://github.com/guol9180/evergate/actions/runs/46822666678) 四阶段全绿（quality → release → windows-installer → verify-release，macOS skipped）。GitHub Release `v0.11.0` 正式版（draft=false / prerelease=false，2026-12-02T06:19:10Z）为 Latest：Windows setup 10,777,667 B（SHA256 `3CAAB30567D08500ADA1B009D82CA011624304B0CFDF300EE1160189B304D420`）、Linux tar.gz 11,909,411 B（SHA256 `3BA4A35EF2D794E8032EDFBBBAB1FEF1395AD3E4DBE148B807D39C7A3683448E`）、checksums 207 B；下载重算一致。npm 五包 `latest=0.11.0`（含 `evergate-updates`）
+  - 2026-12-02 验证 全新安装（npm `@heguoliang/evergate-win32-x64@0.11.0`，临时目录 + 端口 18789，`EVERGATE_INITIAL_ADMIN_PASSWORD` 自动建管理员故 setup_required=false 为预期）：`current_version=v0.11.0`；`/usage/prices` ×2 与 `apply-preset` 路由 404；渠道详情无 `billing_mode` / `prices`；`usage/report` 无 `cost_*` / `priced_requests` / `subscription` 且含 `no_usage_requests`；`logs/stats` 含 `tokens_in / tokens_out`。dist 产物：含「用量统计」不含「用量成本」、无 `/admin/api/usage/prices` 调用、无 `cost_micros` / `billing_mode`；nav 数组顺序 `dashboard → channels → tokens → playground → logs → usage → settings`（i18n 字典里的键顺序与菜单无关）。11 项 PASS，3 项脚本时序假设错误（非产品问题）。临时实例已停，8787 未触碰
+  - 2026-12-02 关卡 代码已发布，拆出 T151v 真实升级复验
+
+#### T151v: 复验 v0.10.0 → v0.11.0 真实旧→新升级（P3，待人工复验）
+
+- 目标：补齐 T151 剩余的人工复验项（发版清单第 4 节）
+- 验收标准：在 8787 已安装的 v0.10.0 实例上通过管理台触发更新到 v0.11.0，经历下载 / 校验 / 安装 / 重启四阶段；配置、数据库、自启动选择保留；升级后：侧栏顺序为「概览 → 渠道 → 令牌 → 调试台 → 日志 → 用量统计 → 设置」、用量页无任何金额、概览「今日 Token」有数、日志详情无成本列
+- 边界：只复验升级链路与 T150 / 菜单现象；发现缺陷另建修复卡
+- 阻塞项：需用户在 8787 真实实例上手动操作；类型：待复验；重启条件：用户有空执行；复查日期 2026-12-15
+- 状态：planned
+- 进度：
+  - 2026-12-02 计划 由 T151 拆出
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`
