@@ -150,6 +150,16 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-02 执行 远程分支清理（5 条 dependabot，全部自动创建，无人工分支）：**#24 typescript-eslint 8.73→8.74（patch）与 #23 lucide-react 0.468→0.577 合并**——先 `@dependabot rebase` 到含 T148 / T150 的 main 重跑 CI，本地 checkout 验证 lucide 跳 109 个 0.x 版本：tsc 0 / eslint 0 / build ✓ / UI 150/150，图标名无破坏性变更；CI 绿后 squash 合并、分支自动删除。**#22 eslint 9→10 关闭**：`eslint-plugin-jsx-a11y@6.10.2` peer 不接受 eslint 10（ERESOLVE），需等插件跟进。**#25 @vitejs/plugin-react 4→6 关闭**：要求 vite 7+，当前 vite 6（vite 8 已按 T146 压制），需与 vite 一起人工迁移。`dependabot.yml` 补 `eslint` / `@vitejs/plugin-react` 的 major ignore（T146 的 ignore 清单漏了 `eslint` 本身；lucide-react 的 `semver-major` ignore 对 0.x 无效，故 #23 是 dependabot 重新开的）。远程现只剩 `main`
   - 2026-12-02 执行 清理后 dependabot 周度任务又开两条，同样 CI 绿后合并：**#27 vite 6.4.5→6.4.6（patch）**、**#26 actions/setup-node 4→6**（PR 自身 CI 已实测 v6 通过）；合并后 main `9a07a20` 的 CI（Quality 5m56s / Security 35s）success，远程分支只剩 `main`。排查到分支长期堆积的两个机制原因：① 未配置 `groups`，dependabot 对每个依赖各开一个 PR / 分支（web 共 57 个依赖 + workflows 的 3–4 个 action，每个 ecosystem 上限 5 个 open PR）；② 仓库 `delete_branch_on_merge=false`，在网页合并 / 关闭 PR 不会自动删分支，需显式勾选或 `gh pr merge --delete-branch`
 
+#### T153: dependabot 分支噪声治理——按更新类型分组 + 合并后自动删分支（P2，用户决策）
+
+- 目标：解决 dependabot 每次周度运行开多条分支的问题：① `dependabot.yml` 为两个生态各配置 `groups`，把 minor + patch 更新合并为每周一个 PR；major 仍单独开 PR 强制人工评审；② 开启仓库 `delete_branch_on_merge`，合并 / 关闭 PR 时自动删除 head 分支。保持现有 ignore 清单不变
+- 验收标准：① `dependabot.yml` 两个 ecosystem 均含 minor+patch 分组，YAML 可被 prettier 解析；② `gh api repos/guol9180/evergate` 返回 `delete_branch_on_merge=true`；③ 下一次 dependabot 运行时（配置变更会触发一次 re-evaluation）minor/patch 只产生每生态至多 1 个分组 PR，且合并后分支自动消失；④ 本地门禁无回归（本次只改 CI 配置，Go / 前端测试不变仍需全绿）；⑤ 远程分支保持只剩 `main` + 当次 dependabot 分组分支
+- 边界：不改各依赖版本；不为 major 升级做人工迁移（另建卡）；不改 schedule 频率与 `open-pull-requests-limit`
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-02 计划 现状：`groups` 未配置（每依赖一个 PR），仓库 `delete_branch_on_merge=false`（网页合并 / 关闭不删分支）；8 天内 27 个 PR、11 合并 16 关闭。方案：minor+patch 分组、major 保持独立、开启自动删分支。分支 `fix/t153-dependabot-groups`
+
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`

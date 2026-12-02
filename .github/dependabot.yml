@@ -7,12 +7,21 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # 同一周的 minor + patch 合并成一个 PR（T153）：major 仍单独开 PR 强制人工评审。
+    groups:
+      github-actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: npm
     directory: /web
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     # 跨大版本的升级 Quality 不绿且需要人工迁移（vite 8 配置、react-hooks 7 新规则、lucide 1.x 图标 API），
     # 不让 dependabot 反复开 PR；需要时另建卡手动升。
     ignore:
