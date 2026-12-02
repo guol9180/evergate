@@ -2,6 +2,17 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.11.0
+
+- 本版本为 `v0.11.0` 正式版（新增功能 + 破坏性变更 → MINOR），发布到 npm `latest` 与 GitHub Latest；核心变化是**退役费用统计功能**并把用量页 / 概览页改造为「AI 调用用量账本」（T150）
+- **用量统计页重构**：导航与标题从「用量成本」改为「用量统计 / Usage」；页面结构变为「筛选 → 4 个指标（请求数 · 成功率 · Token 总量 · 首 Token 平均延迟）→ 日趋势（默认 Token，可切请求数 / 首 Token 延迟）→ 单一用量分布表（按渠道 / 模型 / 令牌切换，列为名称 / 请求数 / 成功率 / 输入 / 输出 / 缓存读 / 平均每请求 Token / 首 Token 均值·P50）」。Token 总量 = 输入 + 输出；平均每请求 = Token 总量 ÷ 请求数；首 Token 均值按小时样本数加权，只统计成功请求
+- **usage 完整性提示**：有成功请求但上游未返回 usage 时，页面提示「有 N 条成功请求未返回 usage，Token 总量可能不完整」；若整个区间没有任何 usage，Token 总量显示「—」而不是 0。日志详情对同类请求显示中性的「上游未返回 usage」提示。不再出现「未计价 / 订阅套餐 / 成本未知 / 历史未记录成本」等文案
+- **概览页**：KPI「P95 延迟」→「今日 Token」（后端 `/logs/stats` 新增 `tokens_in / tokens_out`）
+- **退役费用统计（破坏性变更）**：删除价格管理 API（`/admin/api/usage/prices` 系列、`/channels/:id/prices/apply-preset`）、`model_prices` 表的读写、渠道「订阅套餐」计费模式（`billing_mode` 字段）、relay 热路径的 token × 单价计算、聚合表成本字段、配置导入导出中的 `price_default / price_overrides`、上游模型目录的 pricing 吸收。管理台不再出现任何 `$` 金额、价格表单或成本列。**升级注意**：依赖旧价格 API 的脚本会收到 404；旧配置文件含价格字段时导入静默忽略；数据库历史列不删除
+- 侧栏菜单重排：运行概览 → 渠道管理 → 令牌管理 → 调试台 → 请求日志 → 用量统计 → 系统设置（配置 → 使用 → 观测 → 设置）
+- 分段控件（SegmentedControl）子项改为按内容宽度分配，长标签（如「首 token 延迟」）不再被截断
+- 修复：`errorCodes` 单测在 main 上误报 `not_found`（SPA 404 用 `c.JSON` 直写 code，不在 admin `fail()` 扫描范围）
+
 ## v0.10.0
 
 - 本版本为 `v0.10.0` 正式版（新增功能 + 破坏性变更 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含 v0.9.0 发版后的三项用户反馈调整（T148）
