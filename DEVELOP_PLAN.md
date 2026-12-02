@@ -36,7 +36,7 @@
 | P5（已完成） | 内置浏览器体验审查修复与预设/价格/目录/首启：T96 单实例互斥按数据目录隔离、T88 全局布局与导航修复、T89 表单反馈与信息表达修复、T90 i18n 字典补全、T91 渠道预设/自定义分离与四协议、T92 预设模型价格、T98 全局控件尺寸与对齐统一、T93 下游模型目录接口、T94 首启管理员设置向导、T97 全页面 UI/UX 逐项验收、T99 统一反馈体系与三方原语替换、T100 登录空表单校验与提示文案、T101 概览事实条与侧栏底栏重排、T102 分段控件与下拉选择重做、T95 发布 v0.7.0 | 各卡按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint/test/build 通过；T97 矩阵全绿后才进入发版；v0.7.0 按发版检查清单发布 |
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
-| P8（发版中） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制——均已 done；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接 | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
+| P8（发版中） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制——均已 done；T147 发布 v0.9.0（done，T147v 待人工复验）；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接（done）；T149 发布 v0.10.0 | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -148,13 +148,34 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.9.0` 与 tag 精确对应且在 main 历史；CI 全绿；Release 资产（Windows setup / Linux tar.gz / checksums）与 npm 五包版本 = 0.9.0；全新安装一次（临时目录，npm 产物）与真实旧→新升级一次（用户手动）并回写证据
 - 边界：不包含 macOS 安装器；执行方不触碰 8787
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-01 计划 建卡：CHANGELOG `## v0.9.0`（P8 要点 + T145 / T146 加固 + 5 项依赖升级）、`openapi.yaml` 0.9.0 已写入；远程分支已清理（T146），main `3f34d38` 含全部 P8 内容
   - 2026-12-01 执行 发版前对最终 HEAD 补跑本地门禁时发现 UI 测试在冷缓存 / 后台 CI 负载下仍有偶发超时（T144 补充：根因是 12 核满核并行，`vitest.config.ts` 加 `maxWorkers: 4` 对齐 CI + 全局 15s，连续 10 次 148/148）；依赖升级后重建 `web/dist`（73 个 chunk 变化）并提交；本地门禁全过：gofmt / vet / `go test -p 1` / scripts 10 pass / relay 82.2% / scheduler 95.3% / web lint·prettier·audit(0 漏洞)·test / actionlint 1.7.12 / `make build-all` 四平台
   - 2026-12-01 验证 main `0f9f12a` CI success → annotated tag `v0.9.0` → `0f9f12a` → [Release run 46597388539](https://github.com/guol9180/evergate/actions/runs/46597388539) 全绿（quality → release → windows-installer → verify-release，macOS skipped）；GitHub Release `v0.9.0` 为 Latest（2026-12-01T07:32:43Z）：Windows setup 10,794,686B（SHA256 `EF405E26C4A250BD7A169C15207648F6A5108F636CDA62D244A6DE1FD92B2613`）、Linux tar.gz 11,935,256B（SHA256 `B4039B5F5F31A1030ABCC13B18FF8001F0F329AB191950A6CB4344E99B014E6B`）、checksums 205B；下载重算一致；npm 官方源五包 `latest=0.9.0`
   - 2026-12-01 验证 全新安装（npm `@heguoliang/evergate-win32-x64@0.9.0`，临时目录 + 端口 18788，不触碰 8787）：`version=v0.9.0` 首启 → `/setup` → 登录 → 按 Goat 预设建渠道（`billing_mode=subscription` / `messages_path=/messages` 落库）→ 导 key → 模型目录命中 mock `/provider/v1/models` + Bearer → 令牌 → `GET /v1/models` → `POST /v1/chat/completions` 200（上游 `/provider/v1/chat/completions`）→ `POST /v1/messages` 200（上游 `/provider/v1/messages`，同时带 `x-api-key` 与 `Bearer`）→ 两条日志 `cost_status=subscription`、`cost_micros=0`、usage 7/3 照记；22 项断言 `FRESH_INSTALL_V090_E2E=PASS`
   - 2026-12-01 待用户 真实旧→新升级（v0.8.0 已安装实例 → 管理台触发更新 → 四阶段 → 配置 / 数据库 / 自启动保留；升级后设置页不再闪成「渲染出错」即 T143 的真实验收）：由用户在 8787 上手动执行
+  - 2026-12-02 关卡 代码已发布、仅差人工复验，按卡面约定转 done 并拆出 T147v；Release 资产 / npm / 全新安装证据见上
+
+#### T147v: 复验 v0.8.0 → v0.9.0 真实旧→新升级（P3，待人工复验）
+
+- 目标：补齐 T147 剩余的人工复验项
+- 验收标准：在 8787 已安装的 v0.8.0 实例上通过管理台触发更新到 v0.9.0（或直接跨到后续正式版），经历下载 / 校验 / 安装 / 重启四阶段；配置、数据库、自启动选择保留；升级后设置页不再闪成「渲染出错」（T143 真实验收）
+- 边界：只复验升级链路与 T143 现象；不检查新功能；发现缺陷另建修复卡
+- 阻塞项：需用户在 8787 真实实例上手动操作；类型：待复验；重启条件：用户有空执行；复查日期 2026-12-15
+- 状态：planned
+- 进度：
+  - 2026-12-02 计划 由 T147 拆出
+
+#### T149: 发布 v0.10.0（P2）
+
+- 目标：T148 三项（智谱 Coding 警告移除 / 预设价格目录下线 / 跨协议图片桥接）按发版检查清单发布；新增功能 + 移除 `apply-preset` API 与内置目录（破坏性变更）→ MINOR → v0.10.0
+- 验收标准：CHANGELOG `## v0.10.0` 与 tag 精确对应且在 main 历史；本地门禁全过；CI 全绿；Release 四阶段全绿；Release 资产（Windows setup / Linux tar.gz / checksums）与 npm 五包版本 = 0.10.0、`latest` 指向 0.10.0；下载重算 SHA-256 一致；全新安装一次并回写证据；真实旧→新升级由用户手动（T147v 一并覆盖 v0.8.0 → v0.10.0）
+- 边界：不包含 macOS 安装器；执行方不触碰 8787；不回改 v0.9.0 资产
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-02 计划 建卡：T148 分支 `fix/t148-preset-warning-pricing-image-bridge`（4 提交）待快进合入 main；版本判定 MINOR（图片桥接为新增能力，`apply-preset` 路由与内置目录移除为破坏性变更）；RISK #1 `NPM_TOKEN` 2026-12-13 到期，本次仍可用，发版后在 RISK 标注下次发版前必须轮换或切 Trusted Publishing
 
 #### T145: CI gitleaks-action 扫描 PR 必须传 GITHUB_TOKEN（P0，发版门禁阻塞）
 
