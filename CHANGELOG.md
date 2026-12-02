@@ -2,6 +2,13 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.10.0
+
+- 本版本为 `v0.10.0` 正式版（新增功能 + 破坏性变更 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含 v0.9.0 发版后的三项用户反馈调整（T148）
+- **跨协议桥接支持图片输入**：此前同名协议透传（Chat→Chat / Responses→Responses / Messages→Messages / Gemini→Gemini）本就完整支持多模态，但跨协议桥接遇到图片会直接报错（如 `unsupported Responses content part type "input_image"`）。现在三条入站桥接统一转为 Chat Completions 的 `image_url` part：Responses `input_image`（`image_url` 字符串 / `file_id` / `detail`）、Anthropic Messages `image`（base64 → data URL、url 直取）、Gemini `inlineData` / `fileData`（http(s) 直取、其余按 `file_id:` 引用）；文本与图片按出现顺序保留。PDF / 文件、音频、视频与 assistant 历史里的图片在 Chat 中间格式无可等价形态，仍显式 400 不静默丢弃；响应侧三协议对上游 content 数组里的非文本 part 改为只取文本（与流式口径一致），不再让整请求失败
+- **移除内置价格目录（破坏性变更）**：此前价格回退链为「渠道+模型覆盖 → 全局默认 → 随二进制内置的 catalog.json」，目录为手工整理（2025-06 快照，仅 4 家厂商少数模型），且上游 `/v1/models` 不含价格、业界无统一价格接口，无法自动获取。现整体下线：删除 `POST /admin/api/channels/:id/prices/apply-preset` 接口与 `GET /admin/api/usage/prices` 响应中的 `catalog` 字段；计价回退链收敛为「渠道+模型覆盖 → 全局默认 → 未计价」；管理台移除用量页「按预设查看」区块与「一键写入」按钮。**升级前若依赖内置目录计价的渠道，升级后将标记为未计价，请在管理台为相关渠道手工填写价格或设置全局默认**；历史请求日志中已写入的「预设价格」来源标注保留不变
+- 供应商预设：移除「智谱 BigModel Coding」「Z.ai Coding」预设说明框中的地址警告提示（专用地址与套餐约束仍可在说明文字中看到）
+
 ## v0.9.0
 
 - 本版本为 `v0.9.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含 v0.8.0 发版后的产品调整批次（P8）：预设去重与接入 Command Code、渠道计费模式、设置页崩溃修复、测试与 CI 加固
