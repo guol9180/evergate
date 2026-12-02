@@ -33,7 +33,7 @@
     "cn": "0.5.2",
     "date-fns": "4.4.0",
     "i18next": "27.2.10",
-    "lucide-react": "^0.468.0",
+    "lucide-react": "^0.577.0",
     "motion": "14.14.0",
     "nuqs": "2.10.3",
     "radix-ui": "1.8.1",
