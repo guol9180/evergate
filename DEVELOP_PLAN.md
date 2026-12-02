@@ -37,6 +37,7 @@
 | P6（已完成） | 2026-11-26 代码质量审查整改与交互打磨：T103 缓存 token 计价、T104 key 导入修复、T105 接口加固与信封统一、T106 工程门禁补齐、T107 全局交互动效体系、T108 请求日志详情信息表达、T109 会话 / 错误处理 / 国际化收口、T110 表单体系与 UI 细节、T111 可维护性重构、T112 转发热路径与服务生命周期、T113 令牌限流与事件告警、T114 一键备份与恢复、T115 调试台增强与观测补充 | T103–T116 全部按验收标准通过并附验证证据；`go test -p 1 ./...`、`go vet ./...`、`make build`、前端 lint / test / build 通过；UI 类卡在 18787 内置浏览器逐页复验且 `audit:layout` 全绿；整卡归档至 [P6](./docs/archive/P6.md) |
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
+| P9（进行中） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token | 按任务卡验收 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -82,6 +83,29 @@ P0 功能完成定义（1–10 全部通过）：
 
 > 本批次 11 张卡（T141–T149、T147v、T149v）已全部 done 并归档到 [docs/archive/P8.md](./docs/archive/P8.md)；主文件无活动卡。
 
+### P9 批次：用量页改造为用量账本（2026-12-02 用户决策）
+
+#### T150: 退役费用统计功能 + 用量页 / 概览页改造为「AI 调用用量账本」（P1，用户决策）
+
+- 目标：目标用户以 Coding Plan / 包月 / 包年为主，网关内 token × 单价的成本估算不代表真实支出，且持续引入价格目录 / 缓存价 / 地区价 / 套餐口径的维护成本。**前后端一次性退役全部费用统计功能**（不再分两阶段）：删除价格管理 API / 模型 / 配置导入导出 / relay 热路径计价 / 聚合成本字段 / `billing_mode` 渠道计费模式；用量页重构为「筛选 + 4 指标（请求数·成功率·Token 总量·首 Token 平均延迟）+ 趋势（默认 Token）+ 单一用量分布表（按渠道 / 模型 / 令牌切换）+ usage 完整性提示」；概览页 KPI「P95 延迟」→「今日 Token」
+- 验收标准：
+  1. 后端：`internal/usage/pricing.go`、`store.ModelPrice`、`/usage/prices/*` 四条路由、`price.*` 审计动作、config_io 价格导入导出、modellist 价格吸收、relay `requestCost`、`RequestLog.cost / cost_micros / price_source` 写入、`UsageDaily.cost / cost_micros / priced / unpriced / unknown_cost_requests` 聚合、`Channel.BillingMode` 与预设 `subscription` 全部删除；`go test -p 1 ./...` 全过；**数据库历史列不删**（AutoMigrate 只加不删，历史 cost 数据原样保留）
+  2. usage 完整性口径迁移：「成功 ∧ 未返回 usage」改为按 `status 2xx/3xx ∧ prompt_tokens + completion_tokens = 0` 聚合，历史与新增一致，无需迁移；`no_usage_requests` 字段保留
+  3. 导航与页面标题 zh「用量统计」/ en「Usage」，说明 zh「按本地日查看请求、Token 与模型、渠道分布。套餐费用请以供应商账单为准。」/ en「Review requests, tokens, and usage by model or channel. Plan charges are managed by the provider.」
+  4. Usage 页：无 `$` 金额、无成本 KPI / 成本趋势选项 / 成本列、无 PriceCard 与价格表单、无价格警告、无「订阅套餐用量」卡；不再请求 `/admin/api/usage/prices`；Token KPI hint 含输入 / 输出 / 缓存读 / 平均每请求 Token；首 Token KPI hint 含 P50 与样本数
+  5. 分布表：SegmentedControl 切换按渠道 / 模型 / 令牌，列为名称 / 请求数 / 成功率 / 输入 / 输出 / 缓存读 / 平均每请求 Token / 首 Token 均值·P50（无样本「—」）；不加「套餐」标签；907px 与 1440px 正常视口无无意义溢出
+  6. usage 完整性：`no_usage_requests > 0` 显示「有 N 条成功请求未返回 usage，Token 总量可能不完整」；区间内有请求但无任何 usage 时 Token KPI 显示「—」并附警告；不再出现「未计价 / 订阅套餐 / 成本未知 / 历史未记录成本」；空状态「当前筛选范围内没有调用记录」
+  7. 概览页：KPI「P95 延迟」→「今日 Token」（hint 输入 / 输出），`LogStats` 新增今日 `tokens_in / tokens_out`；其余区块（事实条 / 渠道健康 / 引导 / 横幅）不动
+  8. Logs：无成本列 / 成本摘要 / 价格来源 / 未计价警告；`no_usage` 提示改为中性「上游未返回 usage」一行。Playground 无成本 chip。Channels 表单无价格表 / 无「订阅套餐」开关；`ChannelPreset.subscription` 删除。ModelPicker 无价格提示与「写入价格」开关，按钮改「确认选择」；`PriceTable.tsx`、`fmtRequestCost` 无引用后删除
+  9. `TrendMetric` / `TREND_METRICS` 移除 `cost`；趋势 tooltip 无成本行；默认指标 `tokens`
+  10. UI 测试同步更新验证新信息结构（4 指标 / 3 维度切换 / usage 警告 / 「—」/ 概览今日 Token），不只删断言；zh / en 文案完整；`npm run lint` / `npm test` / `npm run build` / `make build-web` 通过并提交 `web/dist`
+  11. 文档：`AGENTS.md`「成本按请求完成时的价格快照写入」约束删除；`docs/agents/约束-协议与转发.md` / `约束-管理台与运维.md` 成本相关约束删除；README 若有成本功能描述则删；T142 / T148 等历史卡不改
+  12. 内置浏览器 907px 与 1440px、浅色 / 深色复验通过（开发实例 18787，不触碰 8787）
+- 边界：不删数据库历史列；不做 Token 堆叠图；不改接口筛选语义；不新增依赖；`web/src/lib/usage.ts` 保留服务端响应兼容字段但不聚合为展示指标；第二阶段不再存在（本次即全量）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-02 计划 建卡（第一阶段版）→ 用户 2026-12-02 决策扩大为前后端一次性退役；设计稿经用户确认：概览 P95 → 今日 Token（同意）、分布表不加套餐标签、`billing_mode` 一并删除、Logs 的 no_usage 提示改中性文案、usage 完整性按 `prompt + completion = 0` 判定无需迁移。分支 `feat/t150-usage-ledger`
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`
