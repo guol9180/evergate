@@ -156,9 +156,11 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：① `dependabot.yml` 两个 ecosystem 均含 minor+patch 分组，YAML 可被 prettier 解析；② `gh api repos/guol9180/evergate` 返回 `delete_branch_on_merge=true`；③ 下一次 dependabot 运行时（配置变更会触发一次 re-evaluation）minor/patch 只产生每生态至多 1 个分组 PR，且合并后分支自动消失；④ 本地门禁无回归（本次只改 CI 配置，Go / 前端测试不变仍需全绿）；⑤ 远程分支保持只剩 `main` + 当次 dependabot 分组分支
 - 边界：不改各依赖版本；不为 major 升级做人工迁移（另建卡）；不改 schedule 频率与 `open-pull-requests-limit`
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-02 计划 现状：`groups` 未配置（每依赖一个 PR），仓库 `delete_branch_on_merge=false`（网页合并 / 关闭不删分支）；8 天内 27 个 PR、11 合并 16 关闭。方案：minor+patch 分组、major 保持独立、开启自动删分支。分支 `fix/t153-dependabot-groups`
+  - 2026-12-02 执行 `.github/dependabot.yml` 两个 ecosystem 各加 `groups`（`patterns: ["*"]` + `update-types: ["minor","patch"]`，major 仍单独开 PR）；`gh api -X PATCH` 开启仓库 `delete_branch_on_merge=true`；`prettier --check` 通过。门禁：gofmt-check / go vet / staticcheck / `go test -p 1 ./...` 28 包全过。`863cdd7`
+  - 2026-12-02 验证 配置变更触发 dependabot re-evaluation（run 46835770387 / 46835761380 同 commit）：job definition 中已识别 `dependency-groups: ["npm-minor-patch"]`，日志逐依赖输出 `Checking specificity for X in group 'npm-minor-patch'`；当前 open PR = 0（今日已合并全部待升 patch，其余为已 ignore 的 major 或「No update needed」）。main `863cdd7` CI 全绿（Quality / Security），远程分支只剩 `main`。下次周一例行运行时 minor/patch 将合并为每生态至多 1 个 PR
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
