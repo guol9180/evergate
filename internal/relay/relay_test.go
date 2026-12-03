@@ -1145,14 +1145,21 @@ func TestResponsesStreamMidstreamErrorEmitsResponseFailed(t *testing.T) {
 	}
 }
 
-func TestResponsesRejectsUnsupportedRequestField(t *testing.T) {
+// 未知顶层字段不再 400（T159）：Codex 等客户端随版本新增字段，Chat 没有对应语义时跳过即可；
+// 真正改变语义的字段（如 external web_search）由专门分支拒绝。
+func TestResponsesSkipsUnsupportedRequestField(t *testing.T) {
 	env := newEnv(t)
+	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(body, "future_feature") {
+			t.Errorf("unknown field must not leak to upstream: %s", body)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"x","choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
+	})
+	env.addChannel(t, "chat", up.server.URL, 0, []string{"gateway-model"}, nil, "sk")
 	resp, body := env.responses(t, `{"model":"gateway-model","input":"hello","future_feature":true}`)
-	if resp.StatusCode != http.StatusBadRequest {
+	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
-	}
-	if !strings.Contains(body, "unsupported Responses request field") || !strings.Contains(body, "future_feature") {
-		t.Fatalf("unsupported field should be explicitly diagnosable: %s", body)
 	}
 }
 

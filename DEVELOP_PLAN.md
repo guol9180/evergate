@@ -199,6 +199,22 @@ P0 功能完成定义（1–10 全部通过）：
 - 进度：
   - 2026-12-02 计划 由 T155 拆出
 
+#### T159: Codex 适配度对齐——以 0.173 真实请求为基准补齐桥接缺口（P1，用户报告，v0.12.0）
+
+- 目标：用户连续遇到 `unsupported Responses tool type "tool_search"`、`Invalid input: expected string, received undefined` 等 Codex 报错。从 Codex 0.173.0（CLI 与桌面版同版本）二进制提取其识别的事件 / item / 请求字段全集，并用隔离 `CODEX_HOME` + 本地捕获服务抓到一份真实 `codex exec` 请求（45KB）作为测试基准，逐项对照 EverGate 的 Responses→Chat 桥接，把「新字段即 400」这类低级错误从根上消除
+- 验收标准：
+  1. 请求字段：`service_tier` / `prompt_cache_options` / `access_programs` / `request_country` / `generate` 纳入白名单并静默跳过（Chat 无对应语义，跳过不改变请求意图）；`stream_options.include_usage` 映射为 Chat 同名参数；未知字段不再 400 而是**记录 warn 日志后跳过**（避免下一个新字段再炸）
+  2. 输入 item：`local_shell_call` / `shell_call` 及其 `*_output` 转为 `function_call` / `function_call_output`（name 取 `shell` / `local_shell`，arguments 从 action 字段构造）；`ghost_snapshot` 等不可桥接类型显式跳过并记日志，不再落到 `unsupported` 兜底
+  3. 流式事件：核对已发出的 13 个事件覆盖 Codex 识别的全部必需事件；`reasoning_summary_text.*` 不发（EverGate 不桥接 reasoning，既有设计）
+  4. 测试：以捕获的真实请求为 fixture（脱敏 client_metadata），断言整份请求桥接后上游收到的 Chat 请求结构；对二进制提取的 19 个请求字段逐个构造用例；`local_shell_call` 历史回传用例
+  5. `go vet` / relay 覆盖率 ≥81%；随 v0.12.0 发布
+- 边界：不实现 `service_tier` 等字段的实际语义；不桥接 reasoning；不改 `web_search` external 变体的 400 行为（T152 已定）；不处理 `codex_output_schema`（本次未在请求中出现，待复现）
+- 阻塞项：`Invalid input: expected string, received undefined` 的精确堆栈在本桌面应用 TS 层，无法从外部获取；T159 消除「字段被拒」这一类根因后若仍复现，另建卡
+- 状态：done
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-03 调研 从 0.173.0 二进制提取：事件 9 细分 + 4 顶层（与 EverGate 已发出的 13 个对照，仅 `reasoning_summary_text.*` 未发，属既有设计）；item 14 种（EverGate 处理 6 + 跳过 3，`local_shell_call` / `shell_call` 作为历史回传会 400）；请求字段 19 个（白名单缺 6 个）。捕获真实 `codex exec` 请求（隔离 CODEX_HOME、本地 18799 捕获服务、不触碰 8787）：顶层 11 字段、tools 含 `web_search` + `namespace(multi_agent_v1, 5 functions)` + 7 function、input 4 message、`include: ["reasoning.encrypted_content"]`。分支与 T156 同（`feat/t156-outbound-proxy`，改动面不重叠，同批发布）
+  - 2026-12-03 执行 红绿验证：真实请求 `TestCodex0173ExecRequestBridges` **改前即过**（现有实现对 exec 模式已够：developer→system、namespace 扁平化 12 工具、web_search 跳过），6 个已知字段 + 未知字段 7 个子用例全红。改动 `responses.go`：删除顶层字段白名单循环（未知字段静默跳过）；`responsesRequest` 新增 `StreamOptions`，仅 `stream=true` 时映射为 `chatRequest.StreamOptions`；`responsesItemsToMessages` 新增 `local_shell_call` / `shell_call` → `function_call`（`shellCallToolName` 规范化工具名，arguments 为整个 item 序列化）与 `*_output` → tool 消息；审批 / 引用类 item（`item_reference` / `*_approval_request` / `ghost_*` / `request_permissions_tool`）跳过。旧测试 `TestResponsesRejectsUnsupportedRequestField` 改为 `TestResponsesSkipsUnsupportedRequestField`（断言 200 且字段不泄漏到上游）。新增 4 个测试：`TestCodexStreamOptionsIncludeUsageIsForwarded`（流式转发 / 非流式不带）、`TestCodexShellCallHistoryIsBridged` ×2（两种 call 类型，4 条消息配对）、`TestCodexInternalItemsAreSkipped`。fixture `internal/relay/testdata/codex_0173_exec_request.json`（44KB，client_metadata / prompt_cache_key / message id 已置零）。约束文档补「Responses 入站对客户端版本的容错」一条。`go vet` 0、relay 全过、覆盖率 83%
+
 #### T156: 系统级出站代理——所有出站流量走网关自配代理，不依赖全局代理（P1，用户需求，v0.12.0）
 
 - 目标：中国大陆等环境下 AI 客户端经 EverGate 调用上游时不需配置系统全局代理；在管理台配置一份出站代理（http / https / socks5 + 可选凭据 + 例外列表），所有出站请求走它，关闭即直连，保存后热生效

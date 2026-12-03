@@ -69,7 +69,6 @@ type Options struct {
 // Relay 转发器。零拷贝流式路径见 stream.go；本文件负责编排与重试。
 type Relay struct {
 	opt Options
-	mu  sync.Mutex
 
 	// cfgMu 保护低频配置快照；写操作由 InvalidateConfig 整体失效。
 	cfgMu        sync.RWMutex

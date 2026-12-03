@@ -93,24 +93,33 @@ type responsesRequest struct {
 	Store             *bool                      `json:"store"`
 	Include           []string                   `json:"include"`
 	PromptCacheKey    string                     `json:"prompt_cache_key"`
-	Text              *struct {
+	// StreamOptions.include_usage 映射为 Chat Completions 的 stream_options（Codex 默认会发）。
+	StreamOptions *struct {
+		IncludeUsage bool `json:"include_usage"`
+	} `json:"stream_options"`
+	Text *struct {
 		Verbosity string `json:"verbosity"`
 	} `json:"text"`
 	ClientMetadata map[string]string `json:"client_metadata"`
 }
 
 type chatRequest struct {
-	Model             string        `json:"model"`
-	Messages          []chatMessage `json:"messages"`
-	Tools             []chatTool    `json:"tools,omitempty"`
-	ToolChoice        any           `json:"tool_choice,omitempty"`
-	ParallelToolCalls *bool         `json:"parallel_tool_calls,omitempty"`
-	MaxTokens         *int          `json:"max_tokens,omitempty"`
-	Temperature       *float64      `json:"temperature,omitempty"`
-	TopP              *float64      `json:"top_p,omitempty"`
-	Stream            bool          `json:"stream"`
-	ReasoningEffort   string        `json:"reasoning_effort,omitempty"`
-	Verbosity         string        `json:"verbosity,omitempty"`
+	Model             string             `json:"model"`
+	Messages          []chatMessage      `json:"messages"`
+	Tools             []chatTool         `json:"tools,omitempty"`
+	ToolChoice        any                `json:"tool_choice,omitempty"`
+	ParallelToolCalls *bool              `json:"parallel_tool_calls,omitempty"`
+	MaxTokens         *int               `json:"max_tokens,omitempty"`
+	Temperature       *float64           `json:"temperature,omitempty"`
+	TopP              *float64           `json:"top_p,omitempty"`
+	Stream            bool               `json:"stream"`
+	StreamOptions     *chatStreamOptions `json:"stream_options,omitempty"`
+	ReasoningEffort   string             `json:"reasoning_effort,omitempty"`
+	Verbosity         string             `json:"verbosity,omitempty"`
+}
+
+type chatStreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 type chatMessage struct {
@@ -215,15 +224,6 @@ func responsesToChat(body []byte) ([]byte, *responsesToolRegistry, error) {
 	if err := json.Unmarshal(body, &wire); err != nil {
 		return nil, nil, fmt.Errorf("request body must be valid JSON: %w", err)
 	}
-	for key := range wire {
-		switch key {
-		case "model", "instructions", "input", "tools", "tool_choice", "parallel_tool_calls",
-			"max_output_tokens", "temperature", "top_p", "stream", "reasoning", "store",
-			"include", "prompt_cache_key", "text", "client_metadata":
-		default:
-			return nil, nil, fmt.Errorf("unsupported Responses request field %q", key)
-		}
-	}
 	var req responsesRequest
 	if err := json.Unmarshal(body, &req); err != nil {
 		return nil, nil, fmt.Errorf("request body must be valid JSON: %w", err)
@@ -235,6 +235,9 @@ func responsesToChat(body []byte) ([]byte, *responsesToolRegistry, error) {
 		Model:             req.Model,
 		ParallelToolCalls: req.ParallelToolCalls, MaxTokens: req.MaxOutputTokens,
 		Temperature: req.Temperature, TopP: req.TopP, Stream: req.Stream,
+	}
+	if req.StreamOptions != nil && req.Stream {
+		out.StreamOptions = &chatStreamOptions{IncludeUsage: req.StreamOptions.IncludeUsage}
 	}
 	if req.Instructions != "" {
 		out.Messages = append(out.Messages, chatMessage{Role: "system", Content: req.Instructions})
@@ -355,13 +358,37 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 			}
 			messages = append(messages, chatMessage{Role: "tool", ToolCallID: item.CallID, Content: output})
 			assistantWithTools = -1
+		case "local_shell_call", "shell_call":
+			// Codex 执行本地命令后的调用记录：Chat 中间格式没有对应 item，但上游需要看到「工具被调用过」
+			// 才能理解随后的 output。把整个 item 原样序列化为 arguments（字段名随 Codex 版本变，不重新解释），
+			// 工具名取 item 类型；随后的 *_output 由下一个分支按 call_id 配对。
+			arguments, aerr := json.Marshal(item)
+			if aerr != nil {
+				return nil, aerr
+			}
+			appendToolCall(&messages, &assistantWithTools, item.CallID, shellCallToolName(item.Type), string(arguments))
+		case "local_shell_call_output", "shell_call_output":
+			output, oerr := outputText(item.Output)
+			if oerr != nil {
+				return nil, oerr
+			}
+			messages = append(messages, chatMessage{Role: "tool", ToolCallID: item.CallID, Content: output})
+			assistantWithTools = -1
 		case "reasoning":
 			// EverGate 不生成 encrypted reasoning，因此正常不会收到该项。
+		case "ghost_snapshot", "ghost_apply_patch", "item_reference", "mcp_approval_request",
+			"apply_patch_approval_request", "exec_approval_request", "request_permissions_tool":
+			// Codex 内部审批 / 引用类 item：不是对话内容，桥接时跳过。
 		default:
 			return nil, fmt.Errorf("unsupported Responses input item type %q", item.Type)
 		}
 	}
 	return messages, nil
+}
+
+// shellCallToolName 把 Codex 本地命令 item 类型映射为合法的 Chat 函数名（只保留字母数字与下划线）。
+func shellCallToolName(itemType string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(itemType, "-", "_"), " ", "_")
 }
 
 func appendToolCall(msgs *[]chatMessage, assistantWithTools *int, callID, name, arguments string) {
