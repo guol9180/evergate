@@ -319,10 +319,12 @@ P0 功能完成定义（1–10 全部通过）：
 - 目标：按发版检查清单发布 v0.12.1（修复 → PATCH），交付 T161 跨协议工具消息配对修复 + T164 协议层契约修复（T163 审计全部 12 项）
 - 验收标准：CHANGELOG `## v0.12.1` 与 tag 精确对应且在 main 历史；`openapi.yaml` 同步 0.12.1；本地门禁与 actionlint 通过；CI 全绿后打 tag；Release 四阶段全绿；资产 SHA256 一致；npm 五包 = 0.12.1、`latest` 指向 0.12.1；全新安装冒烟通过
 - 边界：不含 T157 / T158 与新功能；不改产物命名；macOS 安装器不启用；修完 T164 即发，不再拆 `v` 复验卡
-- 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 阻塞项：`@heguoliang/evergate-win32-x64@0.12.1` 卡在 npm registry 异步处理（409 previously staged、tarball 404、staged 列表为空），本地无法清除；类型：外部（npm registry）；重启条件：npm 处理完成或 support 解除后重跑 release job；复查日期：2026-12-04
+- 状态：blocked
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 CHANGELOG / openapi 0.12.1；协议修复单独发 PATCH，T157 继续留在 `feat/t157-model-breaker` WIP
+  - 2026-12-03 执行 tag `v0.12.1` → `bd27341`；CI `47055340130` 全绿（Quality 6m55s、Security 41s）；Release `47056343186` 全绿：gate-ci 4s → create-release 12s → release 4m45s 与 windows-installer 3m6s 并行 → verify-release 2m21s。资产：Windows setup 10,840,025 B（SHA256 `CF38437336ADEE7753620181330FDDF527D1C0BBF2C1A45C42C9BCB85543FE9C`）、Linux tar.gz 11,986,789 B（SHA256 `138BC64138D5B7013D6EA86031CB70579E8D6C6AB652BDD3826B6578EBC41EEB`）、checksums 207 B，下载重算一致
+  - 2026-12-03 阻塞 npm 五包中 `@heguoliang/evergate` / `-linux-amd64` / `-darwin-arm64` / `-updates` 均为 0.12.1；`@heguoliang/evergate-win32-x64@0.12.1` 卡在 registry 异步处理：发布命令被接受（日志 `+ @heguoliang/evergate-win32-x64@0.12.1`），但 30+ 分钟后元数据仍为 0.12.0、tarball 404；重发返回 `409 Cannot publish over previously staged version "0.12.1"`；`npm stage list` 显示无 staged 版本（说明是 registry 内部 in-flight 处理，不是 Staged Publishing 审批）。`npm unpublish ... --force` 返回成功但未能清除该 in-flight 记录。影响：Windows 经 npm 安装 0.12.1 会缺少 win32 子包；GitHub 安装器与 Linux/macOS npm 正常。需等待 npm 处理完成或联系 npm support；确认后重跑 release job（会跳过已存在包）即可恢复 run 成功状态
 
 #### T164: 协议层契约修复——T163 审计全部 12 项（P0，v0.12.1）
 
