@@ -427,3 +427,24 @@ export interface BackupsPayload {
   dir: string
   restart_pending: boolean
 }
+
+/** 出站代理配置（T156）：密码永不回显，has_password 表示已保存。 */
+export interface ProxySettings {
+  enabled: boolean
+  scheme: '' | 'http' | 'https' | 'socks5'
+  host: string
+  port: string
+  username: string
+  has_password: boolean
+  bypass: string
+}
+
+/** 代理连通性测试结果：status/elapsed 仅在实际连上时存在。 */
+export interface ProxyTestResult {
+  ok: boolean
+  status?: number
+  elapsed_ms: number
+  target: string
+  proxy?: string
+  error?: string
+}

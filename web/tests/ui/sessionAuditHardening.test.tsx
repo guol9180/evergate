@@ -40,6 +40,7 @@ vi.mock('../../src/api/hooks', () => ({
 
 // 设置页下方的卡片各自有数据依赖，这里只验证系统设置表单里的开关
 vi.mock('../../src/components/ModelFallbackCard', () => ({ default: () => null }))
+vi.mock('../../src/components/ProxyCard', () => ({ default: () => null }))
 vi.mock('../../src/components/ConfigTransferCard', () => ({ default: () => null }))
 vi.mock('../../src/components/BackupCard', () => ({ default: () => null }))
 vi.mock('../../src/components/AlertCard', () => ({ default: () => null }))

@@ -65,6 +65,8 @@ const codeKeys: Record<string, MessageKey> = {
   session_expired: 'error.session_expired',
   session_invalid: 'error.session_invalid',
   settings_not_ready: 'error.settings_not_ready',
+  proxy_not_ready: 'error.proxy_not_ready',
+  proxy_query_failed: 'error.proxy_query_failed',
   setup_failed: 'error.setup_failed',
   setup_local_only: 'error.setup_local_only',
   setup_status_failed: 'error.setup_status_failed',

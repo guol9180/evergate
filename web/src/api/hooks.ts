@@ -19,6 +19,8 @@ import type {
   ModelCatalogItem,
   ModelFallback,
   ModelPreview,
+  ProxySettings,
+  ProxyTestResult,
   SetupStatus,
   SystemSettings,
   SystemSettingsResponse,
@@ -217,6 +219,39 @@ export function useModelFallbacks() {
   return useQuery({
     queryKey: ['model-fallbacks'],
     queryFn: () => api<{ items: ModelFallback[] }>('/admin/api/model-fallbacks'),
+  })
+}
+
+/** 出站代理（T156）：写入后后端立即热生效，无需重启。 */
+export interface ProxySettingsInput extends ProxySettings {
+  /** 为空表示沿用已保存的密码；新建代理时为空即无密码。 */
+  password: string
+  keep_password: boolean
+  test_url?: string
+}
+
+export function useProxySettings() {
+  return useQuery({
+    queryKey: ['proxy-settings'],
+    queryFn: () => api<ProxySettings>('/admin/api/system/proxy'),
+  })
+}
+
+export function useUpdateProxySettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: ProxySettingsInput) => api<ProxySettings>('/admin/api/system/proxy', { method: 'PUT', body: JSON.stringify(data) }),
+    onSuccess: (data) => {
+      qc.setQueryData(['proxy-settings'], data)
+      void qc.invalidateQueries({ queryKey: ['audit-logs'] })
+    },
+  })
+}
+
+export function useTestProxy() {
+  return useMutation({
+    mutationFn: (data: ProxySettingsInput) =>
+      api<ProxyTestResult>('/admin/api/system/proxy/test', { method: 'POST', body: JSON.stringify(data) }),
   })
 }
 

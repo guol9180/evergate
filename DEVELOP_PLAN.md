@@ -227,10 +227,13 @@ P0 功能完成定义（1–10 全部通过）：
   6. 门禁全过并 `make build-web` 提交 dist；发 v0.12.0（新流水线），全新安装验证代理卡片可保存生效
 - 边界：不做「沿用环境变量」开关；不做按渠道分别代理；不改 SSE 透传逻辑；不触碰 8787
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 建卡（计划模式）：出站客户端共 9 处（`relay.transport` 按连接超时分桶缓存、health probe / catalogsync、admin `ModelListClient`、update、selfupdate、alert、telemetry、browser）；relay 需在 httpproxy 基础 transport 上叠加超时分桶。分支 `feat/t156-outbound-proxy`
   - 2026-12-03 执行 后端：新建 `internal/httpproxy`——`Config`（`ParseConfig` 校验 http/https/socks5，`Redacted` 去凭据）、`Registry`（按「代理 + 连接超时桶」缓存 Transport，`Update` 时关闭旧连接池并整体失效；`Client()` 返回持 `dynamicTransport` 薄壳的客户端，每次请求取当前 Transport，热更新无需重建）、`buildTransport`（http(s) 用 `Proxy` 回调逐请求应用例外列表；socks5 经 `x/net/proxy` 的 `ContextDialer` 改写 `DialContext`，例外主机直连）、`Store`（`RuntimeSetting.ProxyEnabled/ProxyCipher` 两列，整份 URL + bypass 加密为一个密文，`Load` 永不回显密码，`Save` 密码留空沿用旧值，禁用时清空密文）。接入：relay `Options.Proxy`，`transport()` 改为委托注册表（删除 relay 自带的分桶缓存与 `transportCacheLimit`）；`alert.New` / `telemetry.SetClient` / `health.*.Client` / `admin.ModelListClient` / `update` / `selfupdate` 均注入 `Registry.Client`；`browser.go` 仅访问本机不接代理。管理 API：`GET/PUT /system/proxy` + `POST /system/proxy/test`（以表单值临时建注册表测试，不写库），审计 `proxy.update`。`x/net` 从 indirect 提升为直接依赖（提交说明记录）。测试：`httpproxy` 10 个（三种协议 / 例外 / SOCKS5 真实握手 / 缓存失效 / 加密往返 / 密码保留 / 禁用清空 / 非法不落库）、`relay.TestRelayRoutesUpstreamThroughProxy`（上游指向不可达端口，经假代理 200 且命中 1 次；关代理后同上游失败）、`admin.TestProxyAPIKeepsPasswordHiddenAndToggles`。`go vet` 0，受影响包全过
+  - 2026-12-03 执行 前端：`ProxyCard`（系统设置页，ModelFallbackCard 之前）——启用开关、协议 / 主机 / 端口 / 用户名 / 密码 / 例外列表、测试连接（显示状态码与耗时）、保存；关闭开关时表单禁用但保留值；密码只显示「已保存，留空则沿用」不回显。hooks `useProxySettings` / `useUpdateProxySettings` / `useTestProxy`，类型 `ProxySettings` / `ProxyTestResult`，i18n zh / en 各 19 键 + 错误码 `proxy_not_ready` / `proxy_query_failed`。测试 `tests/ui/proxyCard.test.tsx` ×2（不回显密码且留空沿用 / 测试连接结果与关闭后按钮禁用）；`sessionAuditHardening` 补 mock ProxyCard。验证：`tsc` 0、eslint 0、prettier ✓、unit 32/32、UI 36 文件 152/152、`make build-web` 重建 dist（61 文件变化）
+  - 2026-12-03 验证 端到端（开发实例 18787 + 本地假 HTTP 代理 18800，隔离目录，不触碰 8787）：初始直连 → 保存代理（`has_password=true`，响应不含明文）→ 测试连接 200 → 渠道指向上游不可达端口 `127.0.0.1:9`，`POST /v1/chat/completions` 经代理返回 200 `via proxy`（代理日志记录绝对 URI 请求）→ 关闭代理。6/6 断言通过；临时进程已停
+  - 2026-12-03 关卡 验收标准 1–6 全部满足，随 v0.12.0 发布
 
 #### T157: 渠道×模型熔断——单模型故障不再牵连 key 与同渠道其他模型（P1，用户报告，v0.13.0）
 

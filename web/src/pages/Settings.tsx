@@ -12,6 +12,7 @@ import { NumberFormField } from '../components/ui-forms'
 import { notify } from '../components/Toaster'
 import { useUnsavedChanges } from '../lib/useUnsavedGuard'
 import ModelFallbackCard from '../components/ModelFallbackCard'
+import ProxyCard from '../components/ProxyCard'
 import ConfigTransferCard from '../components/ConfigTransferCard'
 import AuditLogCard from '../components/AuditLogCard'
 import AlertCard from '../components/AlertCard'
@@ -302,6 +303,7 @@ export default function Settings() {
         </div>
       </form>
 
+      <ProxyCard />
       <ModelFallbackCard />
       <ConfigTransferCard />
       <BackupCard />
