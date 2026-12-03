@@ -38,7 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
-| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复 + T162 发布 v0.12.1（发版前插入 T163 协议层全量审计，审计结论决定 v0.12.1 范围）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0 | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
+| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0 | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -320,7 +320,7 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.12.1` 与 tag 精确对应且在 main 历史；`openapi.yaml` 同步 0.12.1；本地门禁与 actionlint 通过；CI 全绿后打 tag；Release 四阶段全绿；资产 SHA256 一致；npm 五包 = 0.12.1、`latest` 指向 0.12.1；全新安装冒烟通过
 - 边界：不含 T157 / T158 与新功能；不改产物命名；macOS 安装器不启用；修完 T164 即发，不再拆 `v` 复验卡
 - 阻塞项：`@heguoliang/evergate-win32-x64@0.12.1` 卡在 npm registry 异步处理（409 previously staged、tarball 404、staged 列表为空），本地无法清除；类型：外部（npm registry）；重启条件：npm 处理完成或 support 解除后重跑 release job；复查日期：2026-12-04
-- 状态：blocked
+- 状态：canceled（由 T166 v0.12.2 取代）
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 CHANGELOG / openapi 0.12.1；协议修复单独发 PATCH，T157 继续留在 `feat/t157-model-breaker` WIP
   - 2026-12-03 执行 tag `v0.12.1` → `bd27341`；CI `47055340130` 全绿（Quality 6m55s、Security 41s）；Release `47056343186` 全绿：gate-ci 4s → create-release 12s → release 4m45s 与 windows-installer 3m6s 并行 → verify-release 2m21s。资产：Windows setup 10,840,025 B（SHA256 `CF38437336ADEE7753620181330FDDF527D1C0BBF2C1A45C42C9BCB85543FE9C`）、Linux tar.gz 11,986,789 B（SHA256 `138BC64138D5B7013D6EA86031CB70579E8D6C6AB652BDD3826B6578EBC41EEB`）、checksums 207 B，下载重算一致
@@ -391,9 +391,11 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.12.2` 与 tag 对应；openapi 0.12.2；CI 全绿后打 tag；Release 全绿；npm 五包 `latest=0.12.2`；资产 SHA256 一致
 - 边界：不含 T157 / T158；不重发 0.12.1 的卡住版本
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 由 T165 触发；0.12.1 的 win32 子包仍卡在 npm 异步处理，0.12.2 用新版本号重新发布
+  - 2026-12-03 执行 tag `v0.12.2` → `92e8d2c`；CI `47065393311` 全绿（Quality 7m45s、Security 47s）；Release `47066667133` 全绿：gate-ci 12s → create-release 19s → release 4m31s 与 windows-installer 2m48s 并行 → verify-release 2m20s。资产：Windows setup 10,840,328 B（SHA256 `86B9A1A13A62C66F1EE87E6A518B3189C12C413AB99438F68296B94DA8404ECA`）、Linux tar.gz 11,987,672 B（SHA256 `3823525A52D940748DE2DD3C2FC1840E5DBA8E399328C5F1FDC339ADF28461DF`），下载重算一致；GitHub Release 为 Latest
+  - 2026-12-03 验证 npm 五包 `latest=0.12.2`（含 `win32-x64@0.12.2`，0.12.1 的卡死被新版本绕开）；`@heguoliang/evergate-updates@0.12.2` 元数据/tarball 按 npm 侧延迟传播，最终 `npm pack` 成功（22,293,098 B）
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
