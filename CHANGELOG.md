@@ -2,6 +2,12 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.12.1
+
+- 本版本为 `v0.12.1` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest
+- **修复跨协议工具消息配对（T161）**：Codex 经 Command Code 等 Chat 上游调用工具时，历史里的 MCP 工具输出可能只有名称、没有 `call_id`；此前桥接成 `{"role":"tool"}` 时省略 `tool_call_id`，严格校验的上游会返回 400 `Invalid input: expected string, received undefined`（`param=messages.N.tool_call_id`）。现在三条入站桥接统一保证：assistant `tool_calls[].id` 非空且唯一，每条 `role=tool` 都带非空 `tool_call_id` 且能匹配前文调用；孤立工具输出按名称自动补一条配对的 assistant tool_call。Responses、Messages、Gemini 缺失工具 id 的场景均已覆盖
+- **响应侧对齐**：Chat 上游 `tool_calls[].id` 缺失时生成稳定的 `call_eg_N`，`response.output_item.added` / 参数 delta / `output_item.done` 全程一致，多个同名调用不再共享 item id；Responses 流式 `response.created` 之后不再被上游 chunk id 覆盖 `response.id`，避免 created / completed 事件 id 不一致；Chat→Anthropic 的 `tool_use` id 改为按调用序号唯一
+
 ## v0.12.0
 
 - 本版本为 `v0.12.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含系统级出站代理与 Codex 适配度对齐两项

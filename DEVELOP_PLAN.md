@@ -38,7 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
-| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复（v0.12.1）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0 | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
+| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复 + T162 发布 v0.12.1；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0 | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -308,9 +308,21 @@ P0 功能完成定义（1–10 全部通过）：
   6. 发 v0.12.1（修复 → PATCH），真实升级由用户复验
 - 边界：不改同名协议透传（Chat→Chat 不重写客户端请求）；不改 Responses 原生透传；T157 / T158 不进入本版本
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 定位 从 Codex 会话历史找到失败回合：`deepseek/deepseek-v4.1-flash` 经 Command Code 返回 400，`param=messages.579.tool_call_id`；历史中存在 `function_call_output` 且 `call_id=null`、`name=browser_tabs` 的孤立工具输出，桥接后 `chatMessage.ToolCallID` 为空且 `omitempty` 导致字段消失。分支 `fix/t161-tool-call-id-bridge`
+  - 2026-12-03 执行 新增 `chat_messages.go` 统一归一化：assistant `tool_calls[].id` 非空且唯一；`role=tool` 必带非空 `tool_call_id` 且能匹配前文调用；孤立输出按 `name` 配对或补 assistant tool_call。接入 R→CC / M→CC / G→CC 三条入站；`function_call_output` / `custom_tool_call_output` / `*_shell_call_output` 携带 `ToolName`。响应侧：Chat `tool_calls[].id` 缺失时生成 `call_eg_N`，流式 added / delta / done 一致且 item id 含 index 去重；`response.created` 后不再被 chunk id 覆盖 `response.id`；Chat→Messages 的 tool_use id 改为按 index 唯一
+  - 2026-12-03 测试 新增 `t161_tool_pairing_test.go`：归一化孤儿/空/重复 id；Responses 真实 orphan `browser_tabs` 输出；Messages 空 `tool_use`/`tool_use_id`；Gemini 孤立 `functionResponse`；非流式与流式响应侧空 call id。全量门禁：gofmt / vet / staticcheck / `go test -p 1` 全过，relay 覆盖 83.4%
+
+#### T162: 发布 v0.12.1（P1，协议修复）
+
+- 目标：按发版检查清单发布 v0.12.1（修复 → PATCH），交付 T161 跨协议工具消息配对修复
+- 验收标准：CHANGELOG `## v0.12.1` 与 tag 精确对应且在 main 历史；`openapi.yaml` 同步 0.12.1；本地门禁与 actionlint 通过；CI 全绿后打 tag；Release 四阶段全绿；资产 SHA256 一致；npm 五包 = 0.12.1、`latest` 指向 0.12.1；全新安装冒烟通过
+- 边界：不含 T157 / T158 与新功能；不改产物命名；macOS 安装器不启用
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-03 计划 CHANGELOG / openapi 0.12.1；协议修复单独发 PATCH，T157 继续留在 `feat/t157-model-breaker` WIP
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
