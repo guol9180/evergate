@@ -38,7 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
-| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0 | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
+| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0（已发布，拆出 T160v 待用户升级复验）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0 | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -276,9 +276,24 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.12.0` 与 tag 精确对应且在 main 历史；`openapi.yaml` 版本同步 0.12.0；本地全量门禁与 `make build-all`、actionlint 通过；CI 全绿后打 tag，Release 四阶段全绿；Release 资产三项齐全且下载重算 SHA-256 一致；npm 五包 = 0.12.0、`latest` 指向 0.12.0；全新安装验证代理卡片可保存并生效
 - 边界：不含 macOS 安装器；不触碰 8787；不改产物命名与 npm 包结构；T157 / T158 不进入本版本
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 CHANGELOG `## v0.12.0` + `openapi.yaml` 0.12.0；同步关闭 T155v；分支 `feat/t156-outbound-proxy`（含 T156 / T159 三次提交）快进合入 main
+  - 2026-12-03 执行 CHANGELOG / openapi / 计划同步提交后，按当前源码重建 `web/dist`（旧 dist 入口 chunk 与源码不一致）并提交；main CI `47041053127` 全绿（Quality 6m15s、Security 36s）；本地全量门禁：gofmt / vet / staticcheck / govulncheck / `go test -p 1` 28 包 / build / build-all / audit-web / 脚本测试 / actionlint 全过，调度覆盖 95.3%、relay 83.1%
+  - 2026-12-03 执行 tag `v0.12.0` → `61d089d`；Release `47041857650` 全绿：gate-ci 7s → create-release 19s → release 5m8s 与 windows-installer 2m55s 并行 → verify-release 2m20s，05:20:27Z → 05:28:28Z 共 8m01s（v0.11.1 为 6m50s，本次多出的是 `@heguoliang/evergate-updates` 元数据等待与 22MB 资产上传）。GitHub Release `v0.12.0` 为 Latest；资产：Windows setup 10,819,101 B（SHA256 `4C782FD90AB6506A449525A35714A2AF8F3FE0B84C70728914973981B631CE9B`）、Linux tar.gz 11,961,598 B（SHA256 `F789BF08871C145CAF8ED3976B43B6FC8769104F48D7135EBE2E177408093334`）、checksums 207 B，下载重算一致
+  - 2026-12-03 验证 npm 五包 `latest=0.12.0`；`@heguoliang/evergate-updates` 元数据在 120s 窗口内未 settle 触发 warning（版本实际于发布请求后约 6 分钟落库、tarball 再延后数分钟），最终 `npm pack @heguoliang/evergate-updates@0.12.0` 成功（22,245,649 B），不影响 `latest` 指向
+  - 2026-12-03 验证 全新安装（npm `@heguoliang/evergate@0.12.0`，隔离目录 + 端口 18789，不触碰 8787）：首启 `/setup` 建管理员 → 登录 → 代理未配置 → 「测试连接」经本地假代理 200（6ms）→ 保存（响应 `has_password=true`、无明文）→ 密码留空沿用测试 200 → 渠道指向 `unreachable.invalid:9`，`POST /v1/chat/completions` 经代理返回 200，代理日志收到绝对 URI `POST http://unreachable.invalid:9/v1/chat/completions`。临时进程已停
+  - 2026-12-03 关卡 发布与全新安装验收满足；真实旧→新升级按清单第 4 节拆出 T160v，由用户在 8787 执行
+
+#### T160v: 复验 v0.11.1 → v0.12.0 真实旧→新升级（P3，待人工复验）
+
+- 目标：补齐发版清单第 4 节的真实升级项
+- 验收标准：在 8787 已安装的 v0.11.1 实例上通过管理台触发更新到 v0.12.0，经历下载 / 校验 / 安装 / 重启四阶段；配置、数据库、自启动选择保留；升级后系统设置出现「网络代理」卡片，保存后出站请求生效；Codex 调用正常
+- 边界：只复验升级链路与代理卡片；发现缺陷另建修复卡
+- 阻塞项：需用户在 8787 真实实例上手动操作；类型：待复验；重启条件：用户有空执行；复查日期 2026-12-15
+- 状态：planned
+- 进度：
+  - 2026-12-03 计划 由 T160 拆出
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
