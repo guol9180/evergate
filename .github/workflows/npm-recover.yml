@@ -23,13 +23,12 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Unpublish staged version
+      - name: List staged version
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          npm install -g npm@11
+          npm --version
           echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > "$HOME/.npmrc"
           pkg="${{ inputs.package }}"
-          version="${{ inputs.version }}"
-          echo "before: $(npm view "$pkg@$version" version 2>&1 | head -1)"
-          npm unpublish "$pkg@$version" --force || echo "unpublish failed or not needed"
-          echo "after: $(npm view "$pkg@$version" version 2>&1 | head -1)"
+          npm stage list "$pkg" || echo "stage list failed"
