@@ -153,7 +153,7 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     messagesPath: '/messages',
     defaultName: 'command-code-goat',
     descKey: 'preset.command-code-goat.desc',
-    modelsPlaceholder: 'deepseek/deepseek-v4-flash\nkimi/kimi-k3.1-pro',
+    modelsPlaceholder: 'deepseek/deepseek-v4-flash\nmoonshotai/Kimi-K3.1-Pro',
   },
 ]
 

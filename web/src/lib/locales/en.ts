@@ -233,7 +233,7 @@ const en: Record<MessageKey, string> = {
   'preset.gemini.desc': 'Native Gemini API endpoint; the gateway passes through Base URL + /v1beta/models/{model}.',
   'preset.command-code-goat.label': 'Command Code (GOAT plan)',
   'preset.command-code-goat.desc':
-    'Provider API of the GOAT subscription: one key for Chat Completions / Responses / Anthropic Messages. Responses is a basic, per-model implementation (Claude models use Messages only); complex history items (custom_tool_call / local_shell_call) are routed through the Chat bridge automatically. Model names carry a vendor prefix, fetch them from upstream after saving.',
+    'Provider API of the GOAT subscription: one key for Chat Completions / Responses / Anthropic Messages. Responses is a basic, per-model implementation (Claude models use Messages only); if the upstream rejects complex history items (custom_tool_call / local_shell_call), the gateway falls back to the Chat bridge automatically. Model names carry a vendor prefix, fetch them from upstream after saving.',
   'common.blankPlaceholder': 'Leave blank',
   'table.name': 'Name',
   'table.weight': 'Weight',

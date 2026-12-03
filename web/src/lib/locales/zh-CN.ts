@@ -226,7 +226,7 @@ const zhCN = {
   'preset.gemini.desc': 'Gemini API 原生端点；网关按 Base URL + /v1beta/models/{model} 透传。',
   'preset.command-code-goat.label': 'Command Code（GOAT 套餐）',
   'preset.command-code-goat.desc':
-    'GOAT 订阅套餐的 Provider API：同一 key 支持 Chat Completions / Responses / Anthropic Messages；Responses 为基础实现且按模型开放（Claude 模型仅走 Messages），遇到复杂历史项（如 custom_tool_call / local_shell_call）时网关会自动改走 Chat 桥接。模型名带厂商前缀，建议保存后从上游拉取。',
+    'GOAT 订阅套餐的 Provider API：同一 key 支持 Chat Completions / Responses / Anthropic Messages；Responses 为基础实现且按模型开放（Claude 模型仅走 Messages），上游拒绝复杂历史项（如 custom_tool_call / local_shell_call）时网关会自动改走 Chat 桥接。模型名带厂商前缀，建议保存后从上游拉取。',
   'common.blankPlaceholder': '留空',
   'table.name': '名称',
   'table.weight': '权重',
