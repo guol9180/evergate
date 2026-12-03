@@ -29,7 +29,7 @@ func (a *API) toChannelDTO(ch *store.Channel, keyCount, availableKeyCount int64,
 		Priority: ch.Priority, Weight: ch.Weight, Models: ch.Models, ModelMapping: ch.ModelMapping,
 		Enabled: ch.Enabled, Status: status, SupportsResponses: ch.SupportsResponses,
 		SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
-		MessagesPath:      ch.MessagesPath,
+		MessagesPath: ch.MessagesPath, ResponsesBaseURL: ch.ResponsesBaseURL, MessagesBaseURL: ch.MessagesBaseURL,
 		AvailableKeyCount: availableKeyCount,
 		LastProbeAt:       ch.LastProbeAt, LastProbeResult: ch.LastProbeResult,
 		LastProbeStatusCode: ch.LastProbeStatusCode, LastProbeLatencyMS: ch.LastProbeLatencyMS,
@@ -194,9 +194,33 @@ func (r *channelReq) normalize() error {
 		}
 		*r.MessagesPath = p
 	}
+	for _, field := range []*string{r.ResponsesBaseURL, r.MessagesBaseURL} {
+		if field == nil {
+			continue
+		}
+		normalized, err := normalizeProtocolBaseURL(*field)
+		if err != nil {
+			return err
+		}
+		*field = normalized
+	}
 	r.Models = models
 	r.ModelMapping = mapping
 	return nil
+}
+
+// normalizeProtocolBaseURL 校验协议端点与 Chat 不同根时的基础地址；空值表示沿用 base_url。
+func normalizeProtocolBaseURL(raw string) (string, error) {
+	value := strings.TrimSpace(strings.TrimSuffix(raw, "/"))
+	if value == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") ||
+		parsed.RawQuery != "" || parsed.Fragment != "" || len(value) > 512 {
+		return "", errors.New("协议基础地址必须是 http(s) 地址，不含 ? 或 #，且不超过 512 字符")
+	}
+	return value, nil
 }
 
 func validateChannelTimeouts(t store.ChannelTimeouts) error {
@@ -271,6 +295,8 @@ func (a *API) createChannel(c *gin.Context) {
 		SupportsAnthropic: derefBool(req.SupportsAnthropic, false),
 		SupportsGemini:    derefBool(req.SupportsGemini, false),
 		MessagesPath:      derefString(req.MessagesPath, ""),
+		ResponsesBaseURL:  derefString(req.ResponsesBaseURL, ""),
+		MessagesBaseURL:   derefString(req.MessagesBaseURL, ""),
 		Timeouts:          req.Timeouts,
 	}
 	if err := a.opt.DB.Create(ch).Error; err != nil {
@@ -341,6 +367,8 @@ func (a *API) updateChannel(c *gin.Context) {
 	ch.SupportsAnthropic = derefBool(req.SupportsAnthropic, ch.SupportsAnthropic)
 	ch.SupportsGemini = derefBool(req.SupportsGemini, ch.SupportsGemini)
 	ch.MessagesPath = derefString(req.MessagesPath, ch.MessagesPath)
+	ch.ResponsesBaseURL = derefString(req.ResponsesBaseURL, ch.ResponsesBaseURL)
+	ch.MessagesBaseURL = derefString(req.MessagesBaseURL, ch.MessagesBaseURL)
 	if err := a.opt.DB.Model(ch).Select(channelEditableColumns).Updates(ch).Error; err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			fail(c, http.StatusConflict, "channel_name_taken", "渠道名称已被占用")
@@ -362,7 +390,7 @@ func (a *API) updateChannel(c *gin.Context) {
 var channelEditableColumns = []string{
 	"name", "type", "base_url", "preset_id", "priority", "weight", "models", "model_mapping",
 	"supports_responses", "supports_anthropic", "supports_gemini", "timeout_config",
-	"messages_path",
+	"messages_path", "responses_base_url", "messages_base_url",
 }
 
 func (a *API) deleteChannel(c *gin.Context) {

@@ -209,27 +209,31 @@ const en: Record<MessageKey, string> = {
   'preset.openai.label': 'OpenAI (official)',
   'preset.openai.desc': 'Official API with native Chat Completions and Responses support.',
   'preset.deepseek.label': 'DeepSeek',
-  'preset.deepseek.desc': 'Official compatible root (the /v1 suffix is optional); native Chat Completions and Responses.',
+  'preset.deepseek.desc':
+    'Official compatible root (the /v1 suffix is optional); native Chat Completions, Responses, and Anthropic Messages.',
   'preset.kimi.label': 'Kimi (Moonshot open platform)',
-  'preset.kimi.desc': 'Moonshot open platform OpenAI-compatible endpoint; supports Chat Completions and Responses.',
+  'preset.kimi.desc': 'Moonshot open platform endpoint; native Chat Completions, Responses, and Anthropic Messages.',
   'preset.kimi-intl.label': 'Kimi (International)',
   'preset.kimi-intl.desc':
-    'Moonshot international OpenAI-compatible endpoint; separate account from the China site, supports Chat Completions and Responses.',
+    'Moonshot international endpoint; separate account from the China site, native Chat Completions, Responses, and Anthropic Messages.',
   'preset.bigmodel.label': 'Zhipu BigModel (standard)',
-  'preset.bigmodel.desc': 'Standard API plan uses this address; Chat Completions and the Responses API are both available.',
+  'preset.bigmodel.desc': 'Standard API plan uses this address; Chat Completions, Responses, and Anthropic Messages are all available.',
   'preset.bigmodel-coding.label': 'Zhipu BigModel Coding',
-  'preset.bigmodel-coding.desc': 'Dedicated address for the GLM Coding plan; not interchangeable with the standard API address.',
+  'preset.bigmodel-coding.desc':
+    'Dedicated address for the GLM Coding plan; not interchangeable with the standard API address. Supports Chat Completions, Responses, and Anthropic Messages.',
   'preset.opencode-go.label': 'OpenCode Go',
-  'preset.opencode-go.desc': 'OpenAI-compatible endpoint of the OpenCode Go subscription; get the API key from the OpenCode Console.',
+  'preset.opencode-go.desc':
+    'OpenCode Go subscription endpoint with native Chat Completions, Responses, and Anthropic Messages; get the API key from the OpenCode Console.',
   'preset.zai-coding.label': 'Z.ai Coding (international)',
-  'preset.zai-coding.desc': 'Dedicated address for the Z.ai Coding plan; international and mainland accounts are not interchangeable.',
+  'preset.zai-coding.desc':
+    'Dedicated address for the Z.ai Coding plan; supports Chat Completions, Responses, and Anthropic Messages. International and mainland accounts are not interchangeable.',
   'preset.anthropic.label': 'Anthropic (official Messages)',
   'preset.anthropic.desc': 'Official native Messages endpoint; the gateway passes through Base URL + /v1/messages.',
   'preset.gemini.label': 'Google Gemini (official)',
   'preset.gemini.desc': 'Native Gemini API endpoint; the gateway passes through Base URL + /v1beta/models/{model}.',
   'preset.command-code-goat.label': 'Command Code (GOAT plan)',
   'preset.command-code-goat.desc':
-    'Provider API of the GOAT subscription: one key for Chat Completions / Responses / Anthropic Messages. Responses is a basic implementation; complex history items (custom_tool_call / local_shell_call) are routed through the Chat bridge automatically. Model names carry a vendor prefix, fetch them from upstream after saving.',
+    'Provider API of the GOAT subscription: one key for Chat Completions / Responses / Anthropic Messages. Responses is a basic, per-model implementation (Claude models use Messages only); complex history items (custom_tool_call / local_shell_call) are routed through the Chat bridge automatically. Model names carry a vendor prefix, fetch them from upstream after saving.',
   'common.blankPlaceholder': 'Leave blank',
   'table.name': 'Name',
   'table.weight': 'Weight',
@@ -302,7 +306,7 @@ const en: Record<MessageKey, string> = {
   'channels.form.switchToCustom': 'Switch to custom',
   'channels.proto.cc.title': 'Native Chat Completions',
   'channels.proto.cc.desc': 'Base protocol, always on and cannot be disabled',
-  'channels.form.baseUrlHint': 'Upstream API root; the gateway appends {paths} by capability',
+  'channels.form.baseUrlHint': 'Protocol endpoints used by the gateway: {paths}',
   'channels.form.keys': 'Upstream API keys (optional, one per line)',
   'channels.form.keysHint':
     'Imported on create so you can pull the model catalog right after saving; leave blank to import later from the channel row',

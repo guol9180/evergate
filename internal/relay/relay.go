@@ -640,16 +640,20 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 	if nativeGemini || isGeminiCountTokens(c) {
 		url = geminiRequestURL(ch.BaseURL, cand.UpstreamModel, geminiMethod(c))
 	} else {
+		base := strings.TrimSuffix(ch.BaseURL, "/")
 		upstreamPath := "/chat/completions"
 		switch {
 		case isMessagesRequest(c) && isMessagesCountTokens(c):
+			base = messagesBaseURL(ch)
 			upstreamPath = messagesPath + "/count_tokens"
 		case nativeMessages:
+			base = messagesBaseURL(ch)
 			upstreamPath = messagesPath
 		case nativeResponses:
+			base = responsesBaseURL(ch)
 			upstreamPath = "/responses"
 		}
-		url = strings.TrimSuffix(ch.BaseURL, "/") + upstreamPath
+		url = base + upstreamPath
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(upBody))
 	if err != nil {
@@ -665,7 +669,7 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 		req.Header.Set("x-api-key", plainKey)
 		// 自定义 Messages 路径意味着第三方兼容端点（如 Command Code），它们按 OpenAI 习惯认 Bearer，两种头都发。
 		// Anthropic 官方路径维持只发 x-api-key，不额外带 Authorization。
-		if messagesPath != "/v1/messages" {
+		if messagesNeedsBearer(ch) {
 			req.Header.Set("Authorization", "Bearer "+plainKey)
 		}
 		version := strings.TrimSpace(c.GetHeader("anthropic-version"))

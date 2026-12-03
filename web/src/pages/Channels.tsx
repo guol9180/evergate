@@ -696,6 +696,14 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
         .string()
         .trim()
         .refine((value) => value === '' || (/^\/[^?#]*$/.test(value) && value.length <= 128), t('channels.form.messagesPathInvalid')),
+      responsesBaseUrl: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || /^https?:\/\/[^?#]+$/.test(value), t('channels.form.urlInvalid')),
+      messagesBaseUrl: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || /^https?:\/\/[^?#]+$/.test(value), t('channels.form.urlInvalid')),
       priority: boundedInt(-1000, 1000, t('channels.form.intInvalid')),
       weight: boundedInt(1, 10000, t('channels.form.intInvalid')),
       connectSec: boundedInt(1, 300, t('channels.form.timeoutInt')).nullable(),
@@ -723,6 +731,8 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       supportsAnthropic: channel?.supports_anthropic ?? false,
       supportsGemini: channel?.supports_gemini ?? false,
       messagesPath: channel?.messages_path ?? '',
+      responsesBaseUrl: channel?.responses_base_url ?? '',
+      messagesBaseUrl: channel?.messages_base_url ?? '',
       priority: channel?.priority ?? 0,
       weight: channel?.weight ?? 1,
       connectSec: channel?.timeout_config?.connect_sec ?? null,
@@ -738,6 +748,9 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const supportsAnthropic = watch('supportsAnthropic')
   const messagesPath = watch('messagesPath')
   const messagesPathHint = messagesPath?.trim() || '/v1/messages'
+  const baseUrl = watch('baseUrl')
+  const responsesBaseUrl = watch('responsesBaseUrl')
+  const messagesBaseUrl = watch('messagesBaseUrl')
   const supportsGemini = watch('supportsGemini')
   const models = watch('models')
   const keysText = watch('keysText')
@@ -756,6 +769,8 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     setValue('supportsAnthropic', next.supportsAnthropic, { shouldDirty: true })
     setValue('supportsGemini', next.supportsGemini ?? false, { shouldDirty: true })
     setValue('messagesPath', next.messagesPath ?? '', { shouldDirty: true })
+    setValue('responsesBaseUrl', next.responsesBaseUrl ?? '', { shouldDirty: true })
+    setValue('messagesBaseUrl', next.messagesBaseUrl ?? '', { shouldDirty: true })
     setValue('name', next.defaultName, { shouldDirty: true })
   }
   // 切换为自定义：保留预设已填的地址与协议作为起点，解锁名称 / 协议 / 调度字段；保存时清空 preset_id
@@ -812,6 +827,8 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           supports_anthropic: values.supportsAnthropic,
           supports_gemini: values.supportsGemini,
           messages_path: values.messagesPath,
+          responses_base_url: values.responsesBaseUrl,
+          messages_base_url: values.messagesBaseUrl,
           ...(Object.keys(timeouts).length ? { timeout_config: timeouts } : {}),
         },
         {
@@ -918,10 +935,10 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           label="Base URL"
           hint={tf('channels.form.baseUrlHint', {
             paths: [
-              supportsAnthropic ? messagesPathHint : '',
-              supportsResponses ? '/responses' : '',
-              supportsGemini ? '/v1beta/models/{model}' : '',
-              '/chat/completions',
+              supportsAnthropic ? `${messagesBaseUrl.trim() || baseUrl.trim() || '{base}'}${messagesPathHint}` : '',
+              supportsResponses ? `${responsesBaseUrl.trim() || baseUrl.trim() || '{base}'}/responses` : '',
+              supportsGemini ? `${baseUrl.trim() || '{base}'}/v1beta/models/{model}` : '',
+              `${baseUrl.trim() || '{base}'}/chat/completions`,
             ]
               .filter(Boolean)
               .join(', '),

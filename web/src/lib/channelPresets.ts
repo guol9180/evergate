@@ -10,6 +10,9 @@ export interface ChannelPreset {
   supportsGemini?: boolean
   // 原生 Messages 的上游路径；缺省 /v1/messages（Anthropic 官方）。第三方网关把 Messages 挂在别处时填写。
   messagesPath?: string
+  // 协议端点与 Chat 不同根路径时的基础地址；缺省沿用 baseUrl。
+  responsesBaseUrl?: string
+  messagesBaseUrl?: string
   defaultName: string
   descKey: MessageKey
   modelsPlaceholder: string
@@ -36,10 +39,11 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     baseUrl: 'https://api.deepseek.com',
     type: 'deepseek',
     supportsResponses: true,
-    supportsAnthropic: false,
+    supportsAnthropic: true,
+    messagesBaseUrl: 'https://api.deepseek.com/anthropic',
     defaultName: 'deepseek-main',
     descKey: 'preset.deepseek.desc',
-    modelsPlaceholder: 'deepseek-chat\ndeepseek-reasoner',
+    modelsPlaceholder: 'deepseek-v4-pro\ndeepseek-flash',
   },
   {
     id: 'kimi',
@@ -47,10 +51,11 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     baseUrl: 'https://api.moonshot.cn/v1',
     type: 'openai-compatible',
     supportsResponses: true,
-    supportsAnthropic: false,
+    supportsAnthropic: true,
+    messagesBaseUrl: 'https://api.moonshot.cn/anthropic',
     defaultName: 'kimi-main',
     descKey: 'preset.kimi.desc',
-    modelsPlaceholder: 'moonshot-v1-8k\nmoonshot-v1-32k',
+    modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3',
   },
   {
     id: 'kimi-intl',
@@ -58,10 +63,11 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     baseUrl: 'https://api.moonshot.ai/v1',
     type: 'openai-compatible',
     supportsResponses: true,
-    supportsAnthropic: false,
+    supportsAnthropic: true,
+    messagesBaseUrl: 'https://api.moonshot.ai/anthropic',
     defaultName: 'kimi-intl',
     descKey: 'preset.kimi-intl.desc',
-    modelsPlaceholder: 'moonshot-v1-8k\nmoonshot-v1-32k',
+    modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3',
   },
   {
     id: 'bigmodel',
@@ -69,21 +75,25 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     type: 'openai-compatible',
     supportsResponses: true,
-    supportsAnthropic: false,
+    supportsAnthropic: true,
+    responsesBaseUrl: 'https://open.bigmodel.cn/api/v1',
+    messagesBaseUrl: 'https://open.bigmodel.cn/api/anthropic',
     defaultName: 'bigmodel-main',
     descKey: 'preset.bigmodel.desc',
-    modelsPlaceholder: 'glm-4.6\nglm-4.5-air',
+    modelsPlaceholder: 'glm-5.4\nglm-5.3-flash',
   },
   {
     id: 'bigmodel-coding',
     labelKey: 'preset.bigmodel-coding.label',
     baseUrl: 'https://open.bigmodel.cn/api/coding/paas/v4',
     type: 'openai-compatible',
-    supportsResponses: false,
-    supportsAnthropic: false,
+    supportsResponses: true,
+    supportsAnthropic: true,
+    responsesBaseUrl: 'https://open.bigmodel.cn/api/v1',
+    messagesBaseUrl: 'https://open.bigmodel.cn/api/anthropic',
     defaultName: 'bigmodel-coding',
     descKey: 'preset.bigmodel-coding.desc',
-    modelsPlaceholder: 'glm-4.6',
+    modelsPlaceholder: 'glm-5.4',
   },
   {
     id: 'opencode-go',
@@ -91,21 +101,24 @@ export const CHANNEL_PRESETS: ChannelPreset[] = [
     baseUrl: 'https://opencode.ai/inference/go/openai/v1',
     type: 'openai-compatible',
     supportsResponses: true,
-    supportsAnthropic: false,
+    supportsAnthropic: true,
+    messagesBaseUrl: 'https://opencode.ai/inference/go/anthropic',
     defaultName: 'opencode-go',
     descKey: 'preset.opencode-go.desc',
-    modelsPlaceholder: 'glm-5.3-flash\ngpt-6-luna\nkimi-k3',
+    modelsPlaceholder: 'kimi-k3\ngpt-6-luna\nglm-5.3-flash',
   },
   {
     id: 'zai-coding',
     labelKey: 'preset.zai-coding.label',
     baseUrl: 'https://api.z.ai/api/coding/paas/v4',
     type: 'openai-compatible',
-    supportsResponses: false,
-    supportsAnthropic: false,
+    supportsResponses: true,
+    supportsAnthropic: true,
+    responsesBaseUrl: 'https://api.z.ai/api/v1',
+    messagesBaseUrl: 'https://api.z.ai/api/anthropic',
     defaultName: 'zai-coding',
     descKey: 'preset.zai-coding.desc',
-    modelsPlaceholder: 'glm-4.6',
+    modelsPlaceholder: 'glm-5.4',
   },
   {
     id: 'anthropic',

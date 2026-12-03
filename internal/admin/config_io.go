@@ -36,6 +36,8 @@ type configChannelEntry struct {
 	SupportsAnthropic bool                  `json:"supports_anthropic"`
 	SupportsGemini    bool                  `json:"supports_gemini"`
 	MessagesPath      string                `json:"messages_path"`
+	ResponsesBaseURL  string                `json:"responses_base_url"`
+	MessagesBaseURL   string                `json:"messages_base_url"`
 	Timeouts          store.ChannelTimeouts `json:"timeout_config"`
 }
 
@@ -115,8 +117,8 @@ func (a *API) exportConfig(c *gin.Context) {
 			PresetID: ch.PresetID,
 			Models:   ch.Models, ModelMapping: ch.ModelMapping, Enabled: ch.Enabled,
 			SupportsResponses: ch.SupportsResponses, SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
-			MessagesPath: ch.MessagesPath,
-			Timeouts:     ch.Timeouts,
+			MessagesPath: ch.MessagesPath, ResponsesBaseURL: ch.ResponsesBaseURL, MessagesBaseURL: ch.MessagesBaseURL,
+			Timeouts: ch.Timeouts,
 		})
 	}
 	for _, f := range fallbacks {
@@ -160,8 +162,8 @@ func (a *API) importConfig(c *gin.Context) {
 			PresetID: &ch.PresetID,
 			Priority: &ch.Priority, Weight: &ch.Weight, Models: ch.Models, ModelMapping: ch.ModelMapping,
 			SupportsResponses: &ch.SupportsResponses, SupportsAnthropic: &ch.SupportsAnthropic, SupportsGemini: &ch.SupportsGemini,
-			MessagesPath: &ch.MessagesPath,
-			Timeouts:     ch.Timeouts,
+			MessagesPath: &ch.MessagesPath, ResponsesBaseURL: &ch.ResponsesBaseURL, MessagesBaseURL: &ch.MessagesBaseURL,
+			Timeouts: ch.Timeouts,
 		}
 		if err := req.normalize(); err != nil {
 			fail(c, http.StatusBadRequest, "config_channels_invalid", fmt.Sprintf("channels[%d]: %v", i, err))
@@ -205,7 +207,9 @@ func (a *API) importConfig(c *gin.Context) {
 					Enabled: in.Channels[i].Enabled, Status: store.ChannelStatusActive,
 					SupportsResponses: derefBool(req.SupportsResponses, false), SupportsAnthropic: derefBool(req.SupportsAnthropic, false),
 					SupportsGemini: derefBool(req.SupportsGemini, false), Timeouts: req.Timeouts,
-					MessagesPath: derefString(req.MessagesPath, ""),
+					MessagesPath:     derefString(req.MessagesPath, ""),
+					ResponsesBaseURL: derefString(req.ResponsesBaseURL, ""),
+					MessagesBaseURL:  derefString(req.MessagesBaseURL, ""),
 				}
 				if err := tx.Create(ch).Error; err != nil {
 					return fmt.Errorf("导入渠道失败: %w", err)
@@ -222,11 +226,17 @@ func (a *API) importConfig(c *gin.Context) {
 				existing.SupportsAnthropic = derefBool(req.SupportsAnthropic, existing.SupportsAnthropic)
 				existing.SupportsGemini = derefBool(req.SupportsGemini, existing.SupportsGemini)
 				existing.MessagesPath = derefString(req.MessagesPath, existing.MessagesPath)
+				existing.ResponsesBaseURL = derefString(req.ResponsesBaseURL, existing.ResponsesBaseURL)
+				existing.MessagesBaseURL = derefString(req.MessagesBaseURL, existing.MessagesBaseURL)
 				if err := tx.Save(&existing).Error; err != nil {
 					return fmt.Errorf("更新渠道失败: %w", err)
 				}
 				result.Updated++
 			}
+		}
+		// 旧版导出的配置只有单一 base_url：按预设补齐 Responses / Messages 端点（幂等，手改过地址的渠道不动）。
+		if err := store.BackfillPresetEndpoints(tx); err != nil {
+			return fmt.Errorf("补齐预设协议端点失败: %w", err)
 		}
 		// 降级链：整体替换（与管理台保存语义一致）。
 		if in.ModelFallbacks != nil {

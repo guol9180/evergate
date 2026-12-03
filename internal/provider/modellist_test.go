@@ -229,6 +229,34 @@ func TestListModelsOfficialAnthropicKeepsAnthropicCatalog(t *testing.T) {
 	}
 }
 
+// 多协议供应商（如 Kimi）把 Messages 放在另一基础地址，但 Chat 目录仍在 base + /models；
+// 不能因为 supports_anthropic=true 就误拼 Anthropic 的 /v1/models。
+func TestListModelsMessagesBaseURLKeepsOpenAICatalog(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			t.Errorf("path = %q, want /v1/models", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if auth := r.Header.Get("Authorization"); auth != "Bearer sk-kimi" {
+			t.Errorf("Authorization = %q", auth)
+		}
+		_, _ = w.Write([]byte(`{"data":[{"id":"kimi-k3.1-pro"}]}`))
+	}))
+	t.Cleanup(server.Close)
+
+	result, err := ListModels(context.Background(), server.Client(), &store.Channel{
+		BaseURL: server.URL + "/v1", SupportsAnthropic: true,
+		MessagesBaseURL: server.URL + "/anthropic",
+	}, "sk-kimi")
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if result.Protocol != "openai-compatible" || !reflect.DeepEqual(result.Models, []string{"kimi-k3.1-pro"}) {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
 // 上游目录（如 OpenRouter）可能带 pricing 字段：网关不再吸收价格，但必须能正常解析出模型列表。
 func TestListModelsIgnoresPricingFields(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

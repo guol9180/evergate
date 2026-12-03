@@ -69,7 +69,10 @@ func normalizeSynchronous(value string) (string, error) {
 
 // Migrate 对全部表模型执行 GORM AutoMigrate（个人项目阶段唯一迁移方式，见 AGENTS.md 禁止事项）。
 func Migrate(db *gorm.DB) error {
-	return db.AutoMigrate(AllModels()...)
+	if err := db.AutoMigrate(AllModels()...); err != nil {
+		return err
+	}
+	return BackfillPresetEndpoints(db)
 }
 
 // MigrateWithBackup 在 AutoMigrate 前按应用版本变化备份 SQLite 主文件，再执行迁移并记录版本（T75）。

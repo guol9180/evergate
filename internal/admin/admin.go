@@ -202,6 +202,8 @@ type channelDTO struct {
 	SupportsAnthropic   bool                  `json:"supports_anthropic"`
 	SupportsGemini      bool                  `json:"supports_gemini"`
 	MessagesPath        string                `json:"messages_path"`
+	ResponsesBaseURL    string                `json:"responses_base_url"`
+	MessagesBaseURL     string                `json:"messages_base_url"`
 	Timeouts            store.ChannelTimeouts `json:"timeout_config"`
 	// CatalogDiff 是最近一次上游目录同步的差异提示（只提示，不改写模型列表）。
 	CatalogDiff store.ChannelCatalogDiff `json:"catalog_diff"`
@@ -223,6 +225,8 @@ type channelReq struct {
 	SupportsAnthropic *bool                 `json:"supports_anthropic"`
 	SupportsGemini    *bool                 `json:"supports_gemini"`
 	MessagesPath      *string               `json:"messages_path"`
+	ResponsesBaseURL  *string               `json:"responses_base_url"`
+	MessagesBaseURL   *string               `json:"messages_base_url"`
 	Timeouts          store.ChannelTimeouts `json:"timeout_config"`
 }
 

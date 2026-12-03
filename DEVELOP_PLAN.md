@@ -38,7 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
-| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连，随 v0.13.0 之后） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
+| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连，随 v0.13.0 之后） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -410,6 +410,27 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：planned
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 用户新增协议层强制规范（AGENTS 通用规范 6）：M/G 仅原生直连。现有 M→CC / G→CC 桥接为历史实现，需按本卡退役；未开始实现
+
+#### T168: 供应商预设全量核验——按上游官方端点修正协议能力与协议基础地址（P0，用户指令）
+
+- 目标：对 `CHANNEL_PRESETS` 全部 11 条预设逐条核验 baseUrl 与 Chat / Responses / Messages / Gemini 能力；对多协议端点不在同一根路径的供应商提供通用「协议基础地址」，使上游支持的协议默认走原生透传，而不是依赖跨协议桥接
+- 背景与核验结论：Command Code 预设的 baseUrl、Chat、Messages 路径正确；Responses 端点存在但按模型支持（Claude 模型仅 `/messages`），渠道级声明保留并依赖 T165 同请求回退。核验发现：DeepSeek / Kimi / Kimi 国际站 / OpenCode Go 已提供原生 Anthropic Messages 但预设未声明；智谱 BigModel / BigModel Coding / Z.ai Coding 提供原生 Responses + Messages 但根路径不同（`/api/v1`、`/api/anthropic`），其中 `bigmodel` 现声明 `supportsResponses` 却拼到不存在的 `/api/paas/v4/responses`，属实错
+- 验收标准：
+  1. `store.Channel` 增加 `responses_base_url` / `messages_base_url`（AutoMigrate 加列；空值 = 沿用 `base_url`，Messages 仍拼接 `messages_path`）；管理 API、配置导出 / 导入往返一致，旧配置缺字段可导入
+  2. 原生 Responses 使用 `responses_base_url + /responses`；原生 Messages（含 `count_tokens`）使用 `messages_base_url + messages_path`；非官方 Messages 端点同时发 `x-api-key` 与 `Authorization: Bearer`
+  3. 模型目录：设置了 `messages_base_url` 的多协议渠道走 OpenAI 风格 `/models`，不再误拼 Anthropic `/v1/models`
+  4. 预设修正：OpenAI / Anthropic / Gemini 不变；Command Code 不变（说明补充 Responses 按模型支持）；DeepSeek 增加 Anthropic 端点；Kimi / Kimi 国际站增加 Anthropic 端点；BigModel / BigModel Coding / Z.ai Coding 增加 Responses 与 Anthropic 端点；OpenCode Go 增加 Anthropic 端点（Gemini 原生入口只认 Bearer、未验证，不声明）
+  5. 存量预设渠道一次性回填：仅 `preset_id` 与旧 `base_url` 同时匹配且新字段为空时执行；用户手改过 base 的渠道不动
+  6. 测试：协议 URL 构造 / 鉴权 / 模型目录端点 / 配置往返 / 回填 / 前端预设声明；全量门禁通过，`web/dist` 重建
+- 边界：不改协议转换与桥接逻辑；不启用未验证能力；新字段不进自定义渠道表单（预设与配置导入携带，自定义 UI 后续另卡）；不改 T157 / T158 / T167
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-03 计划 用户提问「Command Code 预设是否正确」并要求「验证并修复所有预设」。逐条比对官方文档：DeepSeek Codex/Anthropic 指南、Kimi Codex/Claude Code 指南、智谱 Response/Claude/Coding Plan 端点表、Z.ai Coding Plan 端点表、OpenCode Harnesses Base URLs、Command Code Provider API。确认单 Base URL 无法覆盖多根路径，需新增协议基础地址字段；分支 `fix/t168-preset-protocol-endpoints`
+  - 2026-12-03 核验·Command Code `https://api.commandcode.ai/provider/v1` 下 `/chat/completions`、`/responses`、`/messages`、`/models` 均与官方 Provider API 一致，`messages_path=/messages` 正确；Responses 官方标注按模型开放（Claude 模型仅 `/messages`），预设 `supports_responses` 保留并依赖 T165 回退，说明补充该边界。其余预设：DeepSeek 官方新增 `/anthropic` 与原生 Responses；Kimi 国内/国际站均支持 Responses 与 `/anthropic`；智谱 BigModel 常规/Coding 与 Z.ai Coding 的 Responses 在 `/api/v1`、Messages 在 `/api/anthropic`（与 Chat 根路径不同）；OpenCode Go 支持 `/anthropic`，其 Gemini 入口只接受 Bearer 鉴权、未验证故不声明
+  - 2026-12-03 执行 后端新增 `Channel.ResponsesBaseURL` / `MessagesBaseURL`（AutoMigrate 加列，空值沿用 BaseURL；Messages 仍拼 `MessagesPath`），管理 API / 配置导入导出往返 + 地址校验；relay 原生 Responses / Messages / countTokens 按协议基础地址构造 URL，非官方 Messages 端点双发 `x-api-key` + Bearer；模型目录对设置了 Messages 基础地址的多协议渠道走 `{base_url}/models` + Bearer；`store.BackfillPresetEndpoints` 在迁移与配置导入后幂等回填存量预设渠道（仅 preset_id + 旧 base_url 双匹配且新字段为空，手改地址不动）
+  - 2026-12-03 执行·前端 预设表补 `responsesBaseUrl` / `messagesBaseUrl` 并修正 DeepSeek/Kimi/智谱/Z.ai/OpenCode 能力声明与当前模型占位；渠道表单透传新字段、Base URL 提示改为展示实际协议端点；中英文预设说明同步
+  - 2026-12-03 验证 新增 `store/preset_endpoints_test.go`（回填匹配/跳过手改/幂等）、`relay/t168_endpoints_test.go`（协议基础地址、原生 Responses/Messages 实际路径与双鉴权）、`provider` 目录端点用例、`admin/t168_protocol_base_test.go`（非法值 400、PUT 保留/清空、导出导入往返）、前端预设声明用例。门禁：`make gofmt-check`、`go vet ./...`、`make staticcheck`、`make govulncheck`（0 可达漏洞）、`go test -p 1 ./...` 全过；web `npm run lint`、`npm test`（unit 34 + UI 152）、`npm run build`、`make audit-web`（0 vulnerabilities）、`make build-web` / `make build` 通过，`web/dist` 已重建
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 

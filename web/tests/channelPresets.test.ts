@@ -8,7 +8,8 @@ test('OpenCode Go preset fills the official OpenAI-compatible endpoint', () => {
   assert.equal(preset.baseUrl, 'https://opencode.ai/inference/go/openai/v1')
   assert.equal(preset.type, 'openai-compatible')
   assert.equal(preset.supportsResponses, true)
-  assert.equal(preset.supportsAnthropic, false)
+  assert.equal(preset.supportsAnthropic, true)
+  assert.equal(preset.messagesBaseUrl, 'https://opencode.ai/inference/go/anthropic')
   assert.match(preset.modelsPlaceholder, /glm-5\.3-flash/)
 })
 
@@ -30,7 +31,8 @@ test('Kimi domestic and international presets use separate domains', () => {
   const intl = findChannelPreset('kimi-intl')
   assert.ok(intl)
   assert.equal(intl.baseUrl, 'https://api.moonshot.ai/v1')
-  assert.equal(intl.supportsAnthropic, false)
+  assert.equal(intl.supportsAnthropic, true)
+  assert.equal(intl.messagesBaseUrl, 'https://api.moonshot.ai/anthropic')
 })
 
 // GOAT 同一 base 服务三种端点：Messages 挂在非标准路径，必须由预设带 messagesPath
@@ -52,6 +54,40 @@ test('only GOAT overrides the messages path', () => {
     overrides.map((preset) => preset.id),
     ['command-code-goat'],
   )
+})
+
+// T168：上游官方文档确认的原生端点必须随预设带出，避免把支持 Messages / Responses 的供应商降级成桥接
+test('presets carry official protocol base URLs', () => {
+  const endpoints: Array<[string, Partial<{ responses: string; messages: string }>]> = [
+    ['deepseek', { messages: 'https://api.deepseek.com/anthropic' }],
+    ['kimi', { messages: 'https://api.moonshot.cn/anthropic' }],
+    ['kimi-intl', { messages: 'https://api.moonshot.ai/anthropic' }],
+    ['bigmodel', { responses: 'https://open.bigmodel.cn/api/v1', messages: 'https://open.bigmodel.cn/api/anthropic' }],
+    ['bigmodel-coding', { responses: 'https://open.bigmodel.cn/api/v1', messages: 'https://open.bigmodel.cn/api/anthropic' }],
+    ['zai-coding', { responses: 'https://api.z.ai/api/v1', messages: 'https://api.z.ai/api/anthropic' }],
+    ['opencode-go', { messages: 'https://opencode.ai/inference/go/anthropic' }],
+  ]
+  for (const [id, expected] of endpoints) {
+    const preset = findChannelPreset(id)
+    assert.ok(preset, id)
+    assert.equal(preset.responsesBaseUrl ?? '', expected.responses ?? '', `${id} responses base`)
+    assert.equal(preset.messagesBaseUrl ?? '', expected.messages ?? '', `${id} messages base`)
+  }
+})
+
+// 原生协议声明必须与端点同时存在：声明 true 却没有可达的基础地址，会退化成打不中上游的 404
+test('native capability flags always have a reachable endpoint', () => {
+  for (const preset of CHANNEL_PRESETS) {
+    if (preset.supportsResponses) {
+      assert.ok(preset.responsesBaseUrl || preset.baseUrl, `${preset.id} responses endpoint`)
+    }
+    if (preset.supportsAnthropic) {
+      assert.ok(preset.messagesBaseUrl || preset.messagesPath || preset.baseUrl, `${preset.id} messages endpoint`)
+    }
+    if (preset.supportsGemini) {
+      assert.ok(preset.baseUrl, `${preset.id} gemini endpoint`)
+    }
+  }
 })
 
 test('preset channel names avoid the unique index with -2 / -3 suffixes', () => {
