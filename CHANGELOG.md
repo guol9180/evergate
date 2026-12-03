@@ -2,6 +2,12 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.12.2
+
+- 本版本为 `v0.12.2` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest
+- **修复原生 Responses 部分实现导致的 `unsupported_input_item`（T165）**：部分上游（如 Command Code）声明了 Responses 能力，但其 Responses 只接受 message / function_call / function_call_output / reasoning，遇到 `custom_tool_call` / `local_shell_call` 等历史项会返回 `unsupported_input_item`。此前网关优先原生透传，T164 的 Chat 桥接修复不生效。现在仍**优先尝试原生**；仅当上游明确拒绝当前请求的 input item 时，同一渠道、同一请求改用 Chat 桥接重试一次。不做渠道级永久降级，`previous_response_id` / `store=true` / `background=true` 等需要原生状态的请求不回退，保留上游明确错误
+- 发布说明：v0.12.1 的 `@heguoliang/evergate-win32-x64@0.12.1` 卡在 npm registry 异步处理（元数据未落盘、tarball 404、重发 409），本版本以新的 0.12.2 版本号重新发布全部五个 npm 包，Windows 用户请使用 0.12.2（或 GitHub 安装器）
+
 ## v0.12.1
 
 - 本版本为 `v0.12.1` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest

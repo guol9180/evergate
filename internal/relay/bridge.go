@@ -159,7 +159,7 @@ func (r *Relay) prepareBridge(c *gin.Context, spec *bridgeSpec, candidates []rou
 // bridgeAttemptBody 选出当前渠道要发送的请求体：原生渠道发协议原始体，其余渠道发 chat 桥接体。
 // skip 表示桥接失败应放弃该渠道继续尝试，failure 表示直接终止本次分派。
 func (r *Relay) bridgeAttemptBody(c *gin.Context, spec *bridgeSpec, ch *store.Channel, keyID int64, model string, trace *[]store.RetryAttempt) (body []byte, skip bool, failure *modelDispatchResult) {
-	if spec.supports(ch) {
+	if spec.supports(ch) && !forceBridge(c) {
 		c.Set(spec.nativeKey, true)
 		return spec.originalBody(c), false, nil
 	}
@@ -183,4 +183,12 @@ func (r *Relay) bridgeAttemptBody(c *gin.Context, spec *bridgeSpec, ch *store.Ch
 	}
 	c.Set(spec.nativeKey, false)
 	return converted, false, nil
+}
+
+// forceBridge 表示本次请求已确认原生 Responses 上游无法处理当前 input item，
+// 同渠道后续尝试必须走 Chat 桥接。
+func forceBridge(c *gin.Context) bool {
+	value, exists := c.Get(responsesForceBridgeKey)
+	forced, _ := value.(bool)
+	return exists && forced
 }

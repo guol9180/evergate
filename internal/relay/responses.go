@@ -22,6 +22,10 @@ const responsesNativeKey = "evergate.responses_native"
 const responsesOriginalBodyKey = "evergate.responses_original_body"
 const responsesBridgeBodyKey = "evergate.responses_bridge_body"
 
+// responsesForceBridgeKey 在一次请求内记住「原生 Responses 上游拒绝了 input item」，
+// 同渠道后续尝试改用 Chat 桥接。
+const responsesForceBridgeKey = "evergate.responses_force_bridge"
+
 type responsesToolIdentity struct {
 	Name         string
 	Namespace    string
@@ -965,6 +969,14 @@ func responsesNeedsNativeBridge(body []byte) bool {
 	return wire.PreviousResponseID != "" ||
 		(wire.Background != nil && *wire.Background) ||
 		(wire.Store != nil && *wire.Store)
+}
+
+// isUnsupportedResponsesInput 判断原生 Responses 上游是否明确表示「不支持该 input item」。
+// 这类 400 不是客户端请求错误，而是上游 Responses 实现不完整；网关应回退到 Chat 桥接。
+func isUnsupportedResponsesInput(body []byte) bool {
+	lower := strings.ToLower(string(body))
+	return strings.Contains(lower, "unsupported_input_item") ||
+		strings.Contains(lower, "item references need stored responses")
 }
 
 func responsesToolIdentities(c *gin.Context) *responsesToolRegistry {

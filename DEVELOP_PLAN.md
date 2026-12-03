@@ -369,6 +369,32 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-03 结论·C→C 同名透传：所有字段（`max_completion_tokens` / `response_format` / `logprobs` / `seed` / `user` / `n` / `service_tier` / `store`）原样到达上游，仅 `model` 被重写 → **✅ 标准**。Chat 入站 `role=tool` 无前置 `tool_calls` 时原样透传（C→C 不重写客户端请求）→ ⚠️ 符合「同名透传不改写」原则，但严格上游会 400，属于客户端问题
   - 2026-12-03 分级汇总 **v0.12.1 必修（契约破坏 / 静默丢语义）**：① 合成 Responses 对象补齐 14 个必填字段；② R→CC `text.format → response_format`；③ R→CC `refusal` 内容块映射为 assistant 文本；④ M→CC `thinking.disabled` 放行、`top_k` / `container` 跳过、`output_format → response_format`；⑤ G→CC `executableCode` / `codeExecutionResult` 映射。**P1（v0.13.0 前补齐，Codex 高频路径）**：⑥ R→CC `local_shell` / `shell` / `apply_patch` 工具与历史 item 映射为 function；⑦ `mcp_approval_response` / `mcp_list_tools` / `mcp_call` 历史项跳过；⑧ 三条出站 `refusal` 映射；⑨ `is_error` 标记。**P2（文案与策略统一）**：⑩ 「unsupported」统一改为「需要原生渠道」；⑪ M→CC 白名单改为与 R→CC 一致的「未知字段跳过」策略；⑫ Gemini `cachedContent` / `labels` 跳过
 
+#### T165: 原生 Responses 优先 + 显式不支持时同请求回退 Chat 桥接（P0，用户报告，v0.12.2）
+
+- 目标：用户报上游错误 `unsupported_input_item`（`input items may be messages, function calls, function call outputs and reasoning. Item references need stored responses, which are not kept.`）。根因：Command Code 等预设声明 `supports_responses=true`，Codex 的 `/v1/responses` 请求走**原生透传**，完全绕过 T164 的 Chat 桥接修复；而该上游 Responses 只支持 message / function_call / function_call_output / reasoning，遇到 `custom_tool_call` / `local_shell_call` 等历史项即 400。原则：**上游支持就走原生，只有上游明确不支持才换协议**
+- 验收标准：
+  1. 每次 Responses 请求仍**优先尝试原生**渠道，不做渠道级永久降级或 TTL 缓存
+  2. 原生返回 400 且错误含 `unsupported_input_item` / “Item references need stored responses” 时，同一渠道、同一 key、同一请求立即改用 Chat 桥接重试一次；回退标志只对这一次重试生效，后续候选渠道仍按各自能力选择原生
+  3. `previous_response_id` / `store=true` / `background=true` 等需要原生状态的请求不回退，保留上游明确错误
+  4. 测试：原生 400 → 同请求桥接 200（含 custom_tool_call 历史）；第二次请求仍先打原生（验证无渠道级降级）；stateful 请求不回退
+- 边界：不改变原生透传的报文；不为特定供应商硬编码；后续可按 item 类型做更细的能力学习，本卡不做
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-03 定位 用户报错来自原生 Responses 上游（错误允许集合仅 message/function_call/function_call_output/reasoning）；Command Code 预设 `supportsResponses: true`，Codex 请求因此走原生透传，T164 桥接修复不生效。分支 `fix/t165-native-responses-fallback`
+  - 2026-12-03 执行 新增 `outcomeNextBridge`：原生 Responses 返回 400 且错误含 `unsupported_input_item`（或 item reference 提示）时，同渠道、同 key、同一请求改用 Chat 桥接重试一次；回退标志只对当前候选的这一次重试生效，重试后立即清除，后续候选仍按各自能力选择原生。`previous_response_id` / `store=true` / `background=true` 不回退
+  - 2026-12-03 验证 新增 `t165_native_responses_fallback_test.go`：①原生 400（custom_tool_call 历史）→ 桥接 200 且发送到 `/chat/completions`；②第二次请求仍先打原生（验证无渠道级降级）；③stateful 请求不回退。全量门禁：gofmt / vet / staticcheck / govulncheck / `go test -p 1` 全过，relay 覆盖 82.6%
+
+#### T166: 发布 v0.12.2（P1，原生回退修复 + 绕开 win32@0.12.1）
+
+- 目标：发布 v0.12.2（修复 → PATCH），交付 T165；新版本号同时绕开卡在 npm registry 的 `win32-x64@0.12.1`
+- 验收标准：CHANGELOG `## v0.12.2` 与 tag 对应；openapi 0.12.2；CI 全绿后打 tag；Release 全绿；npm 五包 `latest=0.12.2`；资产 SHA256 一致
+- 边界：不含 T157 / T158；不重发 0.12.1 的卡住版本
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-03 计划 由 T165 触发；0.12.1 的 win32 子包仍卡在 npm 异步处理，0.12.2 用新版本号重新发布
+
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`

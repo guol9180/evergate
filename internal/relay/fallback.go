@@ -117,7 +117,7 @@ func (r *Relay) dispatchWithFallbacks(c *gin.Context, hit *hitRecord, body []byt
 // 这类文案不得回显给下游；上游返回的错误消息则允许透出。
 func isInternalTraceType(errType string) bool {
 	switch errType {
-	case "internal", "decrypt", "responses_bridge", "messages_bridge", "gemini_bridge":
+	case "internal", "decrypt", "responses_bridge", "responses_bridge_fallback", "messages_bridge", "gemini_bridge":
 		return true
 	}
 	return false
@@ -252,6 +252,20 @@ loop:
 				attemptBody = body
 			}
 			out := r.attemptOne(c, cand, key, attemptBody, model, stream, trace, hit, override.Timeouts)
+			if out == outcomeNextBridge && spec != nil {
+				// 原生 Responses 上游拒绝了 input item：同渠道改用 Chat 桥接重试一次。
+				bridgedBody, skip, failure := r.bridgeAttemptBody(c, spec, cand.Channel, key.ID, model, trace)
+				if failure != nil {
+					return *failure
+				}
+				if skip {
+					c.Set(responsesForceBridgeKey, false)
+					continue loop
+				}
+				out = r.attemptOne(c, cand, key, bridgedBody, model, stream, trace, hit, override.Timeouts)
+				// 只对当前渠道的这一次重试生效；后续候选仍按各自能力选择原生 / 桥接。
+				c.Set(responsesForceBridgeKey, false)
+			}
 			if out == outcomeDone {
 				return modelDispatchResult{done: true, status: c.Writer.Status()}
 			}

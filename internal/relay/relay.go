@@ -129,6 +129,8 @@ const (
 	outcomeDone        attemptOutcome = iota // 已向客户端写完响应（成功/透传/流结束）
 	outcomeNextKey                           // 换下一个 key（同渠道）
 	outcomeNextChannel                       // 换下一候选渠道
+	// outcomeNextBridge 原生 Responses 上游明确拒绝某个 input item：同渠道改用 Chat 桥接重试。
+	outcomeNextBridge
 )
 
 // ctxAffinitySession 仅保存规范化后的会话 ID 供请求结束统一更新亲和表；
@@ -804,6 +806,16 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 	default:
 		// 不可重试 / 内容策略：直接透传给客户端
 		msg := upstreamErrorMessage(resp.StatusCode, errBody, plainKey)
+		// 原生 Responses 上游只实现了部分 input item 类型时，会显式返回 unsupported_input_item。
+		// 这不是客户端请求错误：同渠道改用 Chat 桥接重试，桥接会丢弃/转换上游不支持的项。
+		if nativeResponses && resp.StatusCode == http.StatusBadRequest && isUnsupportedResponsesInput(errBody) &&
+			!responsesNeedsNativeBridge(responsesOriginalBody(c)) {
+			r.recordKeyFailure(key.ID, msg)
+			appendTrace(resp.StatusCode, "responses_bridge_fallback",
+				"native Responses rejected input item; retrying through Chat bridge: "+msg, start)
+			c.Set(responsesForceBridgeKey, true)
+			return outcomeNextBridge
+		}
 		r.recordKeyFailure(key.ID, msg)
 		appendTrace(resp.StatusCode, string(cls.Kind), msg, start)
 		if isGeminiRequest(c) {
