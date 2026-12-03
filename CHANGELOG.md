@@ -5,6 +5,13 @@
 ## v0.12.1
 
 - 本版本为 `v0.12.1` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest
+- **协议层契约修复（T164，基于 T163 全量审计）**：
+  - Responses 合成对象（非流式与流式 `response.created` / `completed` / `failed`）补齐官方 `Response` 全部必填字段（`instructions` / `tools` / `tool_choice` / `parallel_tool_calls` / `metadata` / `temperature` / `top_p` / `incomplete_details` / `access_programs` 等），`created_at` 不再为 0，`response.id` 在 created / completed 间保持稳定
+  - R→CC：`text.format` 映射为 Chat `response_format`（json_schema / json_object）；assistant 历史里的 `refusal` 内容块保留为文本、`summary_text` 跳过；`local_shell` / `shell` / `apply_patch` 客户端工具映射为 function 并在响应侧还原为对应 item 类型；`local_shell_call` / `shell_call` / `apply_patch_call` 历史按 call_id 配对；`mcp_*` / 服务端内置工具历史记录跳过而非 400
+  - M→CC：`thinking.type=disabled` 放行（`enabled` 仍 400）；`top_k` / `container` 跳过，`output_format` 映射为 `response_format`；`tool_result.is_error` 加 `[tool error]` 标记；`server_tool_use` / `web_search_tool_result` / `search_result` 映射为工具调用与 tool 消息
+  - G→CC：`executableCode` / `codeExecutionResult` 映射为 `code_execution` 工具调用与结果；`responseMimeType` / `responseSchema` 映射为 `response_format`；`cachedContent` / `labels` 跳过
+  - 出站：Chat `refusal` 映射为 Messages `stop_reason=refusal`、Responses `refusal` 内容块、Gemini `finishReason=SAFETY`；上游返回多 choices 时显式报错，不再静默取第一个
+  - 文案：无法桥接的内置工具 / 内容块统一提示「route this model to a channel with native … support」
 - **修复跨协议工具消息配对（T161）**：Codex 经 Command Code 等 Chat 上游调用工具时，历史里的 MCP 工具输出可能只有名称、没有 `call_id`；此前桥接成 `{"role":"tool"}` 时省略 `tool_call_id`，严格校验的上游会返回 400 `Invalid input: expected string, received undefined`（`param=messages.N.tool_call_id`）。现在三条入站桥接统一保证：assistant `tool_calls[].id` 非空且唯一，每条 `role=tool` 都带非空 `tool_call_id` 且能匹配前文调用；孤立工具输出按名称自动补一条配对的 assistant tool_call。Responses、Messages、Gemini 缺失工具 id 的场景均已覆盖
 - **响应侧对齐**：Chat 上游 `tool_calls[].id` 缺失时生成稳定的 `call_eg_N`，`response.output_item.added` / 参数 delta / `output_item.done` 全程一致，多个同名调用不再共享 item id；Responses 流式 `response.created` 之后不再被上游 chunk id 覆盖 `response.id`，避免 created / completed 事件 id 不一致；Chat→Anthropic 的 `tool_use` id 改为按调用序号唯一
 

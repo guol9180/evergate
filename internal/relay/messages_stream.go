@@ -291,6 +291,7 @@ type messagesBridgeStream struct {
 	sawTool     bool
 	finished    bool
 	stopReason  string
+	refused     bool
 	inputTokens int64
 	outTokens   int64
 }
@@ -315,6 +316,7 @@ func (s *messagesBridgeStream) consume(data []byte, hit *hitRecord) {
 		Choices []struct {
 			Delta struct {
 				Content   string `json:"content"`
+				Refusal   string `json:"refusal"`
 				ToolCalls []struct {
 					Index    int    `json:"index"`
 					ID       string `json:"id"`
@@ -342,6 +344,10 @@ func (s *messagesBridgeStream) consume(data []byte, hit *hitRecord) {
 		mergeUsage(n, hit)
 	}
 	for _, choice := range chunk.Choices {
+		if choice.Delta.Refusal != "" {
+			s.refused = true
+			s.text(choice.Delta.Refusal)
+		}
 		if choice.Delta.Content != "" {
 			s.text(choice.Delta.Content)
 		}
@@ -413,6 +419,10 @@ func (s *messagesBridgeStream) finish(stopReason string) {
 	s.closeBlock()
 	if s.sawTool {
 		stopReason = "tool_use"
+	}
+	if s.refused {
+		// Anthropic 口径：模型拒答时 stop_reason=refusal（优先于 end_turn / tool_use）。
+		stopReason = "refusal"
 	}
 	s.stopReason = stopReason
 	s.emit("message_delta", map[string]any{

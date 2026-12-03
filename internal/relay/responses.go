@@ -27,6 +27,9 @@ type responsesToolIdentity struct {
 	Namespace    string
 	Custom       bool
 	UpstreamName string
+	// SourceType 是客户端声明的原始工具类型（local_shell / shell / apply_patch），
+	// 响应侧据此还原为对应的 Responses item 类型；空表示 function / custom。
+	SourceType string
 }
 
 type responsesParsedInput struct {
@@ -39,6 +42,20 @@ type responsesToolRegistry struct {
 	byUpstream         map[string]responsesToolIdentity
 	upstreamByOriginal map[string]string
 	used               map[string]bool
+	// echo 是客户端请求里需要在合成响应中原样回显的字段（官方 Response 对象必填）。
+	echo responsesEcho
+}
+
+// responsesEcho 是官方 Response 对象要求必填、且应与请求一致的顶层字段。
+type responsesEcho struct {
+	Instructions      string
+	Tools             json.RawMessage
+	ToolChoice        json.RawMessage
+	ParallelToolCalls *bool
+	Metadata          json.RawMessage
+	Temperature       *float64
+	TopP              *float64
+	Reasoning         json.RawMessage
 }
 
 type responsesInputItem struct {
@@ -59,6 +76,7 @@ type responsesInputItem struct {
 type responsesTextPart struct {
 	Type     string          `json:"type"`
 	Text     string          `json:"text"`
+	Refusal  string          `json:"refusal"`
 	ImageURL json.RawMessage `json:"image_url"`
 	FileID   string          `json:"file_id"`
 	Detail   string          `json:"detail"`
@@ -98,8 +116,10 @@ type responsesRequest struct {
 		IncludeUsage bool `json:"include_usage"`
 	} `json:"stream_options"`
 	Text *struct {
-		Verbosity string `json:"verbosity"`
+		Verbosity string          `json:"verbosity"`
+		Format    json.RawMessage `json:"format"`
 	} `json:"text"`
+	Metadata       map[string]any    `json:"metadata"`
 	ClientMetadata map[string]string `json:"client_metadata"`
 }
 
@@ -112,6 +132,7 @@ type chatRequest struct {
 	MaxTokens         *int               `json:"max_tokens,omitempty"`
 	Temperature       *float64           `json:"temperature,omitempty"`
 	TopP              *float64           `json:"top_p,omitempty"`
+	ResponseFormat    json.RawMessage    `json:"response_format,omitempty"`
 	Stream            bool               `json:"stream"`
 	StreamOptions     *chatStreamOptions `json:"stream_options,omitempty"`
 	ReasoningEffort   string             `json:"reasoning_effort,omitempty"`
@@ -238,6 +259,16 @@ func responsesToChat(body []byte) ([]byte, *responsesToolRegistry, error) {
 		ParallelToolCalls: req.ParallelToolCalls, MaxTokens: req.MaxOutputTokens,
 		Temperature: req.Temperature, TopP: req.TopP, Stream: req.Stream,
 	}
+	// text.format 是结构化输出声明：不映射等于静默丢语义。text 变体没有约束，跳过。
+	if req.Text != nil && len(req.Text.Format) > 0 && !isJSONNull(req.Text.Format) {
+		format, err := responsesTextFormatToChat(req.Text.Format)
+		if err != nil {
+			return nil, nil, err
+		}
+		if format != nil {
+			out.ResponseFormat = format
+		}
+	}
 	if req.StreamOptions != nil && req.Stream {
 		out.StreamOptions = &chatStreamOptions{IncludeUsage: req.StreamOptions.IncludeUsage}
 	}
@@ -256,6 +287,13 @@ func responsesToChat(body []byte) ([]byte, *responsesToolRegistry, error) {
 		return nil, nil, err
 	}
 	out.Tools = tools
+	toolRegistry.echo = responsesEcho{
+		Instructions: req.Instructions, ParallelToolCalls: req.ParallelToolCalls,
+		Temperature: req.Temperature, TopP: req.TopP, Reasoning: req.Reasoning["effort"],
+	}
+	toolRegistry.echo.Tools = rawOrDefault(wire, "tools")
+	toolRegistry.echo.ToolChoice = rawOrDefault(wire, "tool_choice")
+	toolRegistry.echo.Metadata = rawOrDefault(wire, "metadata")
 	inputMessages, merr := responsesItemsToMessages(parsedInput.Items, toolRegistry)
 	if merr != nil {
 		return nil, nil, merr
@@ -280,6 +318,61 @@ func responsesToChat(body []byte) ([]byte, *responsesToolRegistry, error) {
 		return nil, nil, err
 	}
 	return converted, toolRegistry, nil
+}
+
+// responsesTextFormatToChat 把 Responses 的 text.format 映射为 Chat 的 response_format。
+// json_schema → {"type":"json_schema","json_schema":{name,strict,schema}}；json_object / text 同名。
+func responsesTextFormatToChat(raw json.RawMessage) (json.RawMessage, error) {
+	var format struct {
+		Type   string          `json:"type"`
+		Name   string          `json:"name"`
+		Strict *bool           `json:"strict"`
+		Schema json.RawMessage `json:"schema"`
+	}
+	if err := json.Unmarshal(raw, &format); err != nil {
+		return nil, fmt.Errorf("text.format must be an object: %w", err)
+	}
+	switch format.Type {
+	case "", "text":
+		return nil, nil
+	case "json_object":
+		return json.Marshal(map[string]any{"type": "json_object"})
+	case "json_schema":
+		if len(format.Schema) == 0 || isJSONNull(format.Schema) {
+			return nil, fmt.Errorf("text.format of type json_schema requires a schema")
+		}
+		var schema any
+		if err := json.Unmarshal(format.Schema, &schema); err != nil {
+			return nil, fmt.Errorf("text.format.schema must be a JSON object: %w", err)
+		}
+		strict := false
+		if format.Strict != nil {
+			strict = *format.Strict
+		}
+		name := format.Name
+		if name == "" {
+			name = "response"
+		}
+		return json.Marshal(map[string]any{
+			"type":        "json_schema",
+			"json_schema": map[string]any{"name": name, "strict": strict, "schema": schema},
+		})
+	default:
+		return nil, fmt.Errorf("unsupported text.format.type %q", format.Type)
+	}
+}
+
+// rawOrDefault 返回请求里的原始字段；缺失时用给定默认值占位（官方 Response 必填字段允许 null）。
+func rawOrDefault(wire map[string]json.RawMessage, key string) json.RawMessage {
+	if raw, ok := wire[key]; ok && len(raw) > 0 {
+		return raw
+	}
+	switch key {
+	case "tools", "metadata":
+		return json.RawMessage("[]")
+	default:
+		return json.RawMessage("null")
+	}
 }
 
 func parseResponsesInput(raw json.RawMessage) (responsesParsedInput, error) {
@@ -325,6 +418,19 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 			if role == "developer" {
 				role = "system"
 			}
+			if role == "assistant" {
+				// 官方 OutputContent 里的 refusal / summary_text 是合法历史；refusal 作为文本保留语义，
+				// summary 是推理摘要，Chat 无等价物，跳过。
+				if text, ok, err := responsesAssistantHistoryText(item.Content); err != nil {
+					return nil, err
+				} else if ok {
+					if text != "" {
+						messages = append(messages, chatMessage{Role: "assistant", Content: text})
+					}
+					assistantWithTools = -1
+					continue
+				}
+			}
 			content, cerr := contentText(item.Content)
 			if cerr != nil {
 				return nil, cerr
@@ -334,9 +440,6 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 			assistantWithTools = -1
 		case "additional_tools", "configuration_update":
 			// 已在 parseResponsesInput / tools registry 阶段处理。
-		case "tool_search_call", "tool_search_output", "web_search_call":
-			// OpenAI 内置工具（Tool Search / Web Search）的调用记录：Chat 中间格式没有对应形态，
-			// 丢弃即可——function 工具自身的调用与结果仍由下面的分支按 call_id 配对。
 		case "function_call":
 			name := registry.UpstreamName(item.Namespace, item.Name, false)
 			appendToolCall(&messages, &assistantWithTools, item.CallID, name, item.Arguments)
@@ -361,16 +464,17 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 			}
 			messages = append(messages, chatMessage{Role: "tool", ToolCallID: item.CallID, ToolName: item.Name, Content: output})
 			assistantWithTools = -1
-		case "local_shell_call", "shell_call":
+		case "local_shell_call", "shell_call", "apply_patch_call":
 			// Codex 执行本地命令后的调用记录：Chat 中间格式没有对应 item，但上游需要看到「工具被调用过」
 			// 才能理解随后的 output。把整个 item 原样序列化为 arguments（字段名随 Codex 版本变，不重新解释），
-			// 工具名取 item 类型；随后的 *_output 由下一个分支按 call_id 配对。
+			// 工具名取 item 类型去 _call 后缀（与声明侧 local_shell / shell / apply_patch 工具同名）；
+			// 随后的 *_output 由下一个分支按 call_id 配对。
 			arguments, aerr := json.Marshal(item)
 			if aerr != nil {
 				return nil, aerr
 			}
 			appendToolCall(&messages, &assistantWithTools, item.CallID, shellCallToolName(item.Type), string(arguments))
-		case "local_shell_call_output", "shell_call_output":
+		case "local_shell_call_output", "shell_call_output", "apply_patch_call_output":
 			output, oerr := outputText(item.Output)
 			if oerr != nil {
 				return nil, oerr
@@ -381,13 +485,17 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 				Content:  output,
 			})
 			assistantWithTools = -1
-		case "reasoning":
-			// EverGate 不生成 encrypted reasoning，因此正常不会收到该项。
+		case "reasoning", "mcp_approval_response", "mcp_list_tools", "mcp_call":
+			// reasoning 是推理记录（EverGate 不桥接 encrypted reasoning）；MCP 列表 / 调用 / 审批回复是
+			// Codex 与 MCP 服务端之间的协议项，不是给模型看的对话内容：全部跳过。
 		case "ghost_snapshot", "ghost_apply_patch", "item_reference", "mcp_approval_request",
-			"apply_patch_approval_request", "exec_approval_request", "request_permissions_tool":
-			// Codex 内部审批 / 引用类 item：不是对话内容，桥接时跳过。
+			"apply_patch_approval_request", "exec_approval_request", "request_permissions_tool",
+			"computer_call", "computer_call_output", "file_search_call", "code_interpreter_call",
+			"image_generation_call", "tool_search_call", "tool_search_output", "web_search_call":
+			// Codex 内部审批 / 引用类 item 与 OpenAI 服务端内置工具的历史记录：Chat 中间格式没有等价形态，
+			// 且不是对话内容，桥接时跳过——function 工具自身的调用与结果仍由下面的分支按 call_id 配对。
 		default:
-			return nil, fmt.Errorf("unsupported Responses input item type %q", item.Type)
+			return nil, fmt.Errorf("responses input item type %q cannot be bridged to Chat Completions; route this model to a channel with native Responses support", item.Type)
 		}
 	}
 	return messages, nil
@@ -395,7 +503,8 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 
 // shellCallToolName 把 Codex 本地命令 item 类型映射为合法的 Chat 函数名（只保留字母数字与下划线）。
 func shellCallToolName(itemType string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(itemType, "-", "_"), " ", "_")
+	name := strings.TrimSuffix(itemType, "_call")
+	return strings.ReplaceAll(strings.ReplaceAll(name, "-", "_"), " ", "_")
 }
 
 func appendToolCall(msgs *[]chatMessage, assistantWithTools *int, callID, name, arguments string) {
@@ -512,14 +621,35 @@ func responsesToolsToChat(tools []responsesTool, namespace string) ([]chatTool, 
 func appendResponsesToolsToChat(out *[]chatTool, tools []responsesTool, namespace string, registry *responsesToolRegistry) error {
 	for _, tool := range tools {
 		switch tool.Type {
-		case "function":
-			upstreamName, err := registry.Register(tool.Name, namespace, false)
+		case "function", "local_shell", "shell", "apply_patch":
+			// local_shell / shell / apply_patch 是客户端侧执行的工具：模型只负责发起调用（与 function 同形），
+			// 执行方在客户端，语义可以等价桥接；响应侧按 SourceType 还原为原始 item 类型。
+			sourceType := ""
+			toolName := tool.Name
+			if tool.Type != "function" {
+				sourceType = tool.Type
+				if toolName == "" {
+					toolName = sourceType
+				}
+			}
+			upstreamName, err := registry.Register(toolName, namespace, false)
 			if err != nil {
 				return err
 			}
+			identity := registry.byUpstream[upstreamName]
+			identity.SourceType = sourceType
+			registry.byUpstream[upstreamName] = identity
+			description := tool.Description
+			if description == "" && sourceType != "" {
+				description = "Client-side " + sourceType + " tool. The client executes the call; emit a JSON object matching the parameters."
+			}
+			parameters := tool.Parameters
+			if parameters == nil && sourceType != "" {
+				parameters = clientSideToolParameters(sourceType)
+			}
 			if !containsChatTool(*out, upstreamName) {
 				*out = append(*out, chatTool{Type: "function", Function: chatFunction{
-					Name: upstreamName, Description: tool.Description, Strict: tool.Strict, Parameters: tool.Parameters,
+					Name: upstreamName, Description: description, Strict: tool.Strict, Parameters: parameters,
 				}})
 			}
 		case "namespace":
@@ -551,10 +681,36 @@ func appendResponsesToolsToChat(out *[]chatTool, tools []responsesTool, namespac
 				*out = append(*out, chatTool{Type: "function", Function: function})
 			}
 		default:
-			return fmt.Errorf("unsupported Responses tool type %q", tool.Type)
+			return fmt.Errorf("responses tool type %q cannot be bridged to Chat Completions; route this model to a channel with native Responses support", tool.Type)
 		}
 	}
 	return nil
+}
+
+// clientSideToolParameters 为无 parameters 的客户端侧工具给出最小可用 schema：
+// local_shell / shell 的调用参数是 action 对象，apply_patch 是 operation 字符串。
+func clientSideToolParameters(sourceType string) map[string]any {
+	if sourceType == "apply_patch" {
+		return map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"operation": map[string]any{"type": "string", "description": "The apply_patch operation payload."},
+			},
+			"required":             []string{"operation"},
+			"additionalProperties": false,
+		}
+	}
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"action": map[string]any{
+				"type":        "object",
+				"description": "The shell action to execute on the client (command, cwd, env, timeout_ms).",
+			},
+		},
+		"required":             []string{"action"},
+		"additionalProperties": false,
+	}
 }
 
 func containsChatTool(tools []chatTool, name string) bool {
@@ -677,6 +833,37 @@ func contentText(raw json.RawMessage) (any, error) {
 		return joinParts(out), nil
 	}
 	return nil, fmt.Errorf("unsupported Responses content format")
+}
+
+// responsesAssistantHistoryText 处理 assistant 历史里的 OutputContent：只含 output_text / refusal /
+// summary_text 时返回拼接文本（refusal 原样保留，summary_text 跳过）；含 input_image 等非输出 part
+// 时返回 ok=false 交回通用 contentText 报错。
+func responsesAssistantHistoryText(raw json.RawMessage) (string, bool, error) {
+	if len(raw) == 0 {
+		return "", false, nil
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return "", false, nil
+	}
+	var parts []responsesTextPart
+	if json.Unmarshal(raw, &parts) != nil {
+		return "", false, nil
+	}
+	var sb strings.Builder
+	for _, part := range parts {
+		switch part.Type {
+		case "", "output_text", "input_text":
+			sb.WriteString(part.Text)
+		case "refusal":
+			sb.WriteString(part.Refusal)
+		case "summary_text":
+			// 推理摘要：不是对话内容。
+		default:
+			return "", false, nil
+		}
+	}
+	return sb.String(), true, nil
 }
 
 // responsesImageURL 把 input_image 的 image_url（字符串）或 file_id 转为 Chat 的 image_url.url。
@@ -811,17 +998,17 @@ func convertChatCompletionToResponses(body []byte, model string, now time.Time, 
 			Message struct {
 				Role      string          `json:"role"`
 				Content   json.RawMessage `json:"content"`
+				Refusal   json.RawMessage `json:"refusal"`
 				ToolCalls []chatToolCall  `json:"tool_calls"`
 			} `json:"message"`
 		} `json:"choices"`
-		Usage *struct {
-			PromptTokens     int64 `json:"prompt_tokens"`
-			CompletionTokens int64 `json:"completion_tokens"`
-			TotalTokens      int64 `json:"total_tokens"`
-		} `json:"usage"`
+		Usage *usageWire `json:"usage"`
 	}
 	if err := json.Unmarshal(body, &src); err != nil {
 		return nil, err
+	}
+	if len(src.Choices) > 1 {
+		return nil, fmt.Errorf("upstream returned %d choices; EverGate bridges only the first choice", len(src.Choices))
 	}
 	output := make([]map[string]any, 0, 2)
 	if len(src.Choices) > 0 {
@@ -830,10 +1017,14 @@ func convertChatCompletionToResponses(body []byte, model string, now time.Time, 
 		if err != nil {
 			return nil, err
 		}
+		refusal := responsesRefusalText(msg.Refusal)
+		if content == "" && refusal != "" {
+			content = refusal
+		}
 		if content != "" {
 			output = append(output, map[string]any{
 				"id": responseItemID("msg", src.ID), "type": "message", "role": "assistant", "status": "completed",
-				"content": []map[string]any{{"type": "output_text", "text": content, "annotations": []any{}, "logprobs": []any{}}},
+				"content": []map[string]any{responsesOutputTextPart(content, refusal != "")},
 			})
 		}
 		for i, call := range msg.ToolCalls {
@@ -848,31 +1039,149 @@ func convertChatCompletionToResponses(body []byte, model string, now time.Time, 
 			if identity.Namespace != "" {
 				responseItem["namespace"] = identity.Namespace
 			}
-			if identity.Custom {
+			itemType, idPrefix := responsesCallItemType(identity)
+			switch itemType {
+			case "custom_tool_call":
 				input := customToolInput(call.Function.Arguments)
 				responseItem["id"] = responseItemID("ctc", callID)
-				responseItem["type"] = "custom_tool_call"
+				responseItem["type"] = itemType
 				responseItem["input"] = input
-			} else {
+			case "local_shell_call", "shell_call":
+				responseItem["id"] = responseItemID(idPrefix, callID)
+				responseItem["type"] = itemType
+				responseItem["action"] = responsesCallAction(call.Function.Arguments)
+			case "apply_patch_call":
+				responseItem["id"] = responseItemID(idPrefix, callID)
+				responseItem["type"] = itemType
+				responseItem["operation"] = responsesCallOperation(call.Function.Arguments)
+			default:
 				responseItem["id"] = responseItemID("fc", callID)
-				responseItem["type"] = "function_call"
+				responseItem["type"] = itemType
 				responseItem["arguments"] = call.Function.Arguments
 			}
 			output = append(output, responseItem)
 		}
 	}
-	usage := map[string]any{"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+	usage := responsesUsageMap(usageWire{}.normalize())
 	if src.Usage != nil {
-		usage = map[string]any{
-			"input_tokens": src.Usage.PromptTokens, "output_tokens": src.Usage.CompletionTokens,
-			"total_tokens": src.Usage.TotalTokens,
+		usage = responsesUsageMap(src.Usage.normalize())
+	}
+	createdAt := src.Created
+	responseID := responseItemID("resp", src.ID)
+	if src.ID == "" {
+		responseID = responseItemID("resp", fmt.Sprintf("%d", now.UnixNano()))
+	}
+	return json.Marshal(responsesEnvelope(responseID, createdAt, "completed", model, output, usage, nil, registry, now))
+}
+
+// responsesCallItemType 按工具注册时的原始声明还原 Responses item 类型：
+// custom → custom_tool_call；local_shell / shell / apply_patch → 对应 *_call；其余 → function_call。
+func responsesCallItemType(identity responsesToolIdentity) (itemType, idPrefix string) {
+	switch identity.SourceType {
+	case "custom", "":
+		if identity.Custom {
+			return "custom_tool_call", "ctc"
+		}
+		return "function_call", "fc"
+	case "local_shell":
+		return "local_shell_call", "lsc"
+	case "shell":
+		return "shell_call", "shc"
+	case "apply_patch":
+		return "apply_patch_call", "apc"
+	default:
+		return "function_call", "fc"
+	}
+}
+
+// responsesCallAction 从 Chat arguments 里取 action 对象；模型按 schema 输出 {"action":{...}}，
+// 也兼容直接把 action 对象当 arguments 的情况。
+func responsesCallAction(arguments string) any {
+	var wire map[string]any
+	if json.Unmarshal([]byte(arguments), &wire) != nil {
+		return map[string]any{}
+	}
+	if action, ok := wire["action"]; ok {
+		if obj, ok := action.(map[string]any); ok {
+			return obj
 		}
 	}
-	return json.Marshal(map[string]any{
-		"id": responseItemID("resp", src.ID), "object": "response", "created_at": src.Created,
-		"status": "completed", "completed_at": now.Unix(), "model": model,
-		"output": output, "usage": usage, "store": false,
-	})
+	return wire
+}
+
+// responsesCallOperation 从 Chat arguments 里取 apply_patch 的 operation 字符串。
+func responsesCallOperation(arguments string) string {
+	var wire struct {
+		Operation string `json:"operation"`
+	}
+	if json.Unmarshal([]byte(arguments), &wire) == nil && wire.Operation != "" {
+		return wire.Operation
+	}
+	return arguments
+}
+
+// responsesRefusalText 读取 Chat message.refusal（字符串或 null）。
+func responsesRefusalText(raw json.RawMessage) string {
+	if len(raw) == 0 || isJSONNull(raw) {
+		return ""
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	return ""
+}
+
+// responsesOutputTextPart 生成 output_text part；refusal 为 true 时同时带 refusal 字段，
+// 让 Responses 客户端能按官方 OutputContent 识别拒答。
+func responsesOutputTextPart(text string, refusal bool) map[string]any {
+	part := map[string]any{"type": "output_text", "text": text, "annotations": []any{}, "logprobs": []any{}}
+	if refusal {
+		part["refusal"] = text
+	}
+	return part
+}
+
+// responsesUsageMap 把归一化 usage 写成官方 Response.usage 形态（含 cached / reasoning 明细）。
+func responsesUsageMap(n normalizedUsage) map[string]any {
+	out := map[string]any{
+		"input_tokens": n.Prompt, "output_tokens": n.Completion, "total_tokens": n.Total,
+		"input_tokens_details":  map[string]any{"cached_tokens": n.CacheRead},
+		"output_tokens_details": map[string]any{"reasoning_tokens": n.Reasoning},
+	}
+	if n.CacheWrite > 0 {
+		out["cache_write_tokens"] = n.CacheWrite
+		out["cache_write_tokens_details"] = map[string]any{}
+	}
+	return out
+}
+
+// responsesEnvelope 是官方 Response 对象的完整合成：14 个必填字段齐全，请求里声明过的字段原样回显。
+func responsesEnvelope(id string, createdAt int64, status string, model string, output []map[string]any,
+	usage map[string]any, errObj map[string]any, registry *responsesToolRegistry, now time.Time) map[string]any {
+	if createdAt <= 0 {
+		createdAt = now.Unix()
+	}
+	if usage == nil {
+		usage = responsesUsageMap(usageWire{}.normalize())
+	}
+	echo := responsesEcho{}
+	if registry != nil {
+		echo = registry.echo
+	}
+	envelope := map[string]any{
+		"id": id, "object": "response", "created_at": createdAt, "status": status, "model": model,
+		"output": output, "error": errObj, "usage": usage, "store": false,
+		"instructions": echo.Instructions, "parallel_tool_calls": echo.ParallelToolCalls,
+		"temperature": echo.Temperature, "top_p": echo.TopP, "metadata": echo.Metadata,
+		"tools": echo.Tools, "tool_choice": echo.ToolChoice,
+		"access_programs": nil, "incomplete_details": nil, "reasoning": echo.Reasoning,
+		"max_output_tokens": nil, "previous_response_id": nil, "prompt": nil, "truncation": "disabled",
+	}
+	if status == "completed" {
+		envelope["completed_at"] = now.Unix()
+	}
+	return envelope
 }
 
 func responseItemID(prefix, source string) string {

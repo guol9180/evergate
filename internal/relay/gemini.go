@@ -120,14 +120,25 @@ func parseGeminiAction(action string) (model, method string, err error) {
 }
 
 type geminiPart struct {
-	Text             string          `json:"text,omitempty"`
-	Thought          *bool           `json:"thought,omitempty"`
-	FunctionCall     *geminiFuncCall `json:"functionCall,omitempty"`
-	FunctionResponse *geminiFuncResp `json:"functionResponse,omitempty"`
-	InlineData       json.RawMessage `json:"inlineData,omitempty"`
-	FileData         json.RawMessage `json:"fileData,omitempty"`
+	Text                string          `json:"text,omitempty"`
+	Thought             *bool           `json:"thought,omitempty"`
+	ThoughtSignature    string          `json:"thoughtSignature,omitempty"`
+	FunctionCall        *geminiFuncCall `json:"functionCall,omitempty"`
+	FunctionResponse    *geminiFuncResp `json:"functionResponse,omitempty"`
+	InlineData          json.RawMessage `json:"inlineData,omitempty"`
+	FileData            json.RawMessage `json:"fileData,omitempty"`
+	ExecutableCode      json.RawMessage `json:"executableCode,omitempty"`
+	CodeExecutionResult json.RawMessage `json:"codeExecutionResult,omitempty"`
 }
 
+// geminiCodeExecution 是 Gemini 内置代码执行的两个 part：模型生成代码 → 服务端执行 → 返回结果。
+// Chat 没有对应 item，但语义是「一段代码文本 + 一段执行结果」，可以无损压缩为文本。
+type geminiCodeExecution struct {
+	Language string `json:"language"`
+	Code     string `json:"code"`
+	Output   string `json:"output"`
+	Outcome  string `json:"outcome"`
+}
 type geminiFuncCall struct {
 	Name string          `json:"name"`
 	Args json.RawMessage `json:"args"`
@@ -163,10 +174,12 @@ func geminiToChat(body []byte, model string, stream bool) ([]byte, error) {
 		"tools": true, "toolConfig": true, "tool_config": true,
 		"generationConfig": true, "generation_config": true,
 		"safetySettings": true, "safety_settings": true,
+		// 以下字段 Chat 没有等价物，但跳过不改变模型行为：cachedContent 只是缓存引用，labels 只是标签。
+		"cachedContent": true, "cached_content": true, "labels": true,
 	}
 	for key := range wire {
 		if !allowed[key] {
-			return nil, fmt.Errorf("unsupported Gemini request field %q", key)
+			return nil, fmt.Errorf("gemini request field %q cannot be bridged to Chat Completions; route this model to a channel with native Gemini support", key)
 		}
 	}
 	if raw := geminiRaw(wire, "safetySettings", "safety_settings"); len(raw) > 0 && !isJSONNull(raw) && strings.TrimSpace(string(raw)) != "[]" {
@@ -223,20 +236,26 @@ func geminiToChat(body []byte, model string, stream bool) ([]byte, error) {
 	}
 	if req.GenerationConfig != nil {
 		if len(req.GenerationConfig.ThinkingConfig) > 0 && !isJSONNull(req.GenerationConfig.ThinkingConfig) {
-			return nil, fmt.Errorf("generationConfig.thinkingConfig cannot be bridged to Chat Completions")
-		}
-		if req.GenerationConfig.ResponseMimeType != "" || (len(req.GenerationConfig.ResponseSchema) > 0 && !isJSONNull(req.GenerationConfig.ResponseSchema)) {
-			return nil, fmt.Errorf("generationConfig.responseSchema/responseMimeType cannot be bridged to Chat Completions")
+			return nil, fmt.Errorf("generationConfig.thinkingConfig cannot be bridged to Chat Completions; route this model to a channel with native Gemini support")
 		}
 		if req.GenerationConfig.TopK != nil {
-			return nil, fmt.Errorf("generationConfig.topK cannot be bridged to Chat Completions")
+			return nil, fmt.Errorf("generationConfig.topK cannot be bridged to Chat Completions; Chat has no sampling top-k")
 		}
 		if req.GenerationConfig.CandidateCount != nil && *req.GenerationConfig.CandidateCount > 1 {
-			return nil, fmt.Errorf("generationConfig.candidateCount > 1 cannot be bridged to Chat Completions")
+			return nil, fmt.Errorf("generationConfig.candidateCount > 1 cannot be bridged to Chat Completions; Chat supports a single candidate")
 		}
 	}
 
 	out := map[string]any{"model": model, "stream": stream}
+	if req.GenerationConfig != nil {
+		format, err := geminiResponseFormat(req.GenerationConfig.ResponseMimeType, req.GenerationConfig.ResponseSchema)
+		if err != nil {
+			return nil, err
+		}
+		if format != nil {
+			out["response_format"] = format
+		}
+	}
 	var messages []chatMessage
 	if req.SystemInstruction != nil {
 		text, err := geminiPartsText(req.SystemInstruction.Parts, "systemInstruction")
@@ -269,7 +288,7 @@ func geminiToChat(body []byte, model string, stream bool) ([]byte, error) {
 		tools := make([]chatTool, 0, len(req.Tools))
 		for i, tool := range req.Tools {
 			if len(tool.FunctionDeclarations) == 0 {
-				return nil, fmt.Errorf("tools[%d]: only functionDeclarations are supported; other built-in tools cannot be bridged", i)
+				return nil, fmt.Errorf("tools[%d]: only functionDeclarations can be bridged to Chat Completions; route this model to a channel with native Gemini support for built-in tools", i)
 			}
 			for j, decl := range tool.FunctionDeclarations {
 				if decl.Name == "" {
@@ -328,7 +347,50 @@ func bridgeGeminiContent(content geminiContent, role string, pendingCalls map[st
 	var toolMessages []chatMessage
 	for _, part := range content.Parts {
 		if part.Thought != nil && *part.Thought {
-			return nil, fmt.Errorf("thought content cannot be bridged to Chat Completions")
+			return nil, fmt.Errorf("thought content cannot be bridged to Chat Completions; route this model to a channel with native Gemini support")
+		}
+		if len(part.ExecutableCode) > 0 {
+			// Gemini 内置代码执行：模型侧生成代码（model 角色）。桥接为一次 code_execution 工具调用，
+			// 让随后的 codeExecutionResult 能按名称配对成 tool 消息，模型仍能看到「代码 + 结果」。
+			if role != "model" {
+				return nil, fmt.Errorf("executableCode can only appear in model content")
+			}
+			var code geminiCodeExecution
+			if err := json.Unmarshal(part.ExecutableCode, &code); err != nil {
+				return nil, fmt.Errorf("executableCode must be an object")
+			}
+			*callSeq = *callSeq + 1
+			id := fmt.Sprintf("call_%d_code_execution", *callSeq)
+			arguments, _ := json.Marshal(map[string]string{"language": code.Language, "code": code.Code})
+			calls = append(calls, chatToolCall{ID: id, Type: "function", Function: chatCallFunc{
+				Name: "code_execution", Arguments: string(arguments),
+			}})
+			pendingCalls["code_execution"] = append(pendingCalls["code_execution"], id)
+			continue
+		}
+		if len(part.CodeExecutionResult) > 0 {
+			// 代码执行结果（user 角色）：按 functionResponse 同样的方式配对；孤立时作为 user 文本。
+			if role != "user" {
+				return nil, fmt.Errorf("codeExecutionResult can only appear in user content")
+			}
+			var result geminiCodeExecution
+			if err := json.Unmarshal(part.CodeExecutionResult, &result); err != nil {
+				return nil, fmt.Errorf("codeExecutionResult must be an object")
+			}
+			content := strings.TrimSpace(result.Output)
+			if result.Outcome != "" && result.Outcome != "OUTCOME_OK" {
+				content = "[" + strings.ToLower(result.Outcome) + "] " + content
+			}
+			id := ""
+			if queue := pendingCalls["code_execution"]; len(queue) > 0 {
+				id, pendingCalls["code_execution"] = queue[0], queue[1:]
+			}
+			if id == "" {
+				parts = append(parts, textPart("Code execution result:\n"+content))
+				continue
+			}
+			toolMessages = append(toolMessages, chatMessage{Role: "tool", ToolCallID: id, ToolName: "code_execution", Content: content})
+			continue
 		}
 		if len(part.InlineData) > 0 || len(part.FileData) > 0 {
 			if role != "user" {
@@ -475,7 +537,7 @@ func geminiFunctionResponseText(raw json.RawMessage) (string, error) {
 
 func geminiToolChoice(mode string, allowed []string) (any, error) {
 	if len(allowed) > 1 {
-		return nil, fmt.Errorf("toolConfig.allowedFunctionNames with more than one entry cannot be bridged")
+		return nil, fmt.Errorf("toolConfig.allowedFunctionNames with more than one entry cannot be bridged: Chat tool_choice only names a single function; route this model to a channel with native Gemini support")
 	}
 	if len(allowed) == 1 {
 		return map[string]any{"type": "function", "function": map[string]any{"name": allowed[0]}}, nil
@@ -492,12 +554,41 @@ func geminiToolChoice(mode string, allowed []string) (any, error) {
 	}
 }
 
+// geminiResponseFormat 把 Gemini 的结构化输出声明映射为 Chat response_format：
+// responseSchema（可选 mimeType=application/json）→ json_schema；仅 mimeType=application/json → json_object；
+// text/plain 或空 → 无约束；其他 mimeType 无法等价表达，显式拒绝。
+func geminiResponseFormat(mimeType string, schema json.RawMessage) (any, error) {
+	hasSchema := len(schema) > 0 && !isJSONNull(schema)
+	if hasSchema {
+		var parsed any
+		if err := json.Unmarshal(schema, &parsed); err != nil {
+			return nil, fmt.Errorf("generationConfig.responseSchema must be a JSON object: %w", err)
+		}
+		// Gemini 的 OpenAPI 子集与 JSON Schema 结构基本一致，直接作为 schema 透传。
+		return map[string]any{
+			"type": "json_schema",
+			"json_schema": map[string]any{
+				"name": "response", "strict": true, "schema": parsed,
+			},
+		}, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(mimeType)) {
+	case "", "text/plain":
+		return nil, nil
+	case "application/json":
+		return map[string]any{"type": "json_object"}, nil
+	default:
+		return nil, fmt.Errorf("generationConfig.responseMimeType %q cannot be bridged to Chat Completions", mimeType)
+	}
+}
+
 // convertChatCompletionToGemini 把 Chat Completions 非流式响应桥接为 Gemini 响应。
 func convertChatCompletionToGemini(body []byte, model string) ([]byte, error) {
 	var wire struct {
 		Choices []struct {
 			Message struct {
 				Content   json.RawMessage `json:"content"`
+				Refusal   json.RawMessage `json:"refusal"`
 				ToolCalls []chatToolCall  `json:"tool_calls"`
 			} `json:"message"`
 			FinishReason string `json:"finish_reason"`
@@ -511,13 +602,20 @@ func convertChatCompletionToGemini(body []byte, model string) ([]byte, error) {
 		return nil, fmt.Errorf("upstream response is missing choices")
 	}
 	choice := wire.Choices[0]
+	if len(wire.Choices) > 1 {
+		return nil, fmt.Errorf("upstream returned %d choices; EverGate bridges only the first choice", len(wire.Choices))
+	}
 	text, err := chatMessageText(choice.Message.Content)
 	if err != nil {
 		return nil, err
 	}
+	refusal := responsesRefusalText(choice.Message.Refusal)
 	parts := make([]map[string]any, 0, 1+len(choice.Message.ToolCalls))
 	if strings.TrimSpace(text) != "" {
 		parts = append(parts, map[string]any{"text": text})
+	}
+	if refusal != "" {
+		parts = append(parts, map[string]any{"text": refusal})
 	}
 	for _, call := range choice.Message.ToolCalls {
 		parts = append(parts, map[string]any{
@@ -538,7 +636,7 @@ func convertChatCompletionToGemini(body []byte, model string) ([]byte, error) {
 	response := map[string]any{
 		"candidates": []any{map[string]any{
 			"content":      map[string]any{"role": "model", "parts": parts},
-			"finishReason": geminiFinishReason(choice.FinishReason),
+			"finishReason": geminiFinishReasonWithRefusal(choice.FinishReason, refusal != ""),
 			"index":        0,
 		}},
 		"usageMetadata": usage,
@@ -556,6 +654,14 @@ func geminiFinishReason(reason string) string {
 	default:
 		return "STOP"
 	}
+}
+
+// geminiFinishReasonWithRefusal：上游给出 refusal 时 Gemini 口径是 SAFETY。
+func geminiFinishReasonWithRefusal(reason string, refused bool) string {
+	if refused {
+		return "SAFETY"
+	}
+	return geminiFinishReason(reason)
 }
 
 type geminiUsage struct {

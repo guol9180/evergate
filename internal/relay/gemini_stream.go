@@ -215,6 +215,7 @@ type geminiBridgeStream struct {
 	tools        map[int]*geminiToolAccum
 	usage        geminiUsage
 	finishReason string
+	refused      bool
 	finished     bool
 }
 
@@ -240,6 +241,7 @@ func (s *geminiBridgeStream) consume(data []byte, hit *hitRecord) {
 		Choices []struct {
 			Delta struct {
 				Content   string `json:"content"`
+				Refusal   string `json:"refusal"`
 				ToolCalls []struct {
 					Index    int    `json:"index"`
 					ID       string `json:"id"`
@@ -271,6 +273,10 @@ func (s *geminiBridgeStream) consume(data []byte, hit *hitRecord) {
 		}
 	}
 	for _, choice := range chunk.Choices {
+		if choice.Delta.Refusal != "" {
+			s.refused = true
+			s.emitParts([]any{map[string]any{"text": choice.Delta.Refusal}}, "")
+		}
 		if choice.Delta.Content != "" {
 			s.emitParts([]any{map[string]any{"text": choice.Delta.Content}}, "")
 		}
@@ -317,6 +323,9 @@ func (s *geminiBridgeStream) finish() {
 	reason := s.finishReason
 	if reason == "" {
 		reason = "STOP"
+	}
+	if s.refused {
+		reason = "SAFETY"
 	}
 	s.emitParts(parts, reason)
 	s.finished = true

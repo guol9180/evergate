@@ -316,9 +316,9 @@ P0 功能完成定义（1–10 全部通过）：
 
 #### T162: 发布 v0.12.1（P1，协议修复）
 
-- 目标：按发版检查清单发布 v0.12.1（修复 → PATCH），交付 T161 跨协议工具消息配对修复
+- 目标：按发版检查清单发布 v0.12.1（修复 → PATCH），交付 T161 跨协议工具消息配对修复 + T164 协议层契约修复（T163 审计全部 12 项）
 - 验收标准：CHANGELOG `## v0.12.1` 与 tag 精确对应且在 main 历史；`openapi.yaml` 同步 0.12.1；本地门禁与 actionlint 通过；CI 全绿后打 tag；Release 四阶段全绿；资产 SHA256 一致；npm 五包 = 0.12.1、`latest` 指向 0.12.1；全新安装冒烟通过
-- 边界：不含 T157 / T158 与新功能；不改产物命名；macOS 安装器不启用
+- 边界：不含 T157 / T158 与新功能；不改产物命名；macOS 安装器不启用；修完 T164 即发，不再拆 `v` 复验卡
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
 - 状态：in-progress
 - 进度（只追加新行，不修改旧行）：
@@ -338,9 +338,13 @@ P0 功能完成定义（1–10 全部通过）：
   8. 测试：每项一条以上断言（探测用例转回归），relay 覆盖率 ≥81%，全量门禁通过
 - 边界：不改同名协议透传；不新增内置工具的真实执行能力
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 用户先确认 P0+P1⑥⑦，随后决策「所有问题都修复」→ 范围扩为 T163 全部 12 项；分支 `fix/t164-protocol-contract`
+  - 2026-12-03 决策 修完全部项后直接发 v0.12.1；此后发版不再拆人工复验卡（发版清单第 4 节的真实升级改为可选，不阻塞关卡）
+  - 2026-12-03 执行 响应侧：`responsesEnvelope` 统一合成官方 14 必填字段（created_at 兜底、id 稳定），usage 走归一化并带 cached / reasoning 明细；三条出站支持 Chat `refusal`（Messages `stop_reason=refusal`、Responses `refusal` part、Gemini `SAFETY`）；上游多 choices 显式报错。R→CC：`text.format→response_format`、assistant `refusal`/`summary_text` 处理、`local_shell`/`shell`/`apply_patch` 工具与历史项映射（`SourceType` 还原 item）、`mcp_*` 与服务端内置工具历史跳过、错误文案指向原生渠道。M→CC：`thinking.disabled` 放行、未知字段跳过策略、`output_format→response_format`、`is_error` 标记、`server_tool_use`/`web_search_tool_result`/`search_result` 映射。G→CC：`executableCode`/`codeExecutionResult` 映射为 `code_execution` 调用与结果、`responseMimeType`/`responseSchema→response_format`、`cachedContent`/`labels` 跳过
+  - 2026-12-03 验证 审计探针复跑：原本 400 的 `local_shell`/`shell`/`apply_patch`/`apply_patch_call(+out)`/`mcp_call`/`mcp_list_tools`/`mcp_approval_response`/`computer_call`/`file_search_call`/`code_interpreter_call`/`image_gen_call` 均 200（跳过或映射）；Messages `top_k`/`container`/`output_format`/`search_result` 200；Gemini `cachedContent`/`labels`/`executableCode`/`codeExecutionResult`/`responseMimeType`/`responseSchema` 200。新增 `t164_contract_test.go` 14 个用例全绿，relay 全量测试通过
+  - 2026-12-03 门禁 gofmt / vet / staticcheck / govulncheck / `go test -p 1` 全过；relay 覆盖 82.5%（gate 81%）；`make build` 通过
 
 #### T163: 协议层全量审计——四协议上下游对接与跨协议转换的契约对照（P0，用户要求，发版前门禁）
 

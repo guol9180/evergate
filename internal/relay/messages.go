@@ -92,6 +92,8 @@ type messagesBlock struct {
 	Text         string          `json:"text,omitempty"`
 	ID           string          `json:"id,omitempty"`
 	Name         string          `json:"name,omitempty"`
+	Title        string          `json:"title,omitempty"`
+	URL          string          `json:"url,omitempty"`
 	Input        json.RawMessage `json:"input,omitempty"`
 	ToolUseID    string          `json:"tool_use_id,omitempty"`
 	Content      json.RawMessage `json:"content,omitempty"`
@@ -109,30 +111,37 @@ type messagesTool struct {
 	CacheControl json.RawMessage `json:"cache_control,omitempty"`
 }
 
-// messagesToChat 把 Messages 请求桥接为 Chat Completions；不可表达的字段显式报错，
-// 避免静默改变 thinking / prompt caching 的语义。
+// messagesToChat 把 Messages 请求桥接为 Chat Completions。
+// 策略与 R→CC 一致：改变语义的字段（thinking 启用 / cache_control）显式 400，
+// 无 Chat 等价物但不损失语义的字段静默跳过，有等价物的字段映射。
 func messagesToChat(body []byte) ([]byte, error) {
 	var wire map[string]json.RawMessage
 	if err := json.Unmarshal(body, &wire); err != nil {
 		return nil, fmt.Errorf("request body must be valid JSON: %w", err)
 	}
-	allowed := map[string]bool{
-		"model": true, "max_tokens": true, "messages": true, "system": true,
-		"tools": true, "tool_choice": true, "temperature": true, "top_p": true,
-		"stop_sequences": true, "stream": true, "metadata": true, "thinking": true,
-	}
-	for key := range wire {
-		if !allowed[key] {
-			return nil, fmt.Errorf("unsupported Messages request field %q", key)
+	// 只有「静默跳过会改变模型行为」的字段才显式拒绝。
+	for _, key := range []string{"mcp_servers", "context_management"} {
+		if raw, ok := wire[key]; ok && !isJSONNull(raw) && strings.TrimSpace(string(raw)) != "[]" {
+			return nil, fmt.Errorf("messages request field %q cannot be bridged to Chat Completions; route this model to a channel with native Anthropic support", key)
 		}
 	}
 	if raw, ok := wire["thinking"]; ok && !isJSONNull(raw) {
-		return nil, fmt.Errorf("thinking cannot be bridged to Chat Completions; configure a channel with native Anthropic support for this model")
+		var thinking struct {
+			Type string `json:"type"`
+		}
+		if err := json.Unmarshal(raw, &thinking); err != nil {
+			return nil, fmt.Errorf("thinking must be an object")
+		}
+		// type=disabled 等价于不启用，没有语义损失；enabled / adaptive 才是无法等价表达的推理模式。
+		if thinking.Type != "disabled" {
+			return nil, fmt.Errorf("messages thinking.type=%q cannot be bridged to Chat Completions; route this model to a channel with native Anthropic support", thinking.Type)
+		}
 	}
 
 	var req struct {
 		Model         string            `json:"model"`
 		MaxTokens     *int              `json:"max_tokens"`
+		OutputFormat  json.RawMessage   `json:"output_format"`
 		System        json.RawMessage   `json:"system"`
 		Messages      []messagesMessage `json:"messages"`
 		Tools         []messagesTool    `json:"tools"`
@@ -153,6 +162,13 @@ func messagesToChat(body []byte) ([]byte, error) {
 	}
 
 	out := map[string]any{"model": req.Model, "stream": req.Stream}
+	if len(req.OutputFormat) > 0 && !isJSONNull(req.OutputFormat) {
+		format, err := messagesOutputFormatToChat(req.OutputFormat)
+		if err != nil {
+			return nil, err
+		}
+		out["response_format"] = format
+	}
 	if req.MaxTokens != nil {
 		out["max_tokens"] = *req.MaxTokens
 	}
@@ -237,6 +253,9 @@ func messagesSystemText(raw json.RawMessage) (string, error) {
 		if block.Type != "text" {
 			return "", fmt.Errorf("unsupported content block type %q", block.Type)
 		}
+		if sb.Len() > 0 {
+			sb.WriteString("\n")
+		}
 		sb.WriteString(block.Text)
 	}
 	return sb.String(), nil
@@ -284,7 +303,38 @@ func bridgeMessagesMessage(msg messagesMessage) ([]chatMessage, error) {
 			if err != nil {
 				return nil, err
 			}
+			if block.IsError {
+				// Chat 的 tool 消息没有 is_error 标志：加显式前缀，避免模型把失败结果当成功。
+				content = "[tool error] " + content
+			}
 			toolMessages = append(toolMessages, chatMessage{Role: "tool", ToolCallID: block.ToolUseID, Content: content})
+		case "server_tool_use":
+			if msg.Role != "assistant" {
+				return nil, fmt.Errorf("server_tool_use can only appear in assistant messages")
+			}
+			// Anthropic 服务端工具（web_search 等）的调用记录：模型侧等价于一次工具调用，
+			// 执行方在服务端；桥接为普通 tool_call，让后续 tool_result 能按 id 配对。
+			arguments := "{}"
+			if len(block.Input) > 0 && !isJSONNull(block.Input) {
+				arguments = string(block.Input)
+			}
+			calls = append(calls, chatToolCall{ID: block.ID, Type: "function", Function: chatCallFunc{
+				Name: block.Name, Arguments: arguments,
+			}})
+		case "web_search_tool_result", "search_result":
+			if msg.Role != "user" {
+				return nil, fmt.Errorf("%s can only appear in user messages", block.Type)
+			}
+			// 服务端工具的执行结果：按 tool_result 同样处理（有 tool_use_id 时配对，否则作为 user 文本）。
+			content, err := messagesServerToolResultText(block)
+			if err != nil {
+				return nil, err
+			}
+			if block.ToolUseID != "" {
+				toolMessages = append(toolMessages, chatMessage{Role: "tool", ToolCallID: block.ToolUseID, Content: content})
+			} else {
+				parts = append(parts, textPart(content))
+			}
 		case "thinking", "redacted_thinking":
 			return nil, fmt.Errorf("thinking content block cannot be bridged to Chat Completions")
 		case "image":
@@ -297,7 +347,7 @@ func bridgeMessagesMessage(msg messagesMessage) ([]chatMessage, error) {
 			}
 			parts = append(parts, imagePart(url))
 		default:
-			return nil, fmt.Errorf("unsupported content block type %q", block.Type)
+			return nil, fmt.Errorf("messages content block type %q cannot be bridged to Chat Completions; route this model to a channel with native Anthropic support", block.Type)
 		}
 	}
 	content := joinParts(parts)
@@ -375,6 +425,106 @@ func messagesToolResultText(raw json.RawMessage) (string, error) {
 	return sb.String(), nil
 }
 
+// messagesServerToolResultText 把 Anthropic 服务端工具结果块文本化：
+// web_search_tool_result.content 是 web_search_result_block 数组（title / url / encrypted_content）；
+// search_result 块自身携带 title / url / source。Chat 没有对应形态，压缩成可读文本让模型仍能看到结果。
+func messagesServerToolResultText(block messagesBlock) (string, error) {
+	if block.Type == "search_result" {
+		title, url := block.Title, block.URL
+		if title != "" && url != "" {
+			return title + "\n" + url, nil
+		}
+		if url != "" {
+			return url, nil
+		}
+		if title != "" {
+			return title, nil
+		}
+		return "", nil
+	}
+	if len(block.Content) == 0 || isJSONNull(block.Content) {
+		return "", nil
+	}
+	var text string
+	if json.Unmarshal(block.Content, &text) == nil {
+		return text, nil
+	}
+	var results []struct {
+		Type             string `json:"type"`
+		Title            string `json:"title"`
+		URL              string `json:"url"`
+		EncryptedContent string `json:"encrypted_content"`
+		Text             string `json:"text"`
+	}
+	if err := json.Unmarshal(block.Content, &results); err != nil {
+		var single struct {
+			Type             string `json:"type"`
+			Title            string `json:"title"`
+			URL              string `json:"url"`
+			EncryptedContent string `json:"encrypted_content"`
+		}
+		if err2 := json.Unmarshal(block.Content, &single); err2 != nil {
+			return "", fmt.Errorf("%s.content must be an object or an array of result blocks", block.Type)
+		}
+		results = append(results, struct {
+			Type             string `json:"type"`
+			Title            string `json:"title"`
+			URL              string `json:"url"`
+			EncryptedContent string `json:"encrypted_content"`
+			Text             string `json:"text"`
+		}{single.Type, single.Title, single.URL, single.EncryptedContent, ""})
+	}
+	var sb strings.Builder
+	for _, r := range results {
+		if r.Title != "" {
+			sb.WriteString(r.Title)
+			sb.WriteString("\n")
+		}
+		if r.URL != "" {
+			sb.WriteString(r.URL)
+			sb.WriteString("\n")
+		}
+		if r.Text != "" {
+			sb.WriteString(r.Text)
+			sb.WriteString("\n")
+		}
+	}
+	return strings.TrimRight(sb.String(), "\n"), nil
+}
+
+// messagesOutputFormatToChat 把 Anthropic output_format 映射为 Chat response_format。
+func messagesOutputFormatToChat(raw json.RawMessage) (any, error) {
+	var format struct {
+		Type   string          `json:"type"`
+		Schema json.RawMessage `json:"schema"`
+	}
+	if err := json.Unmarshal(raw, &format); err != nil {
+		return nil, fmt.Errorf("output_format must be an object")
+	}
+	switch format.Type {
+	case "json_schema":
+		var schema any
+		if len(format.Schema) == 0 || isJSONNull(format.Schema) {
+			return nil, fmt.Errorf("output_format of type json_schema requires a schema")
+		}
+		if err := json.Unmarshal(format.Schema, &schema); err != nil {
+			return nil, fmt.Errorf("output_format.schema must be a JSON object: %w", err)
+		}
+		return map[string]any{
+			"type": "json_schema",
+			"json_schema": map[string]any{
+				"name": "response", "strict": true, "schema": schema,
+			},
+		}, nil
+	case "json_object":
+		return map[string]any{"type": "json_object"}, nil
+	case "", "text":
+		return nil, nil
+	default:
+		return nil, fmt.Errorf("unsupported Messages output_format.type %q", format.Type)
+	}
+}
+
 func messagesToolChoice(raw json.RawMessage) (any, *bool, error) {
 	var choice struct {
 		Type                   string `json:"type"`
@@ -412,6 +562,7 @@ func convertChatCompletionToMessages(body []byte, model string, now time.Time) (
 		Choices []struct {
 			Message struct {
 				Content   json.RawMessage `json:"content"`
+				Refusal   json.RawMessage `json:"refusal"`
 				ToolCalls []chatToolCall  `json:"tool_calls"`
 			} `json:"message"`
 			FinishReason string `json:"finish_reason"`
@@ -429,9 +580,13 @@ func convertChatCompletionToMessages(body []byte, model string, now time.Time) (
 	if err != nil {
 		return nil, err
 	}
+	refusal := responsesRefusalText(choice.Message.Refusal)
 	blocks := make([]map[string]any, 0, 1+len(choice.Message.ToolCalls))
 	if strings.TrimSpace(text) != "" {
 		blocks = append(blocks, map[string]any{"type": "text", "text": text})
+	}
+	if refusal != "" {
+		blocks = append(blocks, map[string]any{"type": "text", "text": refusal})
 	}
 	for i, call := range choice.Message.ToolCalls {
 		id := call.ID
@@ -456,7 +611,7 @@ func convertChatCompletionToMessages(body []byte, model string, now time.Time) (
 	response := map[string]any{
 		"id": anthropicMessageID(now), "type": "message", "role": "assistant",
 		"model": model, "content": blocks,
-		"stop_reason": messagesStopReason(choice.FinishReason), "stop_sequence": nil,
+		"stop_reason": messagesStopReasonWithRefusal(choice.FinishReason, refusal != ""), "stop_sequence": nil,
 		"usage": usage,
 	}
 	return json.Marshal(response)
@@ -508,6 +663,14 @@ func messagesStopReason(reason string) string {
 	default:
 		return "end_turn"
 	}
+}
+
+// messagesStopReasonWithRefusal：上游给出 refusal 时 Anthropic 的口径是 stop_reason=refusal。
+func messagesStopReasonWithRefusal(reason string, refused bool) string {
+	if refused {
+		return "refusal"
+	}
+	return messagesStopReason(reason)
 }
 
 func anthropicMessageID(now time.Time) string {

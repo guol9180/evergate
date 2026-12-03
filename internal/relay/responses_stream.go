@@ -29,6 +29,7 @@ type responsesStreamTool struct {
 	done        bool
 	custom      bool
 	namespace   string
+	itemType    string
 }
 
 type responsesStream struct {
@@ -50,6 +51,7 @@ type responsesStream struct {
 	finishRS bool
 	usage    map[string]any
 	hit      *hitRecord
+	refusal  strings.Builder
 
 	toolRegistry *responsesToolRegistry
 }
@@ -158,15 +160,12 @@ func (s *responsesStream) consume(data string) {
 		Choices []struct {
 			Delta struct {
 				Content   string           `json:"content"`
+				Refusal   string           `json:"refusal"`
 				ToolCalls []streamToolCall `json:"tool_calls"`
 			} `json:"delta"`
 			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
-		Usage *struct {
-			PromptTokens     int64 `json:"prompt_tokens"`
-			CompletionTokens int64 `json:"completion_tokens"`
-			TotalTokens      int64 `json:"total_tokens"`
-		} `json:"usage"`
+		Usage *usageWire `json:"usage"`
 	}
 	if err := json.Unmarshal([]byte(data), &chunk); err != nil {
 		return
@@ -181,15 +180,22 @@ func (s *responsesStream) consume(data string) {
 	}
 	if chunk.Usage != nil {
 		parseUsage([]byte(data), s.hit)
-		s.usage = map[string]any{
-			"input_tokens": chunk.Usage.PromptTokens, "output_tokens": chunk.Usage.CompletionTokens,
-			"total_tokens": chunk.Usage.TotalTokens,
-		}
+		s.usage = responsesUsageMap(chunk.Usage.normalize())
 	}
 	if len(chunk.Choices) == 0 {
 		return
 	}
 	delta := chunk.Choices[0].Delta
+	if delta.Refusal != "" {
+		s.ensureCreated()
+		s.startMessage()
+		s.refusal.WriteString(delta.Refusal)
+		s.text.WriteString(delta.Refusal)
+		s.event("response.refusal.delta", map[string]any{
+			"item_id": s.messageID, "output_index": s.messageIdx, "content_index": 0,
+			"delta": delta.Refusal,
+		})
+	}
 	if delta.Content != "" {
 		s.ensureCreated()
 		s.startMessage()
@@ -216,9 +222,14 @@ func (s *responsesStream) consume(data string) {
 			if callID == "" {
 				callID = fmt.Sprintf("call_eg_%d", call.Index+1)
 			}
+			itemType, _ := responsesCallItemType(identity)
+			if itemType == "function_call" {
+				idPrefix = "fc"
+			}
 			tool = &responsesStreamTool{
 				id: responseItemID(idPrefix, chunk.ID+"-"+callID+"-"+name+"-"+strconv.Itoa(call.Index)), outputIndex: -1,
 				name: identity.Name, callID: callID, custom: identity.Custom, namespace: identity.Namespace,
+				itemType: itemType,
 			}
 			s.tools[call.Index] = tool
 		}
@@ -228,18 +239,36 @@ func (s *responsesStream) consume(data string) {
 				tool.custom = identity.Custom
 				tool.namespace = identity.Namespace
 				tool.name = identity.Name
+				tool.itemType, _ = responsesCallItemType(identity)
+				if tool.itemType == "" {
+					tool.itemType = "function_call"
+				}
 			}
 		}
 		if tool.outputIndex < 0 {
 			tool.outputIndex = len(s.output)
-			if tool.custom {
+			itemType := tool.itemType
+			if tool.custom && itemType == "" {
+				itemType = "custom_tool_call"
+			}
+			if itemType == "" {
+				itemType = "function_call"
+			}
+			if itemType == "custom_tool_call" {
 				item := map[string]any{"id": tool.id, "type": "custom_tool_call", "status": "in_progress", "call_id": tool.callID, "name": tool.name, "input": ""}
 				if tool.namespace != "" {
 					item["namespace"] = tool.namespace
 				}
 				s.output = append(s.output, item)
-			} else {
+			} else if itemType == "function_call" {
 				item := map[string]any{"id": tool.id, "type": "function_call", "status": "in_progress", "call_id": tool.callID, "name": tool.name, "arguments": ""}
+				if tool.namespace != "" {
+					item["namespace"] = tool.namespace
+				}
+				s.output = append(s.output, item)
+			} else {
+				// local_shell / shell / apply_patch：added 时只有骨架，action / operation 在 done 时按累积的 arguments 填。
+				item := map[string]any{"id": tool.id, "type": itemType, "status": "in_progress", "call_id": tool.callID, "name": tool.name}
 				if tool.namespace != "" {
 					item["namespace"] = tool.namespace
 				}
@@ -247,14 +276,15 @@ func (s *responsesStream) consume(data string) {
 			}
 			s.event("response.output_item.added", map[string]any{"output_index": tool.outputIndex, "item": s.output[tool.outputIndex]})
 		}
-		if call.Function.Arguments != "" {
+		if call.Function.Arguments != "" && s.output[tool.outputIndex]["type"] == "function_call" {
 			tool.arguments.WriteString(call.Function.Arguments)
-			if !tool.custom {
-				s.output[tool.outputIndex]["arguments"] = tool.arguments.String()
-				s.event("response.function_call_arguments.delta", map[string]any{
-					"item_id": tool.id, "output_index": tool.outputIndex, "delta": call.Function.Arguments,
-				})
-			}
+			s.output[tool.outputIndex]["arguments"] = tool.arguments.String()
+			s.event("response.function_call_arguments.delta", map[string]any{
+				"item_id": tool.id, "output_index": tool.outputIndex, "delta": call.Function.Arguments,
+			})
+		} else if call.Function.Arguments != "" {
+			// custom / local_shell / shell / apply_patch：先累积，done 时整体输出。
+			tool.arguments.WriteString(call.Function.Arguments)
 		}
 	}
 	if chunk.Choices[0].FinishReason != "" {
@@ -302,8 +332,13 @@ func (s *responsesStream) finish() {
 	if s.messageOpen {
 		text := s.text.String()
 		idx := s.messageIdx
-		s.event("response.output_text.done", map[string]any{"item_id": s.messageID, "output_index": idx, "content_index": 0, "text": text, "logprobs": []any{}})
-		part := map[string]any{"type": "output_text", "text": text, "annotations": []any{}, "logprobs": []any{}}
+		refused := s.refusal.Len() > 0
+		if refused {
+			s.event("response.refusal.done", map[string]any{"item_id": s.messageID, "output_index": idx, "content_index": 0, "refusal": s.refusal.String()})
+		} else {
+			s.event("response.output_text.done", map[string]any{"item_id": s.messageID, "output_index": idx, "content_index": 0, "text": text, "logprobs": []any{}})
+		}
+		part := responsesOutputTextPart(text, refused)
 		s.event("response.content_part.done", map[string]any{"item_id": s.messageID, "output_index": idx, "content_index": 0, "part": part})
 		s.output[idx] = map[string]any{"id": s.messageID, "type": "message", "role": "assistant", "status": "completed", "content": []map[string]any{part}}
 		s.event("response.output_item.done", map[string]any{"output_index": idx, "item": s.output[idx]})
@@ -320,7 +355,12 @@ func (s *responsesStream) finish() {
 		}
 		tool.done = true
 		var item map[string]any
-		if tool.custom {
+		itemType := tool.itemType
+		if itemType == "" {
+			itemType = "function_call"
+		}
+		switch itemType {
+		case "custom_tool_call":
 			input := customToolInput(tool.arguments.String())
 			s.event("response.custom_tool_call_input.delta", map[string]any{
 				"item_id": tool.id, "output_index": tool.outputIndex, "delta": input,
@@ -329,7 +369,13 @@ func (s *responsesStream) finish() {
 				"item_id": tool.id, "output_index": tool.outputIndex, "input": input,
 			})
 			item = map[string]any{"id": tool.id, "type": "custom_tool_call", "status": "completed", "call_id": tool.callID, "name": tool.name, "input": input}
-		} else {
+		case "local_shell_call", "shell_call":
+			s.event("response.function_call_arguments.done", map[string]any{"item_id": tool.id, "output_index": tool.outputIndex, "arguments": tool.arguments.String()})
+			item = map[string]any{"id": tool.id, "type": itemType, "status": "completed", "call_id": tool.callID, "name": tool.name, "action": responsesCallAction(tool.arguments.String())}
+		case "apply_patch_call":
+			s.event("response.function_call_arguments.done", map[string]any{"item_id": tool.id, "output_index": tool.outputIndex, "arguments": tool.arguments.String()})
+			item = map[string]any{"id": tool.id, "type": itemType, "status": "completed", "call_id": tool.callID, "name": tool.name, "operation": responsesCallOperation(tool.arguments.String())}
+		default:
 			s.event("response.function_call_arguments.done", map[string]any{"item_id": tool.id, "output_index": tool.outputIndex, "arguments": tool.arguments.String()})
 			item = map[string]any{"id": tool.id, "type": "function_call", "status": "completed", "call_id": tool.callID, "name": tool.name, "arguments": tool.arguments.String()}
 		}
@@ -349,19 +395,11 @@ func (s *responsesStream) fail(message string) {
 }
 
 func (s *responsesStream) responseEnvelope(status string, errObj map[string]any) map[string]any {
-	usage := s.usage
-	if usage == nil {
-		usage = map[string]any{"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
-	}
 	output := s.output
 	if output == nil {
 		output = []map[string]any{}
 	}
-	return map[string]any{
-		"id": s.responseID, "object": "response", "created_at": s.created,
-		"status": status, "completed_at": s.now.Unix(), "model": s.model,
-		"output": output, "error": errObj, "usage": usage, "store": false,
-	}
+	return responsesEnvelope(s.responseID, s.created, status, s.model, output, s.usage, errObj, s.toolRegistry, s.now)
 }
 
 func (s *responsesStream) event(kind string, fields map[string]any) {
