@@ -1,0 +1,35 @@
+name: npm-recover
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Package to recover (default win32-x64)"
+        required: false
+        default: "@heguoliang/evergate-win32-x64"
+      version:
+        description: "Version to unpublish"
+        required: true
+        default: "0.12.1"
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Unpublish staged version
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > "$HOME/.npmrc"
+          pkg="${{ inputs.package }}"
+          version="${{ inputs.version }}"
+          echo "before: $(npm view "$pkg@$version" version 2>&1 | head -1)"
+          npm unpublish "$pkg@$version" --force || echo "unpublish failed or not needed"
+          echo "after: $(npm view "$pkg@$version" version 2>&1 | head -1)"
