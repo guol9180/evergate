@@ -324,6 +324,24 @@ P0 功能完成定义（1–10 全部通过）：
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 CHANGELOG / openapi 0.12.1；协议修复单独发 PATCH，T157 继续留在 `feat/t157-model-breaker` WIP
 
+#### T164: 协议层契约修复——T163 审计全部 12 项（P0，v0.12.1）
+
+- 目标：按 T163 审计分级修复全部 12 项：P0 ①-⑤（契约破坏 / 静默丢语义）、P1 ⑥-⑨（Codex 高频 + 响应侧 refusal / is_error）、P2 ⑩-⑫（文案与策略统一）。用户决策：全部修复后再发 v0.12.1
+- 验收标准：
+  1. 合成 Responses 对象（非流式 + 流式 `response.created` / `completed` / `failed`）补齐官方 `Response` 必填 14 字段；`created_at` 永不为 0
+  2. R→CC 请求：`text.format` → `response_format`（json_schema / json_object / text）；`refusal` 内容块 → assistant 文本；`summary_text` 跳过
+  3. M→CC 请求：`thinking.type=disabled` 放行；`top_k` / `container` 跳过；`output_format` → `response_format`；其余未知字段改为跳过（与 R→CC 策略一致，`thinking` 启用 / `cache_control` 仍显式 400）；`tool_result.is_error` 在 content 前加 `[tool error]` 标记；`server_tool_use` / `web_search_tool_result` / `search_result` 映射为 tool 消息或 user 文本
+  4. G→CC 请求：`executableCode` → assistant 文本；`codeExecutionResult` → tool 消息（配对合成的 functionCall）；`cachedContent` / `labels` 跳过
+  5. R→CC 工具：`local_shell` / `shell` / `apply_patch` 映射为 function 工具（名称规范化、描述带原始类型），响应侧还原为对应 item 类型；历史项 `local_shell_call` / `shell_call` / `apply_patch_call(+output)` 配对，`mcp_approval_response` / `mcp_list_tools` / `mcp_call` 跳过，不再 400
+  6. 出站：Chat `refusal` → Messages `stop_reason=refusal`、Responses `refusal` 内容块、Gemini `finishReason=SAFETY` + 文本
+  7. 文案：所有桥接「unsupported X」改为说明「需要声明原生能力的渠道」；Chat 入站 `n>1` 显式 400（不再静默取第一个）
+  8. 测试：每项一条以上断言（探测用例转回归），relay 覆盖率 ≥81%，全量门禁通过
+- 边界：不改同名协议透传；不新增内置工具的真实执行能力
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-03 计划 用户先确认 P0+P1⑥⑦，随后决策「所有问题都修复」→ 范围扩为 T163 全部 12 项；分支 `fix/t164-protocol-contract`
+
 #### T163: 协议层全量审计——四协议上下游对接与跨协议转换的契约对照（P0，用户要求，发版前门禁）
 
 - 目标：以 OpenAI 官方 `openai-openapi`（Chat Completions / Responses）、Anthropic Messages、Gemini 官方契约为基线，对 4 条入站 + 4 条出站 + 6 条跨协议桥接逐分支核对「功能是否全面、处理是否标准、不标准时是否显式拒绝而非静默改变语义」。结论必须区分：✅ 标准 / ⚠️ 可接受降级但需显式 / ❌ 缺陷（静默丢语义或生成不合契约的输出）
