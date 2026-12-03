@@ -76,13 +76,17 @@ type Manager struct {
 // ErrInvalidSetting 表示配置未通过校验（预设 / URL / 事件），与发送失败区分开。
 var ErrInvalidSetting = errors.New("invalid alert setting")
 
-func New(db *gorm.DB, logger *slog.Logger, now func() time.Time) *Manager {
+// New 创建告警管理器；client 为 nil 时直连，否则经注入的客户端（出站代理）发送。
+func New(db *gorm.DB, logger *slog.Logger, now func() time.Time, client *http.Client) *Manager {
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
 	}
+	if client == nil {
+		client = &http.Client{Timeout: sendTimeout}
+	}
 	return &Manager{
 		db:       db,
-		client:   &http.Client{Timeout: sendTimeout},
+		client:   client,
 		now:      now,
 		logger:   logger,
 		sem:      make(chan struct{}, maxConcurrent),

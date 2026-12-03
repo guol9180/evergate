@@ -181,7 +181,7 @@ func TestAuditListFiltersByActionAndRejectsBadPaging(t *testing.T) {
 // A10：告警配置（Webhook 地址是数据外发通道）变更入审计。
 func TestAlertsUpdateIsAudited(t *testing.T) {
 	env := newEnv(t)
-	api := secondAPI(t, env, func(o *Options) { o.Alerts = alert.New(env.db, nil, nil) })
+	api := secondAPI(t, env, func(o *Options) { o.Alerts = alert.New(env.db, nil, nil, nil) })
 	cookie, _ := login(t, api, "admin", "admin123")
 	_, _, resp := api.req(t, "PUT", "/admin/api/auth/password", cookie, `{"old_password":"admin123","new_password":"newpass123"}`)
 	cookie = sessionCookie(t, resp)

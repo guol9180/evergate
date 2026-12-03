@@ -23,6 +23,7 @@ import (
 
 	"evergate/internal/affinity"
 	"evergate/internal/config"
+	"evergate/internal/httpproxy"
 	"evergate/internal/httpx"
 	"evergate/internal/metrics"
 	"evergate/internal/pool"
@@ -61,14 +62,14 @@ type Options struct {
 	KeyLimiter *ratelimit.Limiter
 	// OnAlert 接收运行事件（key_disabled / token_quota_low / token_quota_exhausted），nil 时不发。
 	OnAlert func(event, summary string, details map[string]any)
+	// Proxy 是出站代理注册表；nil 时不走代理（测试与独立部署）。
+	Proxy *httpproxy.Registry
 }
 
 // Relay 转发器。零拷贝流式路径见 stream.go；本文件负责编排与重试。
 type Relay struct {
-	opt            Options
-	mu             sync.Mutex
-	transports     map[time.Duration]*transportEntry
-	transportClock uint64
+	opt Options
+	mu  sync.Mutex
 
 	// cfgMu 保护低频配置快照；写操作由 InvalidateConfig 整体失效。
 	cfgMu        sync.RWMutex
@@ -101,7 +102,7 @@ func New(opt Options) *Relay {
 	if opt.KeyLimiter == nil {
 		opt.KeyLimiter = ratelimit.New(opt.Now)
 	}
-	rel := &Relay{opt: opt, transports: make(map[time.Duration]*transportEntry)}
+	rel := &Relay{opt: opt}
 	if opt.DB != nil {
 		rel.keyStats = newKeyStatsWriter(opt.DB, opt.Logger, opt.Now)
 	}
@@ -957,16 +958,10 @@ const (
 	// transportBucket 把渠道自定义的连接超时归并到 5s 档位，相近配置共用连接池，
 	// 避免每个不同秒数都占一个 Transport（每个都带独立空闲连接池）。
 	transportBucket = 5 * time.Second
-	// transportCacheLimit 限制档位数；超出后回收最久未使用的档位。
-	transportCacheLimit = 16
 )
 
-type transportEntry struct {
-	transport *http.Transport
-	lastUsed  uint64
-}
-
-// transport 按连接超时分桶缓存 Transport（渠道可覆盖 connect 超时）。
+// transport 按连接超时分桶（渠道可覆盖 connect 超时），实际 Transport 由代理注册表按「代理 + 桶」缓存：
+// 代理热更新后旧桶整体失效，relay 无需感知。
 func (r *Relay) transport(connect time.Duration) *http.Transport {
 	key := connect
 	if key <= 0 {
@@ -974,34 +969,20 @@ func (r *Relay) transport(connect time.Duration) *http.Transport {
 	} else {
 		key = (key + transportBucket - 1) / transportBucket * transportBucket
 	}
-
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.transportClock++
-	if entry := r.transports[key]; entry != nil {
-		entry.lastUsed = r.transportClock
-		return entry.transport
-	}
-	if len(r.transports) >= transportCacheLimit {
-		var oldestKey time.Duration
-		var oldest uint64
-		for k, entry := range r.transports {
-			if oldest == 0 || entry.lastUsed < oldest {
-				oldestKey, oldest = k, entry.lastUsed
-			}
+	if r.opt.Proxy != nil {
+		t, err := r.opt.Proxy.Transport(key)
+		if err == nil {
+			return t
 		}
-		r.transports[oldestKey].transport.CloseIdleConnections()
-		delete(r.transports, oldestKey)
+		r.opt.Logger.Warn("proxy transport unavailable, falling back to direct", slog.Any("error", err))
 	}
-	t := &http.Transport{
+	return &http.Transport{
 		DialContext:         (&net.Dialer{Timeout: key}).DialContext,
 		ForceAttemptHTTP2:   true,
 		MaxIdleConns:        32,
 		MaxIdleConnsPerHost: 8,
 		IdleConnTimeout:     90 * time.Second,
 	}
-	r.transports[key] = &transportEntry{transport: t, lastUsed: r.transportClock}
-	return t
 }
 
 // resolveTimeouts 渠道级覆盖 > 全局默认。

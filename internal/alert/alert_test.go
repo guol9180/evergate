@@ -89,7 +89,7 @@ func newAlertFixture(t *testing.T) (*Manager, *atomic.Int32, *[]string) {
 		t.Cleanup(func() { _ = sqlDB.Close() })
 	}
 	clock := time.Unix(3000, 0).UTC()
-	m := New(db, slog.New(slog.NewTextHandler(io.Discard, nil)), func() time.Time { return clock })
+	m := New(db, slog.New(slog.NewTextHandler(io.Discard, nil)), func() time.Time { return clock }, nil)
 	if _, err := m.Save(store.AlertSetting{
 		Enabled: true, Preset: PresetGeneric, URL: server.URL,
 		Events: []string{EventChannelDown},

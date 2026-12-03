@@ -14,6 +14,7 @@ import (
 	"evergate/internal/appdir"
 	"evergate/internal/config"
 	"evergate/internal/health"
+	"evergate/internal/httpproxy"
 	"evergate/internal/metrics"
 	"evergate/internal/pool"
 	"evergate/internal/ratelimit"
@@ -55,11 +56,19 @@ func assemble(b *bootstrapped) (*runtime, error) {
 	// 全局 UTC 时钟（AGENTS 红线：所有时间以 UTC 存储）
 	nowFn := func() time.Time { return time.Now().UTC() }
 	// 告警：事件异步推送，失败只记日志，不阻塞转发。
-	alertMgr := alert.New(db, logger, nowFn)
 	settingsMgr, err := settings.Load(db, cfg, nowFn)
 	if err != nil {
 		return nil, fmt.Errorf("load runtime settings: %w", err)
 	}
+	// 出站代理：所有上游 / 更新 / 告警 / 遥测出站请求统一经此注册表；配置存 DB、热更新。
+	proxyRegistry := httpproxy.NewRegistry()
+	proxyStore, err := httpproxy.LoadStore(db, cfg.Security.MasterKey, proxyRegistry)
+	if err != nil {
+		return nil, fmt.Errorf("load outbound proxy: %w", err)
+	}
+	// 告警：事件异步推送，失败只记日志，不阻塞转发。
+	alertMgr := alert.New(db, logger, nowFn, proxyRegistry.Client(10*time.Second, 10*time.Second))
+	b.tracer.SetClient(proxyRegistry.Client(30*time.Second, 10*time.Second))
 	runtimeDefaults := settingsMgr.Snapshot().ConfigDefaults()
 	poolMgr := pool.NewManager(
 		runtimeDefaults.Cooldown.FailThreshold,
@@ -75,17 +84,20 @@ func assemble(b *bootstrapped) (*runtime, error) {
 	)
 	runners = append(runners, health.StartCatalogSync(health.CatalogSyncOptions{
 		DB: db, MasterKey: cfg.Security.MasterKey, Pool: poolMgr, Now: nowFn, Logger: logger,
+		Client: proxyRegistry.Client(30*time.Second, 10*time.Second),
 		Timeout: func() time.Duration {
 			return time.Duration(settingsMgr.Snapshot().HealthProbeTimeoutMS) * time.Millisecond
 		},
 	}))
 	prober := health.NewProber(health.ProberOptions{
 		DB: db, MasterKey: cfg.Security.MasterKey, Pool: poolMgr, Now: nowFn,
+		Client: proxyRegistry.Client(15*time.Second, 10*time.Second),
 	})
 	runners = append(runners,
 		health.StartProbes(health.SchedulerOptions{
 			DB: db, MasterKey: cfg.Security.MasterKey, Pool: poolMgr,
 			Settings: settingsMgr, Logger: logger, Now: nowFn,
+			Client: proxyRegistry.Client(15*time.Second, 10*time.Second),
 			OnEvent: func(event, summary string, details map[string]any) {
 				alertMgr.Notify(event, summary, details)
 			},
@@ -116,6 +128,7 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		APIURL:         updateAPIURL,
 		Registries:     npmRegistries,
 		Now:            time.Now,
+		Client:         proxyRegistry.Client(60*time.Second, 10*time.Second),
 	})
 	signals := newStopSignals()
 	updater := selfupdate.New(selfupdate.Options{
@@ -125,6 +138,7 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		Latest:         updateChecker.Check,
 		Logger:         logger,
 		Now:            time.Now,
+		Client:         proxyRegistry.Client(10*time.Minute, 10*time.Second),
 		RequestRestart: signals.requestUpdate,
 		OnFailure: func(message string) {
 			alertMgr.Notify(alert.EventUpdateFailed, "self-update failed", map[string]any{"error": message})
@@ -143,30 +157,33 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		Settings:  settingsMgr,
 		Metrics:   metricsReg,
 		Tracer:    b.tracer,
+		Proxy:     proxyRegistry,
 		OnAlert: func(event, summary string, details map[string]any) {
 			alertMgr.Notify(event, summary, details)
 		},
 	})
 	runners = append(runners, relayHandler.Close)
 	adminAPI := admin.New(admin.Options{
-		DB:             db,
-		MasterKey:      cfg.Security.MasterKey,
-		Pool:           poolMgr,
-		AllowRemote:    !cfg.Server.ShouldRestrictAdminToLoopback(),
-		Now:            nowFn,
-		Session:        admin.NewSessionManager(cfg.Security.SessionSecret, 24*time.Hour),
-		Update:         updateChecker,
-		Settings:       settingsMgr,
-		Health:         prober,
-		ConfigPath:     b.paths.ConfigPath,
-		DataDir:        b.paths.DataDir,
-		ConfigSource:   b.paths.Source,
-		DBPath:         b.sqlitePath,
-		Playground:     relayHandler.HandlePlayground,
-		SelfUpdate:     updater,
-		Alerts:         alertMgr,
-		OnConfigChange: relayHandler.InvalidateConfig,
-		Logger:         logger,
+		DB:              db,
+		MasterKey:       cfg.Security.MasterKey,
+		Pool:            poolMgr,
+		AllowRemote:     !cfg.Server.ShouldRestrictAdminToLoopback(),
+		Now:             nowFn,
+		Session:         admin.NewSessionManager(cfg.Security.SessionSecret, 24*time.Hour),
+		Update:          updateChecker,
+		Settings:        settingsMgr,
+		Health:          prober,
+		ConfigPath:      b.paths.ConfigPath,
+		DataDir:         b.paths.DataDir,
+		ConfigSource:    b.paths.Source,
+		DBPath:          b.sqlitePath,
+		Playground:      relayHandler.HandlePlayground,
+		SelfUpdate:      updater,
+		Alerts:          alertMgr,
+		Proxy:           proxyStore,
+		ModelListClient: proxyRegistry.Client(30*time.Second, 10*time.Second),
+		OnConfigChange:  relayHandler.InvalidateConfig,
+		Logger:          logger,
 	})
 
 	engine := server.New(server.Options{

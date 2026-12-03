@@ -34,6 +34,7 @@ var auditActions = map[string]string{
 	"PUT /admin/api/tokens/:id":            "token.update",
 	"DELETE /admin/api/tokens/:id":         "token.delete",
 	"PUT /admin/api/system/settings":       "settings.update",
+	"PUT /admin/api/system/proxy":          "proxy.update",
 	"PUT /admin/api/model-fallbacks":       "fallback.replace",
 	"PUT /admin/api/auth/password":         "admin.change_password",
 	"POST /admin/api/system/update/apply":  "system.update_apply",

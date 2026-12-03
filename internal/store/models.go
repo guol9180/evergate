@@ -203,11 +203,15 @@ type RuntimeSetting struct {
 	HealthProbeConcurrency int   `gorm:"not null" json:"health_probe_concurrency"`
 	HealthProbeTimeoutMS   int64 `gorm:"not null" json:"health_probe_timeout_ms"`
 	// LogUnknownTokens 默认开启：AutoMigrate 为既有行回填 true；map 更新显式写 false 不受默认值影响。
-	LogUnknownTokens bool      `gorm:"not null;default:true" json:"log_unknown_tokens"`
-	Source           string    `gorm:"size:32;not null" json:"source"`
-	InitializedAt    time.Time `json:"initialized_at"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	LogUnknownTokens bool `gorm:"not null;default:true" json:"log_unknown_tokens"`
+	// ProxyEnabled / ProxyCipher 是出站代理开关与加密后的完整代理 URL（含凭据）；由 httpproxy.Store 独立读写，
+	// 不进 settings.Values，避免整体回传时把密文覆盖掉或经管理台回显。
+	ProxyEnabled  bool      `gorm:"not null;default:false" json:"proxy_enabled"`
+	ProxyCipher   string    `gorm:"size:512;not null;default:''" json:"-"`
+	Source        string    `gorm:"size:32;not null" json:"source"`
+	InitializedAt time.Time `json:"initialized_at"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // Admin 是管理台账号（首次启动空表时创建 admin，密码为随机生成或 EVERGATE_INITIAL_ADMIN_PASSWORD，首登强制改密）。

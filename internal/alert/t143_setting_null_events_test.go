@@ -24,7 +24,7 @@ func TestSettingNormalizesLegacyNullEvents(t *testing.T) {
 	if sqlDB, err := db.DB(); err == nil {
 		t.Cleanup(func() { _ = sqlDB.Close() })
 	}
-	m := New(db, slog.New(slog.NewTextHandler(io.Discard, nil)), func() time.Time { return time.Unix(3000, 0).UTC() })
+	m := New(db, slog.New(slog.NewTextHandler(io.Discard, nil)), func() time.Time { return time.Unix(3000, 0).UTC() }, nil)
 	if err := db.Create(&store.AlertSetting{ID: settingRowID, Enabled: false, Preset: PresetGeneric, URL: "", Events: nil}).Error; err != nil {
 		t.Fatalf("seed legacy row: %v", err)
 	}

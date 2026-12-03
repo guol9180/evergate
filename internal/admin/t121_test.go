@@ -13,7 +13,7 @@ import (
 // 设置页「测试发送」带未保存的草稿配置：发到草稿地址、记录标注 draft、已保存配置不变；非法草稿 400；无请求体沿用已保存配置。
 func TestAlertsTestAcceptsDraftWithoutSaving(t *testing.T) {
 	env := newEnv(t)
-	api := secondAPI(t, env, func(o *Options) { o.Alerts = alert.New(env.db, nil, nil) })
+	api := secondAPI(t, env, func(o *Options) { o.Alerts = alert.New(env.db, nil, nil, nil) })
 	cookie, _ := login(t, api, "admin", "admin123")
 	_, _, resp := api.req(t, "PUT", "/admin/api/auth/password", cookie, `{"old_password":"admin123","new_password":"newpass123"}`)
 	cookie = sessionCookie(t, resp)

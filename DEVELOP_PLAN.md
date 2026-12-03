@@ -214,6 +214,7 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：in-progress
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 建卡（计划模式）：出站客户端共 9 处（`relay.transport` 按连接超时分桶缓存、health probe / catalogsync、admin `ModelListClient`、update、selfupdate、alert、telemetry、browser）；relay 需在 httpproxy 基础 transport 上叠加超时分桶。分支 `feat/t156-outbound-proxy`
+  - 2026-12-03 执行 后端：新建 `internal/httpproxy`——`Config`（`ParseConfig` 校验 http/https/socks5，`Redacted` 去凭据）、`Registry`（按「代理 + 连接超时桶」缓存 Transport，`Update` 时关闭旧连接池并整体失效；`Client()` 返回持 `dynamicTransport` 薄壳的客户端，每次请求取当前 Transport，热更新无需重建）、`buildTransport`（http(s) 用 `Proxy` 回调逐请求应用例外列表；socks5 经 `x/net/proxy` 的 `ContextDialer` 改写 `DialContext`，例外主机直连）、`Store`（`RuntimeSetting.ProxyEnabled/ProxyCipher` 两列，整份 URL + bypass 加密为一个密文，`Load` 永不回显密码，`Save` 密码留空沿用旧值，禁用时清空密文）。接入：relay `Options.Proxy`，`transport()` 改为委托注册表（删除 relay 自带的分桶缓存与 `transportCacheLimit`）；`alert.New` / `telemetry.SetClient` / `health.*.Client` / `admin.ModelListClient` / `update` / `selfupdate` 均注入 `Registry.Client`；`browser.go` 仅访问本机不接代理。管理 API：`GET/PUT /system/proxy` + `POST /system/proxy/test`（以表单值临时建注册表测试，不写库），审计 `proxy.update`。`x/net` 从 indirect 提升为直接依赖（提交说明记录）。测试：`httpproxy` 10 个（三种协议 / 例外 / SOCKS5 真实握手 / 缓存失效 / 加密往返 / 密码保留 / 禁用清空 / 非法不落库）、`relay.TestRelayRoutesUpstreamThroughProxy`（上游指向不可达端口，经假代理 200 且命中 1 次；关代理后同上游失败）、`admin.TestProxyAPIKeepsPasswordHiddenAndToggles`。`go vet` 0，受影响包全过
 
 #### T157: 渠道×模型熔断——单模型故障不再牵连 key 与同渠道其他模型（P1，用户报告，v0.13.0）
 

@@ -17,6 +17,7 @@ import (
 
 	"evergate/internal/alert"
 	"evergate/internal/health"
+	"evergate/internal/httpproxy"
 	"evergate/internal/httpx"
 	"evergate/internal/pool"
 	"evergate/internal/provider"
@@ -36,14 +37,16 @@ type Options struct {
 	Now         func() time.Time
 	// ModelListClient 拉取上游模型目录；nil 时使用 http.DefaultClient。
 	ModelListClient provider.HTTPClient
-	Session         *SessionManager
-	Update          *update.Checker
-	Settings        *settings.Manager
-	Health          *health.Prober
-	SelfUpdate      *selfupdate.Manager
-	ConfigPath      string
-	DataDir         string
-	ConfigSource    string
+	// Proxy 是出站代理存取入口；nil 时管理台不提供代理配置与测试接口。
+	Proxy        *httpproxy.Store
+	Session      *SessionManager
+	Update       *update.Checker
+	Settings     *settings.Manager
+	Health       *health.Prober
+	SelfUpdate   *selfupdate.Manager
+	ConfigPath   string
+	DataDir      string
+	ConfigSource string
 	// DBPath 是 SQLite 主库路径；整库备份 / 恢复依赖它，空表示未启用备份功能。
 	DBPath string
 	// Playground 由 relay.HandlePlayground 提供；nil 表示未启用（测试或裁剪构建）。
@@ -117,6 +120,9 @@ func (a *API) RegisterRoutes(r gin.IRouter) {
 	session.POST("/system/update/cancel", a.cancelSystemUpdate)
 	session.GET("/system/settings", a.getSystemSettings)
 	session.PUT("/system/settings", a.updateSystemSettings)
+	session.GET("/system/proxy", a.getProxy)
+	session.PUT("/system/proxy", a.putProxy)
+	session.POST("/system/proxy/test", a.testProxy)
 	session.GET("/model-fallbacks", a.listModelFallbacks)
 	session.PUT("/model-fallbacks", a.replaceModelFallbacks)
 	session.GET("/usage/report", a.getUsageReport)

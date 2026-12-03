@@ -149,6 +149,14 @@ func New(cfg Config, logger *slog.Logger) *Tracer {
 // Enabled 报告导出是否启用。
 func (t *Tracer) Enabled() bool { return t != nil && t.enabled }
 
+// SetClient 在运行时替换导出客户端（出站代理在数据库加载后才可用）；未启用时无副作用。
+func (t *Tracer) SetClient(client *http.Client) {
+	if t == nil || !t.enabled || client == nil {
+		return
+	}
+	t.client = client
+}
+
 // Start 创建 span；禁用态仍返回可安全调用的 Span，但不写入 context。
 func (t *Tracer) Start(ctx context.Context, name string, kind int, attrs ...Attr) (context.Context, *Span) {
 	span := &Span{tracer: t, data: spanData{name: name, kind: kind, start: time.Now(), attrs: attrs}}
