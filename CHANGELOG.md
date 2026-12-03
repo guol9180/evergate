@@ -2,6 +2,13 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.12.0
+
+- 本版本为 `v0.12.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含系统级出站代理与 Codex 适配度对齐两项
+- **系统级出站代理（T156）**：系统设置新增「网络代理」卡片，支持 http / https / socks5（可带用户名密码）与例外列表，保存后所有出站请求热生效，关闭即直连；覆盖 relay 上游请求、健康探测、模型目录同步与拉取、更新检查与自更新下载、告警 Webhook、遥测导出；默认不读取 `HTTP_PROXY` / `HTTPS_PROXY` 环境变量；代理地址与凭据加密存储，管理台永不回显密码，留空保存沿用旧密码；「测试连接」以表单当前值探测并可显示状态码与耗时。管理 API：`GET/PUT /admin/api/system/proxy`、`POST /admin/api/system/proxy/test`，审计动作 `proxy.update`
+- **Codex 适配度对齐（T159）**：以 Codex 0.173 真实请求为基准，Responses → Chat Completions 桥接不再因客户端新增顶层字段直接 400（改为记录 warn 后跳过），并补齐 `stream_options.include_usage` 映射、`local_shell_call` / `shell_call` 历史回传桥接、`item_reference` / 审批 / `ghost_*` 等内部 item 跳过；真实请求 fixture 入库并纳入回归测试
+- 依赖：`golang.org/x/net` 由间接依赖提升为直接依赖（socks5 代理握手）
+
 ## v0.11.1
 
 - 本版本为 `v0.11.1` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest
