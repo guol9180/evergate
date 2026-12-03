@@ -186,7 +186,7 @@ func messagesToChat(body []byte) ([]byte, error) {
 		}
 		converted = append(converted, items...)
 	}
-	out["messages"] = converted
+	out["messages"] = normalizeChatToolMessages(converted)
 
 	if len(req.Tools) > 0 {
 		tools := make([]chatTool, 0, len(req.Tools))
@@ -433,10 +433,10 @@ func convertChatCompletionToMessages(body []byte, model string, now time.Time) (
 	if strings.TrimSpace(text) != "" {
 		blocks = append(blocks, map[string]any{"type": "text", "text": text})
 	}
-	for _, call := range choice.Message.ToolCalls {
+	for i, call := range choice.Message.ToolCalls {
 		id := call.ID
 		if id == "" {
-			id = anthropicMessageID(now)
+			id = fmt.Sprintf("toolu_eg_%d", i+1)
 		}
 		blocks = append(blocks, map[string]any{
 			"type": "tool_use", "id": id, "name": call.Function.Name,

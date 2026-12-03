@@ -263,7 +263,7 @@ func geminiToChat(body []byte, model string, stream bool) ([]byte, error) {
 		}
 		messages = append(messages, converted...)
 	}
-	out["messages"] = messages
+	out["messages"] = normalizeChatToolMessages(messages)
 
 	if len(req.Tools) > 0 {
 		tools := make([]chatTool, 0, len(req.Tools))
@@ -376,7 +376,9 @@ func bridgeGeminiContent(content geminiContent, role string, pendingCalls map[st
 			if err != nil {
 				return nil, err
 			}
-			toolMessages = append(toolMessages, chatMessage{Role: "tool", ToolCallID: id, Content: content})
+			toolMessages = append(toolMessages, chatMessage{
+				Role: "tool", ToolCallID: id, ToolName: part.FunctionResponse.Name, Content: content,
+			})
 			continue
 		}
 		if part.Text != "" {

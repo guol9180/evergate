@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -383,7 +384,7 @@ func (s *messagesBridgeStream) tool(index int, id, name, arguments string) {
 		s.openIndex = blockIndex
 		s.openKind = "tool"
 		if id == "" {
-			id = anthropicMessageID(time.Now())
+			id = fmt.Sprintf("toolu_eg_%d", index+1)
 		}
 		if name == "" {
 			name = "tool"

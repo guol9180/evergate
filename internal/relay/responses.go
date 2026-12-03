@@ -127,6 +127,8 @@ type chatMessage struct {
 	Content    any            `json:"content,omitempty"`
 	ToolCalls  []chatToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string         `json:"tool_call_id,omitempty"`
+	// ToolName 仅用于工具配对修复，不进入上游请求体。
+	ToolName string `json:"-"`
 }
 
 // chatContentPart 是 Chat Completions 的多模态 content 数组元素；三条入站桥接共用，
@@ -259,6 +261,7 @@ func responsesToChat(body []byte) ([]byte, *responsesToolRegistry, error) {
 		return nil, nil, merr
 	}
 	out.Messages = append(out.Messages, inputMessages...)
+	out.Messages = normalizeChatToolMessages(out.Messages)
 	out.ToolChoice = responsesToolChoiceToChat(req.ToolChoice, toolRegistry)
 	if raw, ok := req.Reasoning["effort"]; ok {
 		var effort string
@@ -349,14 +352,14 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 			if oerr != nil {
 				return nil, oerr
 			}
-			messages = append(messages, chatMessage{Role: "tool", ToolCallID: item.CallID, Content: output})
+			messages = append(messages, chatMessage{Role: "tool", ToolCallID: item.CallID, ToolName: item.Name, Content: output})
 			assistantWithTools = -1
 		case "custom_tool_call_output":
 			output, oerr := outputText(item.Output)
 			if oerr != nil {
 				return nil, oerr
 			}
-			messages = append(messages, chatMessage{Role: "tool", ToolCallID: item.CallID, Content: output})
+			messages = append(messages, chatMessage{Role: "tool", ToolCallID: item.CallID, ToolName: item.Name, Content: output})
 			assistantWithTools = -1
 		case "local_shell_call", "shell_call":
 			// Codex 执行本地命令后的调用记录：Chat 中间格式没有对应 item，但上游需要看到「工具被调用过」
@@ -372,7 +375,11 @@ func responsesItemsToMessages(items []responsesInputItem, registry *responsesToo
 			if oerr != nil {
 				return nil, oerr
 			}
-			messages = append(messages, chatMessage{Role: "tool", ToolCallID: item.CallID, Content: output})
+			messages = append(messages, chatMessage{
+				Role: "tool", ToolCallID: item.CallID,
+				ToolName: shellCallToolName(strings.TrimSuffix(item.Type, "_output")),
+				Content:  output,
+			})
 			assistantWithTools = -1
 		case "reasoning":
 			// EverGate 不生成 encrypted reasoning，因此正常不会收到该项。
@@ -829,21 +836,25 @@ func convertChatCompletionToResponses(body []byte, model string, now time.Time, 
 				"content": []map[string]any{{"type": "output_text", "text": content, "annotations": []any{}, "logprobs": []any{}}},
 			})
 		}
-		for _, call := range msg.ToolCalls {
+		for i, call := range msg.ToolCalls {
 			identity := toolIdentity(registry, call.Function.Name)
+			callID := call.ID
+			if callID == "" {
+				callID = fmt.Sprintf("call_eg_%d", i+1)
+			}
 			responseItem := map[string]any{
-				"call_id": call.ID, "name": identity.Name, "status": "completed",
+				"call_id": callID, "name": identity.Name, "status": "completed",
 			}
 			if identity.Namespace != "" {
 				responseItem["namespace"] = identity.Namespace
 			}
 			if identity.Custom {
 				input := customToolInput(call.Function.Arguments)
-				responseItem["id"] = responseItemID("ctc", call.ID)
+				responseItem["id"] = responseItemID("ctc", callID)
 				responseItem["type"] = "custom_tool_call"
 				responseItem["input"] = input
 			} else {
-				responseItem["id"] = responseItemID("fc", call.ID)
+				responseItem["id"] = responseItemID("fc", callID)
 				responseItem["type"] = "function_call"
 				responseItem["arguments"] = call.Function.Arguments
 			}

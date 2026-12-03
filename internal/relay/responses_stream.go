@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -169,10 +171,12 @@ func (s *responsesStream) consume(data string) {
 	if err := json.Unmarshal([]byte(data), &chunk); err != nil {
 		return
 	}
-	if chunk.ID != "" {
+	// 响应 id 在 response.created 时已定型：后续 chunk 的 id 只用于上游关联，
+	// 不能覆盖，否则 created / completed 两个事件的 response.id 不一致。
+	if chunk.ID != "" && !s.createdSent {
 		s.responseID = chunk.ID
 	}
-	if chunk.Created != 0 {
+	if chunk.Created != 0 && !s.createdSent {
 		s.created = chunk.Created
 	}
 	if chunk.Usage != nil {
@@ -208,14 +212,15 @@ func (s *responsesStream) consume(data string) {
 			if identity.Custom {
 				idPrefix = "ctc"
 			}
+			callID := call.ID
+			if callID == "" {
+				callID = fmt.Sprintf("call_eg_%d", call.Index+1)
+			}
 			tool = &responsesStreamTool{
-				id: responseItemID(idPrefix, chunk.ID+"-"+call.ID+"-"+name), outputIndex: -1,
-				name: identity.Name, callID: call.ID, custom: identity.Custom, namespace: identity.Namespace,
+				id: responseItemID(idPrefix, chunk.ID+"-"+callID+"-"+name+"-"+strconv.Itoa(call.Index)), outputIndex: -1,
+				name: identity.Name, callID: callID, custom: identity.Custom, namespace: identity.Namespace,
 			}
 			s.tools[call.Index] = tool
-		}
-		if call.ID != "" {
-			tool.callID = call.ID
 		}
 		if call.Function.Name != "" {
 			if tool.outputIndex < 0 {
