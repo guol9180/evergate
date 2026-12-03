@@ -38,6 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成，1 卡待复验） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 待人工复验 |
+| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0 | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -197,6 +198,56 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：planned
 - 进度：
   - 2026-12-02 计划 由 T155 拆出
+
+#### T156: 系统级出站代理——所有出站流量走网关自配代理，不依赖全局代理（P1，用户需求，v0.12.0）
+
+- 目标：中国大陆等环境下 AI 客户端经 EverGate 调用上游时不需配置系统全局代理；在管理台配置一份出站代理（http / https / socks5 + 可选凭据 + 例外列表），所有出站请求走它，关闭即直连，保存后热生效
+- 验收标准：
+  1. 系统设置新增「网络代理」卡片：启用开关、协议、主机、端口、用户名、密码、例外列表、「测试连接」按钮（返回状态码与耗时）；关闭开关时表单禁用但保留值；页面提示影响范围含更新检查与告警
+  2. `RuntimeSetting` 新增 `proxy_url`（master key 加密存储）与 `proxy_enabled`；`GET /admin/api/system/settings` 只返回 `proxy_configured`，不回显 URL；`POST /admin/api/system/proxy/test` 以表单当前值测试且不写库
+  3. 新建 `internal/httpproxy`：代理快照 → Transport 缓存，设置变更整体失效；http/https 走 `http.ProxyURL`，socks5 走 `golang.org/x/net/proxy`（indirect → direct，提交说明记录）；默认不读取 `HTTP_PROXY` / `HTTPS_PROXY`
+  4. 接入全部出站客户端：relay 上游请求、健康探测、目录同步、管理台模型拉取、更新检查、自更新下载、告警 webhook、遥测导出；`browser.go` 仅访问本机不接代理；SSE 路径不引入缓冲
+  5. 测试：三种协议解析、例外匹配、凭据加密往返、变更后旧 transport 关闭；httptest 假代理验证 relay / 探测 / 模型拉取确实经代理；关闭后直连
+  6. 门禁全过并 `make build-web` 提交 dist；发 v0.12.0（新流水线），全新安装验证代理卡片可保存生效
+- 边界：不做「沿用环境变量」开关；不做按渠道分别代理；不改 SSE 透传逻辑；不触碰 8787
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-03 计划 建卡（计划模式）：出站客户端共 9 处（`relay.transport` 按连接超时分桶缓存、health probe / catalogsync、admin `ModelListClient`、update、selfupdate、alert、telemetry、browser）；relay 需在 httpproxy 基础 transport 上叠加超时分桶。分支 `feat/t156-outbound-proxy`
+
+#### T157: 渠道×模型熔断——单模型故障不再牵连 key 与同渠道其他模型（P1，用户报告，v0.13.0）
+
+- 目标：根因是失败按 key 记账：网络错误与 5xx 归为 `KindTransient` 并累计 key 连续失败，阈值后 key 冷却，同渠道其他模型一起失效。改为新增 `(channel_id, model)` 维度的熔断器，key 状态只由凭据（401/403）与限流驱动
+- 验收标准：
+  1. 新建 `internal/breaker`：`(channel_id, model)` 状态机，复用 active / cooldown / half_open 语义与退避档位（连续 3 次 → 60s，翻倍封顶 30m）；到期半开放行 1 个请求
+  2. `relay.ReportFailure` 归因拆分：`KindAuth` / `KindRateLimited` 驱动 key；`KindTransient` / `KindModelUnavailable` 只驱动 breaker，不计入 key 失败
+  3. `router.Route` 剔除熔断中的组合；半开组合最多 1 个并发；系统设置新增「模型熔断阈值」「模型熔断基础时长」，热更新
+  4. 渠道详情展示每模型熔断状态；日志重试轨迹标注 `model_breaker_open`；`DeriveStatus` 仅在全部模型熔断时 degraded
+  5. 测试：同渠道 A 熔断时 B 仍可调度且 key 仍 active；半开成功回 active、失败升档；归因矩阵（401 / 429 / 5xx / model_not_found）；调度覆盖 ≥90%、relay ≥81%
+- 边界：熔断状态只存内存，重启清零；不做渠道级熔断；不改 key 退避档位
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-03 计划 建卡（计划模式）；与 T158 同批次发布，先于 T158 实施以便别名绑定直接复用 breaker 剔除
+
+#### T158: 模型别名层——同一对外名绑定多供应商，按优先级 / 权重自动切换（P1，用户决策，v0.13.0）
+
+- 目标：把「对外模型名 → 上游模型名」从每渠道各写一份的 `model_mapping` 提升为系统级别名注册表；一个别名绑定多个 (渠道, 上游名, 优先级, 权重)，某组合熔断自动切下一个；令牌白名单按别名授权
+- 验收标准：
+  1. 新表 `model_aliases`（`name` 唯一、`enabled`）与 `model_alias_bindings`（`alias_id`、`channel_id`、`upstream_model`、`priority`、`weight`，唯一索引三者）；`channel.model_mapping` 保留只读一个版本
+  2. 首次启动幂等迁移：`上游名 ≠ 对外名` 的 mapping 归并为别名绑定（priority / weight 取渠道值），同名映射不生成；完成后写 `alias_migrated` 标记
+  3. 调度：别名命中 → 候选 = 全部绑定（按绑定 priority 分组、组内 weight 加权，受 breaker 剔除）；未命中 → 回落 `channel.Models` 同名 + `model_mapping`，旧客户端与旧令牌不断；别名优先于 mapping
+  4. 令牌白名单只填名字：别名名按别名授权、旧名按旧逻辑，空列表允许全部；`/v1/models` = 启用别名 ∪ 旧同名模型去重排序，别名在前
+  5. 日志：`model` = 对外名，`upstream_model` = 实际上游名，`original_model` 不变；用量按 `model` 聚合
+  6. API：`GET/POST/PUT/DELETE /admin/api/model-aliases`（绑定随别名整条提交；校验别名非空 / 不含 `:` 与空白 / ≤100 字符、渠道存在且启用、上游名非空）+ `POST /admin/api/model-aliases/:id/test` 逐绑定连通性
+  7. UI：侧栏新增「模型别名」页（渠道与令牌之间）——左别名列表、右绑定表格（渠道 / 上游名 / 优先级 / 权重 / 熔断状态 / 测试结果）；渠道表单 `Models` 提示别名优先，`ModelMappingEditor` 存在同名别名时标灰提示「已被别名取代，仅作兜底」
+  8. 配置导入导出 `configExportVersion` → 2，新增 `model_aliases` 段；导入 v1 无该段即跳过
+  9. 测试：迁移三种渠道幂等；别名 A 绑定两渠道，渠道 1 熔断落渠道 2、恢复后回归；别名与旧同名并存别名优先；白名单别名 vs 旧名；`/v1/models` 去重排序；日志三字段口径；配置 v1 → v2 → 导入无丢失
+- 边界：`model_fallbacks`（A 不可用换 B）与别名（同一模型多供应商）正交不合并；别名允许与 `channel.Models` 重名（别名优先）；不做通配符白名单
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-03 计划 建卡（计划模式）。发布顺序：T156 单独 v0.12.0；T157 + T158 合并 v0.13.0，两次发版后各拆 `v` 复验卡由用户在 8787 执行
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
