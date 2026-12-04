@@ -123,6 +123,33 @@ describe('T171 别名绑定按渠道模型列表挑选上游模型', () => {
     expect(payload.bindings[0].upstream_model).toBe('vendor/manual-model')
   })
 
+  it('有未保存改动时点取消先弹确认，放弃后关闭；无改动直接关闭（T184）', async () => {
+    const user = userEvent.setup()
+    state.channels = [channel({ id: 1, name: 'openai-main', models: ['gpt-4o'] })]
+    renderPage()
+    // 无改动：取消直接关闭
+    await user.click(screen.getAllByRole('button', { name: t('aliases.add') })[0])
+    await screen.findByRole('dialog')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // 有改动：选渠道让表单变脏，再点取消 → 必须出现「放弃」确认框（修复前什么都看不到、弹窗关不掉）
+    await user.click(screen.getAllByRole('button', { name: t('aliases.add') })[0])
+    const dialog = await screen.findByRole('dialog')
+    await pick(user, dialog, t('aliases.binding.channel'), 'openai-main')
+    await user.click(within(dialog).getByRole('button', { name: t('common.cancel') }))
+    const confirm = await screen.findByRole('alertdialog')
+    expect(within(confirm).getByText(t('unsaved.message'))).toBeTruthy()
+    // 「取消」留在弹窗；「放弃」才关闭
+    await user.click(within(confirm).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('common.cancel') }))
+    await user.click(await screen.findByRole('alertdialog', { name: t('unsaved.title') }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: t('unsaved.discard') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('切换渠道：原上游模型在新渠道列表中则保留，不在则清空', async () => {
     const user = userEvent.setup()
     state.channels = [

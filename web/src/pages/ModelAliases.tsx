@@ -349,6 +349,7 @@ function AliasDialog({ alias, onClose }: { alias: ModelAlias | null; onClose: ()
           </Button>
         </div>
       </form>
+      {guard.dialog}
     </Dialog>
   )
 }
