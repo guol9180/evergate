@@ -548,6 +548,7 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-04 执行 npm 侧：经内置浏览器为五个包逐个创建 Trusted Publisher 连接（GitHub Actions，`guol9180/evergate`，`release.yml`，Label `evergate-release`，勾选 Allow npm publish + Allow npm dist-tag），每包一次安全密钥 2FA 由用户完成；复核五包权限一致，状态 Pending validation，需在 2026-12-06 13:52–13:56 UTC 前发布一次
   - 2026-12-04 执行 仓库侧：新增 `scripts/ensure-npm-cli.mjs`（升级到 npm 11 并按官方门槛 ≥ 11.5.1 校验）与单测；`release.yml` 的 `release` / `verify-release` 两个发布 job 在 OIDC 模式下先执行该脚本，token 模式不升级、行为不变。actionlint 无输出、`node --test scripts/*.test.mjs` 5 文件通过；以 `bd30088` 推送 main，CI `47349247738` 全绿（Quality 8m20s、Security 46s）；随后 `gh variable set NPM_TRUSTED_PUBLISHING=true`（2026-12-04T14:08:24Z），`NPM_TOKEN` 保留作回退
   - 2026-12-04 待验证 验收 4 需要一次真实 OIDC 发版：必须在 **2026-12-06 13:52–13:56 UTC** 前发版（npm 侧连接创建后 48 小时时限，逾期失效需删除重建）。发版后核对 Release 日志 `--provenance` / 无 `.npmrc`、五包 Trusted Publisher 状态变为已验证、npm 包页 provenance 标记，再删除 `NPM_TOKEN` 并关闭本卡
+  - 2026-12-05 验收 4 验证 首次 OIDC 发版随 v0.15.0 完成：Release `47371344967` 全绿，release job 日志 `npm CLI 11.21.3`（升级步骤生效）、`PROVENANCE_FLAG="--provenance"`、未执行写 `.npmrc` 分支；五包 `latest=0.15.0`；主包 registry 元数据带 SLSA v1 provenance 证明（`dist.attestations.provenance.predicateType = https://slsa.dev/provenance/v1`）。npm 站点上五个连接的「Pending validation → 已验证」状态待用户完成安全密钥验证后读取确认，确认后删除 `NPM_TOKEN`
 
 #### T174: 日志错误码文案补全（P1，规范合规修复，v0.15.0）
 
@@ -737,6 +738,7 @@ P0 功能完成定义（1–10 全部通过）：
 - 进度：
   - 2026-12-04 计划 用户 2026-12-04 决策：T179–T182 全部完成后发版
   - 2026-12-04 执行 CHANGELOG 新增 `## v0.15.0`（T174–T176、T179–T182 与发布链路切换）；openapi 版本 0.15.0（目录接口新增 `protocols` / `enabled` 字段，向后兼容）。本地门禁：gofmt / vet / `go test -p 1 ./...`、relay 85.8% / scheduler 93.6%、staticcheck 清零、govulncheck 0、scripts 11 例、web lint / tsc / prettier / vitest 40 文件 165 用例、`make build` 与 `make build-all`。待执行：提交 → 推送 main → CI → tag → Release（首次 OIDC）
+  - 2026-12-05 执行 以 `c01b2be` 推送 main，CI `47369708877` 全绿（Quality 8m21s、Security 32s）；tag `v0.15.0` → `c01b2be`；Release `47371344967` 全绿（gate-ci → create-release → release 与 windows-installer → verify-release，含「Upgrade npm CLI for Trusted Publishing」）。GitHub Release 正式版（draft=false / prerelease=false，2026-12-04T16:02:13Z）：Windows setup 10,857,864 B（SHA256 `25C5BC34D41DDE533BE17087E0EB5855983C920FCB44E6DFF5DC6A462C18A4B8`）、Linux tar.gz 11,989,763 B（SHA256 `AEF159F9AE68B406FCDBFB9F30F09A41EC22F52B19A2B538FC341A5C57056A2F`），下载重算一致；npm 五包 `latest=0.15.0`，主包带 provenance
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
