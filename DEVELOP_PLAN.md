@@ -757,6 +757,48 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-05 执行 `AliasDialog` 在 `</form>` 后渲染 `{guard.dialog}`（一行，与 ChannelForm 等弹窗一致）
   - 2026-12-05 验证 `modelAliases.test.tsx` 新增用例：无改动取消直接关闭；选渠道变脏后点取消 → 出现「放弃未保存的更改」alertdialog，「取消」留在弹窗、「放弃」关闭。修复前该用例失败（`Unable to find role="alertdialog"`，与用户现象一致），修复后 4/4 通过；vitest 40 文件 166 用例、lint / tsc / prettier / `make build` 通过，`web/dist` 重建。状态 → done
 
+#### T185: 管理员密码 bcrypt 测试开销（P2，CI 质量，v0.15.1）
+
+- 目标：`internal/admin` 在 CI `-race` 下耗时 261.6s（Quality 总 8m21s 的一半以上，用户追问「CI 是卡住了吗」）。根因：bcrypt 默认开销 cost=10，69 个用例几乎每个都走 `newEnv → EnsureAdmin`（哈希）+ `readyLogin → changePassword`（比对 + 哈希）+ `login`（比对）约 4 次，CPU 85% 落在 blowfish；`-race` 对这类密集内存访问放大 10 倍以上（本地非 race 18.6s）。生产路径无问题
+- 验收标准：
+  1. 管理员密码哈希统一走 `store.HashAdminPassword`（首启创建 / 首启向导创建 / 改密三处共用，消除三份重复的 `GenerateFromPassword + DefaultCost`），开销取包级变量，**生产默认值仍为 `bcrypt.DefaultCost`**
+  2. 提供 `store.SetBcryptCostForTest(cost) func()`；`internal/admin` 测试 `TestMain` 设为 `bcrypt.MinCost`
+  3. 本地 `go test -count=1 ./internal/admin/` 由 18.6s 明显下降；CI Quality「Test backend with race detector」由约 6 分钟降到 2–3 分钟量级（以 CI 日志为证）
+  4. `go test -p 1 ./...`、vet、staticcheck、govulncheck 通过
+- 边界：不改生产默认开销、密码策略与认证流程；其它包 bcrypt 调用很少（store 自身 4 次）不处理
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户指令「把该修复都修复，未完成的计划开发完一起发」；与 T184、T186 合并发 v0.15.1
+
+#### T186: T177 / T178 审计遗留 P3 收口（P3，v0.15.1）
+
+- 目标：两次审计（别名链路 T177、安装器 / 自更新 T178）留下的 P3 项按「该修的修、不该改行为的写进文档」逐项收口，不再挂账
+- 范围与处置：
+  1. 首启迁移跳过非法别名名时**无任何日志**（T177）→ `MigrateModelAliases` 记 Warn（别名 + 原因）并补测试
+  2. `model_alias_bindings.upstream_model` / `request_logs.upstream_model` 声明 `size:100` 而校验允许 200（T177）→ 改为 `size:200`。实测当前 SQLite 驱动对 string 一律建 `text` 列（不含长度），改动不触发表重建，只是让声明与校验一致
+  3. 别名命中但按请求协议过滤后无候选 → **不改行为**，FAQ 明示：回落渠道同名模型，渠道也没有则 503
+  4. 应用内更新后安装向导被取消则不重启（T178）→ **不改行为**，FAQ 明示从开始菜单重新启动即可
+  5. 别名测试只探渠道可用性、不验上游模型在目录中 → **不改**（UI 已如实提示；验证模型需发真实请求，属新功能）
+  6. 概览「模型数」只数渠道模型 → **不改**（口径即渠道模型并集；并入别名需概览额外拉取别名表，属产品决策）
+  7. Windows 安装包未签名（RISK #9，需购买证书）/ Linux 原位替换无自动回滚 → 保持，见 T178 结论
+- 验收标准：1、2 有测试；FAQ 新增两条；gofmt / vet / `go test -p 1 ./...` 通过
+- 边界：不改路由 / 调度 / 安装器行为；不购买证书
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 同上指令；与 T184、T185 合并发 v0.15.1
+
+#### T187: 发布 v0.15.1（P1，T184–T186，PATCH）
+
+- 目标：发布 v0.15.1，交付别名弹窗变脏后无法关闭的修复（T184）、CI bcrypt 测试耗时优化（T185）、审计 P3 收口（T186）
+- 验收标准：CHANGELOG `## v0.15.1` 与 tag 对应；openapi 0.15.1；RISK 复查日期更新；本地门禁全过；CI 全绿后打 tag；Release 全绿（gate-ci 复用 → create-release → release / windows-installer → verify-release）；资产 SHA256 一致；npm 五包 `latest=0.15.1`
+- 边界：不含 T176v / T74v / T49v / T52v / T48（均需用户或外部环境）；清单第 4 节「真实升级 / 全新安装」需用户在 8787 执行
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户指令：全部完成后一起发；T184 已在 main 但未随 v0.15.0 发布
+
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`
