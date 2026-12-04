@@ -4,7 +4,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { GitMerge, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { useChannels, useDeleteModelAlias, useModelAliases, useSaveModelAlias, useTestModelAlias } from '../api/hooks'
-import type { ModelAlias, ModelAliasBinding } from '../api/types'
+import type { Channel, ModelAlias, ModelAliasBinding } from '../api/types'
 import {
   Alert,
   Button,
@@ -26,6 +26,7 @@ import { notify } from '../components/Toaster'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
+import { upstreamModelOptions, withCurrentUpstream } from '../lib/modelSelection'
 import { useUnsavedGuard } from '../lib/useUnsavedGuard'
 
 /** 模型别名页（T158）：左栏别名列表，右栏选中别名的绑定表格与逐绑定连通性测试。 */
@@ -275,11 +276,19 @@ function AliasDialog({ alias, onClose }: { alias: ModelAlias | null; onClose: ()
                 <Controller
                   control={control}
                   name={`bindings.${index}.channel_id`}
-                  render={({ field }) => (
+                  render={() => (
                     <Field label={t('aliases.binding.channel')}>
                       <Select
                         value={binding.channel_id ? String(binding.channel_id) : ''}
-                        onValueChange={(value) => field.onChange(Number(value))}
+                        onValueChange={(value) => {
+                          const id = Number(value)
+                          // 切换渠道后模型列表随之变化：原上游模型不在新渠道列表中时清空，避免把旧渠道的模型误绑到新渠道。
+                          // channel_id 与 upstream_model 必须一次写回：分两次 setValue 会用渲染前的快照互相覆盖。
+                          const next = channelItems.find((ch) => ch.id === id)
+                          const options = next ? upstreamModelOptions(next.models, next.model_mapping) : []
+                          const keep = options.length === 0 || options.some((option) => option.value === binding.upstream_model)
+                          updateBinding(index, { channel_id: id, upstream_model: keep ? binding.upstream_model : '' })
+                        }}
                         placeholder={t('aliases.form.selectChannel')}
                         options={channelItems.filter((ch) => ch.enabled).map((ch) => ({ value: String(ch.id), label: ch.name }))}
                         className="w-full"
@@ -287,14 +296,12 @@ function AliasDialog({ alias, onClose }: { alias: ModelAlias | null; onClose: ()
                     </Field>
                   )}
                 />
-                <Field label={t('aliases.binding.upstream')}>
-                  <Input
-                    value={binding.upstream_model}
-                    onChange={(e) => updateBinding(index, { upstream_model: e.target.value })}
-                    placeholder="vendor-a/gpt-4o"
-                    className="font-mono text-xs"
-                  />
-                </Field>
+                <UpstreamModelField
+                  channel={channelItems.find((ch) => ch.id === binding.channel_id)}
+                  noChannel={binding.channel_id === 0}
+                  value={binding.upstream_model}
+                  onChange={(next) => updateBinding(index, { upstream_model: next })}
+                />
                 <Field label={t('aliases.binding.priority')}>
                   <Input
                     type="number"
@@ -343,5 +350,48 @@ function AliasDialog({ alias, onClose }: { alias: ModelAlias | null; onClose: ()
         </div>
       </form>
     </Dialog>
+  )
+}
+
+/**
+ * 绑定行的上游模型：选定渠道后从该渠道已保存的模型列表挑选（按 model_mapping 换算为上游名）；
+ * 渠道未保存模型或已不存在时退化为手填；未选渠道时不可编辑。
+ */
+function UpstreamModelField({
+  channel,
+  noChannel,
+  value,
+  onChange,
+}: {
+  channel: Channel | undefined
+  noChannel: boolean
+  value: string
+  onChange: (next: string) => void
+}) {
+  if (noChannel) {
+    return (
+      <Field label={t('aliases.binding.upstream')}>
+        <Input value="" disabled placeholder={t('aliases.form.selectChannelFirst')} className="font-mono text-xs" />
+      </Field>
+    )
+  }
+  const options = channel ? upstreamModelOptions(channel.models, channel.model_mapping) : []
+  if (options.length === 0) {
+    return (
+      <Field label={t('aliases.binding.upstream')} hint={channel ? t('aliases.binding.upstreamManualHint') : undefined}>
+        <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="vendor-a/gpt-4o" className="font-mono text-xs" />
+      </Field>
+    )
+  }
+  return (
+    <Field label={t('aliases.binding.upstream')} hint={t('aliases.binding.upstreamPickHint')}>
+      <Select
+        value={value}
+        onValueChange={onChange}
+        placeholder={t('aliases.form.selectUpstream')}
+        options={withCurrentUpstream(options, value, (model) => tf('aliases.binding.notInChannel', { model }))}
+        className="w-full font-mono text-xs"
+      />
+    </Field>
   )
 }

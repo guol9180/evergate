@@ -160,8 +160,14 @@ export function Select({
   'aria-invalid'?: boolean
 }) {
   const compact = size === 'sm'
+  // 「全部」筛选项以 value='' 显式存在时空值要映射到哨兵项；否则保留空值，让 Radix 显示 placeholder 而不是空白
+  const hasEmptyOption = options.some((option) => option.value === '')
   return (
-    <SelectPrimitive.Root value={toInternal(value)} onValueChange={(next) => onValueChange(fromInternal(next))} disabled={disabled}>
+    <SelectPrimitive.Root
+      value={value === '' && hasEmptyOption ? toInternal(value) : value}
+      onValueChange={(next) => onValueChange(fromInternal(next))}
+      disabled={disabled}
+    >
       <SelectPrimitive.Trigger
         id={id}
         disabled={disabled}
