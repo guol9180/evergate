@@ -114,12 +114,22 @@ begin
   end;
 end;
 
+// 文件存在才复制；返回主库是否复制成功（不存在的 WAL / SHM 不算失败）
+function CopyIfExists(Src, DstDir: String): Boolean;
+begin
+  Result := True;
+  if FileExists(Src) then
+    Result := FileCopy(Src, AddBackslash(DstDir) + ExtractFileName(Src), False);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  DeleteUserData: Boolean;
+  DeleteUserData, BackupFirst, BackupFailed: Boolean;
+  BackupDir, Stamp: String;
 begin
   if CurUninstallStep = usPostUninstall then
   begin
+    // 此时 CloseApplications 已关闭托盘进程，数据库处于静止状态；要备份也只在这里复制才是可靠快照
     DeleteUserData := False;
     if not UninstallSilent then
       DeleteUserData := MsgBox(
@@ -130,8 +140,47 @@ begin
         mbConfirmation, MB_YESNO) = IDYES;
     if DeleteUserData then
     begin
-      DeleteFile(ConfigPath);
-      DelTree(DataDir, True, True, True);
+      // 升级前的自动备份也在数据目录里，会一并删除：删除前给一次备份到数据目录之外的机会
+      BackupFirst := False;
+      if not UninstallSilent then
+        BackupFirst := MsgBox(
+          '删除前是否先把数据库和配置备份到桌面？' + #13#10#13#10 +
+          '备份将保存到：' + ExpandConstant('{userdesktop}') + '\EverGate-backup\<时间>\' + #13#10#13#10 +
+          '备份里的上游 key 仍是 master_key 加密的密文，恢复到其他机器需要同一份配置文件（evergate.yml）。',
+          mbConfirmation, MB_YESNO) = IDYES;
+      BackupFailed := False;
+      if BackupFirst then
+      begin
+        Stamp := GetDateTimeString('yyyy-mm-dd_hh-nn', '-', ':');
+        BackupDir := ExpandConstant('{userdesktop}') + '\EverGate-backup\' + Stamp;
+        if ForceDirectories(BackupDir) then
+        begin
+          // WAL / SHM 在非正常退出时会残留，连同主库一起复制才是一致快照
+          if not CopyIfExists(DataDir + '\evergate.db', BackupDir) then
+          begin
+            MsgBox('数据库备份失败，数据未删除：' + #13#10 + BackupDir, mbError, MB_OK);
+            BackupFailed := True;
+          end
+          else
+          begin
+            CopyIfExists(DataDir + '\evergate.db-wal', BackupDir);
+            CopyIfExists(DataDir + '\evergate.db-shm', BackupDir);
+            CopyIfExists(ConfigPath, BackupDir);
+            MsgBox('已备份到：' + #13#10 + BackupDir, mbInformation, MB_OK);
+          end;
+        end
+        else
+        begin
+          MsgBox('无法创建备份目录，数据未删除：' + #13#10 + BackupDir, mbError, MB_OK);
+          BackupFailed := True;
+        end;
+      end;
+      // 备份失败就不删：宁可留下数据目录，也不能让用户以为有备份
+      if not BackupFailed then
+      begin
+        DeleteFile(ConfigPath);
+        DelTree(DataDir, True, True, True);
+      end;
     end;
   end;
 end;
