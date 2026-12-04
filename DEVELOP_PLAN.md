@@ -617,9 +617,51 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：按链路环节逐项记录「设计意图 / 代码实现 / 测试覆盖 / 发现」；发现按 P0（数据错误或请求失败）/ P1（功能缺口）/ P2（体验）/ P3（文档）分级并附复现方式；修复另建卡，经用户确认后实施
 - 边界：只审计与记录，不在本卡改代码；不扩大到 `model_fallbacks`（与别名正交）
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：done
 - 进度：
   - 2026-12-04 计划 用户要求核查渠道别名整条链路是否完整可用；在 T174–T176 之后执行
+  - 2026-12-04 审计 · 环节与结论（代码事实 / 测试覆盖）：
+  -   - 存储：`model_aliases`（name 唯一）+ `model_alias_bindings`（alias_id / channel_id / upstream_model 三元唯一）；`channel_id` 无外键，删渠道不级联。✅ `store/model_alias_test.go` 迁移与命名校验
+  -   - 首启迁移 `MigrateModelAliases`：`model_mapping` 中「上游名 ≠ 对外名」按对外名归并，`FirstOrCreate` 幂等，`alias_migrated` 标记后不再执行；别名名非法（含 `:` / 空白）时**静默跳过且无日志**（P3）
+  -   - 管理 API：创建 / 更新 / 删除 / 逐绑定测试；校验「渠道存在且**启用**、上游名非空 ≤200、三元不重复、绑定 ≤32」；更新为全量替换绑定。✅ `TestModelAliasCRUDAndValidation`、`TestConfigExportImportModelAliases`
+  -   - 路由：`resolveAliasCandidates` 按请求协议过滤绑定 → `RouteAlias` 按 priority / weight 排序 → breaker 按 (渠道, 上游名) 剔除；别名优先于同名渠道模型；未命中回落 `channel.Models`。✅ relay 6 例（熔断切换 / 同名优先 / 目录与白名单 / 日志三字段 / 请求级渠道覆盖 / 协议过滤）
+  -   - `/v1/models`：启用别名（有对应协议绑定）在前 + 渠道同名模型去重；按令牌白名单过滤。✅
+  -   - 日志 / 用量：`model` = 别名、`upstream_model` = 绑定上游名，`usage_daily` 按别名聚合。✅
+  -   - 配置导入导出 v2：绑定按渠道名导出、导入时重新解析；**悬空绑定导出时跳过**（P3：只剩悬空绑定的别名会导出为空绑定，再导入被「至少一个绑定」拒绝）
+  -   - UI：别名页 CRUD / 测试 / 绑定按渠道模型挑选（T171）；渠道表单对同名映射标灰。✅ UI 3 例（T171）
+  - 2026-12-04 发现 · 分级：
+  -   - **P1 调试台无法选择别名**：`Playground.tsx` 模型候选 = 启用渠道 `models` 并集，别名（不与渠道模型同名时）不出现在下拉里；后端 dispatch 其实能路由别名。修复：候选并入启用别名（按当前协议可路由）+ UI 用例
+  -   - **P2 令牌模型目录不含别名**：`GET /admin/api/model-catalog` 只返回渠道 Models 并集，令牌白名单选择器看不到别名（只能手填）；与「别名名按别名授权」的设计和下游 `/v1/models` 不一致。修复：目录并入启用别名并标注绑定渠道 / 上游名
+  -   - **P2 删渠道留下悬空绑定，且该别名无法再保存**：`deleteChannel` 不清理绑定；列表标「渠道已删除」但 `normalizeModelAlias` 对不存在的渠道直接 400——用户必须手动移除悬空行才能改启用 / 改名。同理绑定到**已停用**渠道的别名也保存不了（校验要求启用）。修复：删渠道时级联删绑定（或保存时自动剔除悬空绑定）；对未变更的停用渠道绑定放行
+  -   - **P3 别名命中但协议过滤后无候选时静默回落同名渠道模型**：如别名只绑 Messages 渠道，Chat 请求会落到渠道里同名模型或 503。与「未命中回落」写法一致但不是「未命中」；建议文档明示，不改行为
+  -   - **P3 别名测试只探测渠道可用性**，不校验上游模型在渠道目录中存在（UI 已如实提示）；可增强为目录可拉取时顺带校验
+  -   - **P3 其它**：迁移跳过非法名无日志；概览「模型数」只数渠道模型不含别名；`model_alias_bindings.upstream_model` / `request_logs.upstream_model` 列宽 100 但校验允许 200（SQLite 不强制，仅声明不一致）
+  - 2026-12-04 结论：核心链路（创建 → 路由 → 切换 → 目录 → 日志 → 导入导出）完整且有测试；**业务闭环的缺口在「别名的可达性」**——调试台与令牌目录两处看不到别名（P1 / P2），以及删 / 停渠道后的绑定维护（P2）。修复另建卡，待用户确认。状态 → done
+
+#### T178: 安装器 / 自更新 / 重启设计审查（P1，用户要求，只审查不改动）
+
+- 目标：核验 Windows 安装器（`installer/evergate.iss`）、应用内自更新链路（`internal/update` / `internal/selfupdate` / `cmd/evergate/serve.go` 的重启）与托盘重启设计是否有可优化之处：升级 / 卸载的数据安全、更新失败回退、重启时序（优雅停机、单实例互斥、自启动项、WAL 一致性）、边界场景（更新期间正在流式请求、更新包校验失败、重启失败）
+- 验收标准：按「安装器 → 更新检查 / 下载 / 校验 → 替换 / 重启 → 启动恢复」逐环节记录「设计意图 / 代码实现 / 测试覆盖 / 发现」，发现按 P0–P3 分级并附复现方式；优化建议另建卡，经用户确认后实施
+- 边界：只审查与记录，不在本卡改代码；不评估 macOS 安装器（T48 deferred）；不重新审查 npm 发布链路（T173 已收口）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 用户要求在 T177 之后执行
+  - 2026-12-04 审计 · 环节与结论（代码事实）：
+  -   - 安装器 `installer/evergate.iss`：按用户安装（`PrivilegesRequired=lowest`）、固定 `{localappdata}\Programs\EverGate`（`DisableDirPage`，`UsePreviousAppDir=no`）、数据与配置在独立的 `{localappdata}\EverGate`；`AppId` 固定、`UsePreviousTasks=yes` 保留自启动任务；`CloseApplications=yes` / `RestartApplications=no`；升级检测 `IsUpgrade` 给出说明页；`[Run]` 安装后 `nowait postinstall` 启动程序；卸载默认保留数据，T176 增加备份选项。✅ 设计合理，数据与程序分离是升级安全的根基
+  -   - 更新检查 `internal/update`：npm dist-tags（npmmirror → 官方）→ GitHub API → Atom 三级兜底，限流与超时预算明确，开发态版本不参与比较。✅ T54 / T55 已加固
+  -   - 下载与校验 `internal/selfupdate`：npm 链校验 registry 元数据 sha512，GitHub 链校验 checksums.txt SHA256；Windows 在 `EVERGATE_REQUIRE_AUTHENTICODE=true` 时校验签名（默认不校验，安装器未签名——RISK #9）；macOS 校验公证与签名。Linux 原位替换：同目录改名交换 + `.bak` 备份 + 启动时 `CleanupBackups` 保留 1 份并清理 `.new-*` 残留。✅
+  -   - 重启时序 `cmd/evergate/serve.go`：自更新 / 托盘重启 / 托盘退出 / 信号 / HTTP 错误五路停止源 → 30s 优雅排空 → 释放单实例互斥 → `Spawn` 新进程；`UpdateDialog` 轮询到 `current_version == target` 后刷新，45s 未回来提示超时。✅ T50v / T147v / T149v / T160v 真实升级多次验收
+  -   - 启动恢复：`MigrateWithBackup` 迁移前备份、`.restore-pending` 恢复、`CleanupBackups`。✅
+  - 2026-12-04 发现 · 分级：
+  -   - **P2 托盘窗口收到 WM_CLOSE 只销毁图标、进程不退出**：`desktop_windows.go` 的 `trayWindowProc` 对 `wmClose` 仅 `DestroyWindow`，不调用 `trayActions.Exit`。触发场景：应用运行中手动运行安装器 / 卸载（Inno `CloseApplications` → Restart Manager 发 WM_CLOSE）——托盘图标消失但进程继续占用 8787 与 exe；用户若在安装器里选择中止，EverGate 变成无图标的孤儿进程，再装的新实例会被单实例互斥挡回去只打开旧版管理台。应用内自更新不受影响（先优雅退出再启动安装器）。修复：`wmClose` 同时触发优雅退出（`StopTray` 走同一路径时 `sync.Once` 幂等，无副作用）
+  -   - **P2 排空后 `Spawn` 失败没有兜底**：`serve.go` 中 `shutdownServer` 与 `releaseInstance` 之后才 `Spawn`，失败只记日志——用户看到应用消失、无安装器、无提示。修复：失败时 `desktop.ShowError` 给出安装包路径，并尝试重新拉起当前（旧）可执行文件
+  -   - **P2 自更新临时安装包从不清理**：`installArtifact` 把 setup.exe 写到 `%TEMP%\evergate-update-*.exe`，进程随后退出，无任何清理逻辑，每次更新残留约 10MB。修复：启动时删除 `%TEMP%` 下超过 1 天的 `evergate-update-*`（留宽限避免删掉仍在运行的安装器）
+  -   - **P3 应用内更新后安装向导被取消**：应用已退出，向导取消则不会重新启动（向导有「立即启动」复选框，默认勾选）。可考虑 `/SILENT` 静默升级，但会失去向导里的自启动等选项，暂保持现状并文档化
+  -   - **P3 Windows 安装包未签名**：校验只有 SHA256（与资产同源，防损坏不防篡改）；购买代码签名证书后把 `EVERGATE_REQUIRE_AUTHENTICODE` 默认改为 true（RISK #9）
+  -   - **P3 Linux 原位替换无自动回滚**：新版本启动失败时只弹「启动失败」，`.bak` 保留供手工回滚（回滚文档已有）
+  - 2026-12-04 结论：主链路（检查 → 下载校验 → 替换 / 安装器 → 优雅退出 → 重启 → 迁移恢复）设计完整且经多次真实升级验收；缺口集中在**异常路径的用户可见性**——托盘 WM_CLOSE 孤儿进程、重启失败无兜底、临时包残留（三项均 P2，合计约 1 天）。优化另建卡，待用户确认。状态 → done
+
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`
