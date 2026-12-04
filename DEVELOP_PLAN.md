@@ -500,6 +500,36 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-04 执行 CI `47271171091` 全绿（Quality 8m9s、Security 33s、macOS cgo skipped）；tag `v0.13.0` → `161480a`；Release `47272282757` 全绿：gate-ci → create-release → release 与 windows-installer 并行 → verify-release 2m20s（quality 复用 main CI、macOS-installer 按开关 skipped）。GitHub Release `v0.13.0` 正式版（draft=false / prerelease=false，2026-12-04T05:13:54Z）：Windows setup 10,835,574 B（SHA256 `937F99B9027422CAD830DCC7E821C4FC45DE33BD1AA0021C006B017BBE529609`）、Linux tar.gz 11,982,413 B（SHA256 `F3E7977E51AEB87B5539E9BE19733D142AF1C7BD74CBCF1E8CE06DFE23027D78`）、checksums 207 B；下载重算一致（Windows 安装器首次下载遇 HTTP/2 PROTOCOL_ERROR 流错误致文件不完整，重试后一致）
   - 2026-12-04 验证 npm 五包 `latest=0.13.0`（`@heguoliang/evergate`、`evergate-win32-x64`、`evergate-linux-amd64`、`evergate-darwin-arm64`、`evergate-updates`），npmmirror 主包已同步 0.13.0。发版检查清单第 4 节「真实升级一次 / 全新安装一次」需用户在 8787 环境执行，本会话未做（按用户 2026-12-03 决策不另拆复验卡）；T170 验收 7 的 `make audit-web` 布局审计同样待用户在本机 Chrome 环境执行。RISK #1：本次发版时 `NPM_TOKEN` 仍在有效期，下次发版（≥ 2026-12-13）前必须先轮换或切换 Trusted Publishing。状态 → done
 
+#### T171: 别名绑定按渠道模型列表挑选上游模型（P1，用户需求，v0.14.0）
+
+- 目标：新建 / 编辑别名时，绑定行选定渠道后，「上游模型」直接从该渠道已保存的模型列表中挑选，不再手填；列表项按渠道 `model_mapping` 反查为真实上游名写入绑定
+- 验收标准：
+  1. 绑定行选定渠道后，「上游模型」变为下拉选择，选项 = 该渠道 `models` 经 `model_mapping` 换算后的上游名（多对一按上游名去重；有映射的项显示「对外名 → 上游名」）
+  2. 未选渠道时上游模型不可编辑并提示先选渠道；渠道已删除或未保存模型时退化为手填输入并提示
+  3. 编辑既有别名时，当前 `upstream_model` 不在渠道列表中（手填或渠道模型已变更）仍作为选项保留显示，不被清空
+  4. 切换渠道后，原上游模型不在新渠道列表中时清空，避免把旧渠道的模型误绑到新渠道
+  5. 提交载荷不变（`upstream_model` 为上游名）；后端无改动、不新增 API
+  6. 测试：选项换算 / 去重 / 保留当前值的纯函数单测；UI 用例覆盖选定渠道后下拉出现并提交映射后的上游名、无模型渠道退化手填、切换渠道清空；lint / tsc / vitest / prettier / build 通过并重建 `web/dist`
+- 边界：不做从上游拉取目录（沿用渠道已保存列表）；不改渠道模型列表含义；不改连通性测试
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 由用户需求建卡：选择了渠道后右侧上游模型直接挑选渠道中保存的支持模型列表，完成后随 T172 发版
+  - 2026-12-04 执行 `web/src/lib/modelSelection.ts` 新增 `upstreamModelOptions`（渠道 `models` 按 `model_mapping` 反查为上游名，多对一按上游名去重，有映射的项标签「对外名 → 上游名」）与 `withCurrentUpstream`（当前上游名不在列表中时追加为「{model}（不在渠道列表中）」选项）；`ModelAliases.tsx` 绑定行的上游模型改为 `UpstreamModelField`：未选渠道 → 禁用输入并提示先选渠道；渠道有模型 → 下拉挑选；渠道已删除或未保存模型 → 手填并提示。渠道下拉 `onValueChange` 一次写回 `channel_id` 与 `upstream_model`（分两次 `setValue` 会用渲染前快照互相覆盖）：原上游模型在新渠道列表中则保留，否则清空
+  - 2026-12-04 执行 共享 `Select` 修正：此前空值一律映射为「全部」哨兵，没有「全部」项的下拉（含 T158 别名页的渠道下拉）placeholder 显示为空白；现仅当 options 显式含 `value: ''` 项时才用哨兵，否则保留空值让 Radix 显示 placeholder。既有 10 处带「全部」项的筛选下拉行为不变
+  - 2026-12-04 验证 单测 `tests/modelSelection.test.ts` 新增 4 例（映射换算 / 多对一去重与空白跳过 / null 处理 / 保留当前值）；UI `tests/ui/modelAliases.test.tsx` 3 例（未选渠道禁用 → 选定渠道后下拉出现 `gpt-4o → openai/gpt-4o` → 保存载荷 `upstream_model=openai/gpt-4o`；无模型渠道退化手填并提交手填值；切换渠道时在新列表中保留、不在则清空为 placeholder）。`npm run format:check`、lint、`tsc -b`、vitest 38 文件 159 用例、`vite build` 通过，`web/dist` 重建；Go 侧无改动，`gofmt -l` 空、`go vet`、`go test -p 1 ./...`、relay 85.8% / scheduler 93.5%、staticcheck 清零、govulncheck 0 可达、`make build` / `make build-all`、`node --test scripts/*.test.mjs` 10 例均通过。状态 → done
+
+#### T172: 发布 v0.14.0（P1，T171，MINOR）
+
+- 目标：发布 v0.14.0，交付别名绑定按渠道模型列表挑选上游模型（T171）。新增功能 → MINOR
+- 验收标准：CHANGELOG `## v0.14.0` 与 tag 对应；openapi 0.14.0；CI 全绿后打 tag；Release 全绿；npm 五包 `latest=0.14.0`；资产 SHA256 一致
+- 边界：不含 T74v / T49v / T52v / T48；不发布 macOS 安装器
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-04 计划 T171 完成并过门禁后发版
+  - 2026-12-04 执行 CHANGELOG 新增 `## v0.14.0`（T171 与下拉 placeholder 修正）；`docs/agents/openapi.yaml` 版本 0.14.0（无 API 变更）。本地门禁已全部通过（见 T171 验证行）。待执行：提交 → 推送 main → CI 绿 → 打 tag
+
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`
