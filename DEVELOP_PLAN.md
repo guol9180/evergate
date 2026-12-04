@@ -542,13 +542,14 @@ P0 功能完成定义（1–10 全部通过）：
   4. 首次 OIDC 发版：Release 日志出现 `--provenance`、不再写 `.npmrc`；五个包的 Trusted Publisher 状态从 Pending validation 变为已验证（截止 2026-12-06 13:52–13:56 UTC）；npm 包页出现 provenance 标记
 - 边界：不改发布产物与版本规则；不启用 staged publishing（发版全自动，staged 需人工批准且 verify-release 会失败）；首次 OIDC 发版验证通过前不删除 token
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-04 计划 用户 2026-12-04 要求处理 npm 配置：RISK #1 的 `NPM_TOKEN` 12-13 过期，且 npm 横幅提示绕过 2FA 的 token 2027-01 起不能再直接发布；选定 Trusted Publishing（npm 官方要求 npm CLI ≥ 11.5.1、Node ≥ 22.14；`release.yml` 用 setup-node 的 Node 22 自带 npm 10.9.x，需先补升级步骤再开变量）
   - 2026-12-04 执行 npm 侧：经内置浏览器为五个包逐个创建 Trusted Publisher 连接（GitHub Actions，`guol9180/evergate`，`release.yml`，Label `evergate-release`，勾选 Allow npm publish + Allow npm dist-tag），每包一次安全密钥 2FA 由用户完成；复核五包权限一致，状态 Pending validation，需在 2026-12-06 13:52–13:56 UTC 前发布一次
   - 2026-12-04 执行 仓库侧：新增 `scripts/ensure-npm-cli.mjs`（升级到 npm 11 并按官方门槛 ≥ 11.5.1 校验）与单测；`release.yml` 的 `release` / `verify-release` 两个发布 job 在 OIDC 模式下先执行该脚本，token 模式不升级、行为不变。actionlint 无输出、`node --test scripts/*.test.mjs` 5 文件通过；以 `bd30088` 推送 main，CI `47349247738` 全绿（Quality 8m20s、Security 46s）；随后 `gh variable set NPM_TRUSTED_PUBLISHING=true`（2026-12-04T14:08:24Z），`NPM_TOKEN` 保留作回退
   - 2026-12-04 待验证 验收 4 需要一次真实 OIDC 发版：必须在 **2026-12-06 13:52–13:56 UTC** 前发版（npm 侧连接创建后 48 小时时限，逾期失效需删除重建）。发版后核对 Release 日志 `--provenance` / 无 `.npmrc`、五包 Trusted Publisher 状态变为已验证、npm 包页 provenance 标记，再删除 `NPM_TOKEN` 并关闭本卡
   - 2026-12-05 验收 4 验证 首次 OIDC 发版随 v0.15.0 完成：Release `47371344967` 全绿，release job 日志 `npm CLI 11.21.3`（升级步骤生效）、`PROVENANCE_FLAG="--provenance"`、未执行写 `.npmrc` 分支；五包 `latest=0.15.0`；主包 registry 元数据带 SLSA v1 provenance 证明（`dist.attestations.provenance.predicateType = https://slsa.dev/provenance/v1`）。npm 站点上五个连接的「Pending validation → 已验证」状态待用户完成安全密钥验证后读取确认，确认后删除 `NPM_TOKEN`
+  - 2026-12-05 验证 npm 站点五个 Trusted Publisher 连接均显示 `Status: Valid`（evergate-updates / win32-x64 / 主包 / linux-amd64 / darwin-arm64，逐页读取；每包侧栏出现 provenance 标记）。随后 `gh secret delete NPM_TOKEN`，仓库只剩 `NPM_TRUSTED_PUBLISHING=true`。状态 → done
 
 #### T174: 日志错误码文案补全（P1，规范合规修复，v0.15.0）
 
@@ -734,11 +735,27 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.15.0` 与 tag 对应；openapi 0.15.0；CI 全绿后打 tag；Release 全绿且发布日志出现 `--provenance`、不写 `.npmrc`；五包 Trusted Publisher 状态由 Pending validation 变为已验证；npm 五包 `latest=0.15.0`；资产 SHA256 一致；验证后删除 `NPM_TOKEN`
 - 边界：不含 T74v / T49v / T52v / T48 / T176v；不发布 macOS 安装器
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-04 计划 用户 2026-12-04 决策：T179–T182 全部完成后发版
   - 2026-12-04 执行 CHANGELOG 新增 `## v0.15.0`（T174–T176、T179–T182 与发布链路切换）；openapi 版本 0.15.0（目录接口新增 `protocols` / `enabled` 字段，向后兼容）。本地门禁：gofmt / vet / `go test -p 1 ./...`、relay 85.8% / scheduler 93.6%、staticcheck 清零、govulncheck 0、scripts 11 例、web lint / tsc / prettier / vitest 40 文件 165 用例、`make build` 与 `make build-all`。待执行：提交 → 推送 main → CI → tag → Release（首次 OIDC）
   - 2026-12-05 执行 以 `c01b2be` 推送 main，CI `47369708877` 全绿（Quality 8m21s、Security 32s）；tag `v0.15.0` → `c01b2be`；Release `47371344967` 全绿（gate-ci → create-release → release 与 windows-installer → verify-release，含「Upgrade npm CLI for Trusted Publishing」）。GitHub Release 正式版（draft=false / prerelease=false，2026-12-04T16:02:13Z）：Windows setup 10,857,864 B（SHA256 `25C5BC34D41DDE533BE17087E0EB5855983C920FCB44E6DFF5DC6A462C18A4B8`）、Linux tar.gz 11,989,763 B（SHA256 `AEF159F9AE68B406FCDBFB9F30F09A41EC22F52B19A2B538FC341A5C57056A2F`），下载重算一致；npm 五包 `latest=0.15.0`，主包带 provenance
+  - 2026-12-05 验证 npm 五包 Trusted Publisher 状态 Valid（见 T173），`NPM_TOKEN` 已删除；发版检查清单第 4 节「真实升级一次 / 全新安装一次」需用户在 8787 环境执行，本会话未做。状态 → done
+
+#### T184: 别名弹窗变脏后无法关闭（P1，用户报告，v0.15.1）
+
+- 目标：新建 / 编辑别名时，表单一旦有改动（如选了渠道），点「取消」、Esc、遮罩都关不掉——`AliasDialog` 用了 `useUnsavedGuard` 但从未渲染 `{guard.dialog}`，关闭动作进入「等待确认」却没有任何确认框出现
+- 验收标准：
+  1. `AliasDialog` 渲染 `guard.dialog`：有未保存改动时关闭先弹「放弃未保存的更改？」确认框，放弃后关闭、取消留在弹窗；无改动时直接关闭
+  2. UI 用例覆盖：改动后点取消出现确认框并放弃关闭；无改动直接关闭
+  3. lint / tsc / vitest / prettier / build 通过，重建 `web/dist`
+- 边界：不改守卫语义；不动其它弹窗（ChannelForm 等已正确渲染 `guard.dialog`）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-05 定位 根因：`ModelAliases.tsx` 的 `AliasDialog` 缺 `{guard.dialog}`（T158 引入，v0.13.0 起存在）
+  - 2026-12-05 执行 `AliasDialog` 在 `</form>` 后渲染 `{guard.dialog}`（一行，与 ChannelForm 等弹窗一致）
+  - 2026-12-05 验证 `modelAliases.test.tsx` 新增用例：无改动取消直接关闭；选渠道变脏后点取消 → 出现「放弃未保存的更改」alertdialog，「取消」留在弹窗、「放弃」关闭。修复前该用例失败（`Unable to find role="alertdialog"`，与用户现象一致），修复后 4/4 通过；vitest 40 文件 166 用例、lint / tsc / prettier / `make build` 通过，`web/dist` 重建。状态 → done
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
