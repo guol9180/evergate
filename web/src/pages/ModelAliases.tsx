@@ -3,13 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { GitMerge, Pencil, Play, Plus, Trash2 } from 'lucide-react'
-import {
-  useChannels,
-  useDeleteModelAlias,
-  useModelAliases,
-  useSaveModelAlias,
-  useTestModelAlias,
-} from '../api/hooks'
+import { useChannels, useDeleteModelAlias, useModelAliases, useSaveModelAlias, useTestModelAlias } from '../api/hooks'
 import type { ModelAlias, ModelAliasBinding } from '../api/types'
 import {
   Alert,
@@ -73,11 +67,7 @@ export default function ModelAliases() {
         <LoadError error={aliases.error} onRetry={() => aliases.refetch()} />
       ) : items.length === 0 ? (
         <Card>
-          <Empty
-            icon={<GitMerge size={20} />}
-            title={t('aliases.emptyTitle')}
-            hint={t('aliases.emptyHint')}
-          />
+          <Empty icon={<GitMerge size={20} />} title={t('aliases.emptyTitle')} hint={t('aliases.emptyHint')} />
         </Card>
       ) : (
         <div className="eg-grid eg-grid-auto-wide">
@@ -100,12 +90,7 @@ export default function ModelAliases() {
             </ul>
           </Card>
           {current && (
-            <AliasDetail
-              key={current.id}
-              alias={current}
-              onEdit={() => setEditing(current)}
-              onDelete={() => setDeleteTarget(current)}
-            />
+            <AliasDetail key={current.id} alias={current} onEdit={() => setEditing(current)} onDelete={() => setDeleteTarget(current)} />
           )}
         </div>
       )}
@@ -124,15 +109,7 @@ export default function ModelAliases() {
   )
 }
 
-function AliasDetail({
-  alias,
-  onEdit,
-  onDelete,
-}: {
-  alias: ModelAlias
-  onEdit: () => void
-  onDelete: () => void
-}) {
+function AliasDetail({ alias, onEdit, onDelete }: { alias: ModelAlias; onEdit: () => void; onDelete: () => void }) {
   const test = useTestModelAlias()
   const results = test.data?.items ?? []
   const resultFor = (binding: ModelAliasBinding) =>
@@ -142,11 +119,7 @@ function AliasDetail({
       id: 'channel',
       header: t('aliases.binding.channel'),
       cell: (row) =>
-        row.channel_name ? (
-          <span>{row.channel_name}</span>
-        ) : (
-          <StatusBadge tone="danger">{t('aliases.binding.dangling')}</StatusBadge>
-        ),
+        row.channel_name ? <span>{row.channel_name}</span> : <StatusBadge tone="danger">{t('aliases.binding.dangling')}</StatusBadge>,
     },
     {
       id: 'upstream',
@@ -341,7 +314,13 @@ function AliasDialog({ alias, onClose }: { alias: ModelAlias | null; onClose: ()
                 <IconButton
                   danger
                   disabled={bindings.length <= 1}
-                  onClick={() => setValue('bindings', bindings.filter((_, i) => i !== index), { shouldDirty: true })}
+                  onClick={() =>
+                    setValue(
+                      'bindings',
+                      bindings.filter((_, i) => i !== index),
+                      { shouldDirty: true },
+                    )
+                  }
                   label={t('aliases.form.removeBinding')}
                 >
                   <Trash2 size={14} aria-hidden="true" />

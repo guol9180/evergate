@@ -272,8 +272,10 @@ const zhCN = {
   'preset.bigmodel-coding.responses.desc': 'Coding 套餐 Responses 端点 https://open.bigmodel.cn/api/v1，原生透传。',
   'preset.bigmodel-coding.anthropic.desc': 'Coding 套餐 Anthropic 兼容端点 https://open.bigmodel.cn/api/anthropic，网关拼接 /v1/messages。',
   'preset.opencode-go.label': 'OpenCode Go',
-  'preset.opencode-go.desc': 'OpenCode Go 订阅端点：Chat Completions 与 Anthropic Messages 各有独立端点；API key 从 OpenCode Console 获取。',
-  'preset.opencode-go.chat.desc': 'OpenCode Go Chat Completions 端点 /inference/go/openai/v1（模型目录固定在同源 /inference/go/v1/models）。',
+  'preset.opencode-go.desc':
+    'OpenCode Go 订阅端点：Chat Completions 与 Anthropic Messages 各有独立端点；API key 从 OpenCode Console 获取。',
+  'preset.opencode-go.chat.desc':
+    'OpenCode Go Chat Completions 端点 /inference/go/openai/v1（模型目录固定在同源 /inference/go/v1/models）。',
   'preset.opencode-go.anthropic.desc': 'OpenCode Go Anthropic 端点 https://opencode.ai/inference/go/anthropic，网关拼接 /v1/messages。',
   'preset.zai-coding.label': 'Z.ai Coding（国际版）',
   'preset.zai-coding.desc': 'Z.ai Coding 套餐专用地址，三个协议各有独立端点；国际版与国内站账号不互通。',
@@ -282,14 +284,17 @@ const zhCN = {
   'preset.zai-coding.anthropic.desc': 'Z.ai Coding Anthropic 兼容端点 https://api.z.ai/api/anthropic，网关拼接 /v1/messages。',
   'preset.anthropic.label': 'Anthropic 官方（Messages）',
   'preset.anthropic.desc': '官方 Messages 原生端点，网关按 Base URL + /v1/messages 透传。',
-  'preset.anthropic.anthropic.desc': '官方 Messages 端点 https://api.anthropic.com：x-api-key + anthropic-version 鉴权，原生透传 JSON / SSE。',
+  'preset.anthropic.anthropic.desc':
+    '官方 Messages 端点 https://api.anthropic.com：x-api-key + anthropic-version 鉴权，原生透传 JSON / SSE。',
   'preset.gemini.label': 'Google Gemini 官方',
   'preset.gemini.desc': 'Gemini API 原生端点；网关按 Base URL + /v1beta/models/{model} 透传。',
   'preset.gemini.gemini.desc': '官方 Gemini 端点 https://generativelanguage.googleapis.com：x-goog-api-key 鉴权，模型位于 URL 路径。',
   'preset.command-code-goat.label': 'Command Code（GOAT 套餐）',
-  'preset.command-code-goat.desc': 'GOAT 订阅套餐的 Provider API：同一 key 支持 Chat Completions / Responses / Anthropic Messages，按协议分别创建渠道。模型名带厂商前缀，建议保存后从上游拉取。',
+  'preset.command-code-goat.desc':
+    'GOAT 订阅套餐的 Provider API：同一 key 支持 Chat Completions / Responses / Anthropic Messages，按协议分别创建渠道。模型名带厂商前缀，建议保存后从上游拉取。',
   'preset.command-code-goat.chat.desc': 'GOAT Chat Completions 端点：Base URL + /chat/completions。',
-  'preset.command-code-goat.responses.desc': 'GOAT Responses 端点：基础实现且按模型开放；上游拒绝复杂历史项（如 custom_tool_call / local_shell_call）时网关对当前请求改走 Chat 桥接。',
+  'preset.command-code-goat.responses.desc':
+    'GOAT Responses 端点：基础实现且按模型开放；上游拒绝复杂历史项（如 custom_tool_call / local_shell_call）时网关对当前请求改走 Chat 桥接。',
   'preset.command-code-goat.anthropic.desc': 'GOAT Anthropic 端点：Messages 挂在非标准路径 /messages，网关同时携带 x-api-key 与 Bearer。',
   'common.blankPlaceholder': '留空',
   'table.name': '名称',
@@ -363,7 +368,8 @@ const zhCN = {
   'channels.protocol.gemini': 'Gemini',
   'channels.legacy.badge': '历史多协议渠道',
   'channels.legacy.title': '历史多协议渠道',
-  'channels.legacy.desc': '该渠道在「一渠道一协议」之前创建，同时声明了多个协议。保存前请选择一个协议；其他协议请按对应 profile 另行创建独立渠道，确认无误后再删除本渠道。',
+  'channels.legacy.desc':
+    '该渠道在「一渠道一协议」之前创建，同时声明了多个协议。保存前请选择一个协议；其他协议请按对应 profile 另行创建独立渠道，确认无误后再删除本渠道。',
   'channels.legacy.protocol': '保留为哪个协议',
   'channels.form.preset': '供应商预设',
   'channels.form.presetHint': '选择后自动填充 Base URL 与推荐配置，仍可手动调整',

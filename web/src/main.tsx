@@ -63,7 +63,7 @@ const router = createBrowserRouter(
             { path: '/', element: <Dashboard /> },
             { path: '/change-password', element: <ChangePassword /> },
             { path: '/channels', element: <Channels /> },
-        { path: '/aliases', element: <ModelAliases /> },
+            { path: '/aliases', element: <ModelAliases /> },
             { path: '/tokens', element: <Tokens /> },
             { path: '/logs', element: <Logs /> },
             { path: '/playground', element: <Playground /> },

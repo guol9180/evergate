@@ -71,10 +71,14 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     labelKey: 'preset.openai.label',
     profiles: [
       profile('openai', 'chat', 'https://api.openai.com/v1', {
-        type: 'openai', defaultName: 'openai-main', modelsPlaceholder: 'gpt-4o\ngpt-4o-mini',
+        type: 'openai',
+        defaultName: 'openai-main',
+        modelsPlaceholder: 'gpt-4o\ngpt-4o-mini',
       }),
       profile('openai', 'responses', 'https://api.openai.com/v1', {
-        type: 'openai', defaultName: 'openai-responses', modelsPlaceholder: 'gpt-4o\ngpt-4o-mini',
+        type: 'openai',
+        defaultName: 'openai-responses',
+        modelsPlaceholder: 'gpt-4o\ngpt-4o-mini',
       }),
     ],
   },
@@ -83,11 +87,18 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     labelKey: 'preset.deepseek.label',
     profiles: [
       profile('deepseek', 'chat', 'https://api.deepseek.com', {
-        type: 'deepseek', defaultName: 'deepseek-main', modelsPlaceholder: 'deepseek-v4-pro\ndeepseek-flash',
+        type: 'deepseek',
+        defaultName: 'deepseek-main',
+        modelsPlaceholder: 'deepseek-v4-pro\ndeepseek-flash',
       }),
-      profile('deepseek', 'responses', 'https://api.deepseek.com', { type: 'deepseek', modelsPlaceholder: 'deepseek-v4-pro\ndeepseek-flash' }),
+      profile('deepseek', 'responses', 'https://api.deepseek.com', {
+        type: 'deepseek',
+        modelsPlaceholder: 'deepseek-v4-pro\ndeepseek-flash',
+      }),
       profile('deepseek', 'anthropic', 'https://api.deepseek.com', {
-        type: 'deepseek', messagesBaseUrl: 'https://api.deepseek.com/anthropic', modelsPlaceholder: 'deepseek-v4-pro\ndeepseek-flash',
+        type: 'deepseek',
+        messagesBaseUrl: 'https://api.deepseek.com/anthropic',
+        modelsPlaceholder: 'deepseek-v4-pro\ndeepseek-flash',
       }),
     ],
   },
@@ -98,7 +109,8 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
       profile('kimi', 'chat', 'https://api.moonshot.cn/v1', { defaultName: 'kimi-main', modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3' }),
       profile('kimi', 'responses', 'https://api.moonshot.cn/v1', { modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3' }),
       profile('kimi', 'anthropic', 'https://api.moonshot.cn/v1', {
-        messagesBaseUrl: 'https://api.moonshot.cn/anthropic', modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3',
+        messagesBaseUrl: 'https://api.moonshot.cn/anthropic',
+        modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3',
       }),
     ],
   },
@@ -109,7 +121,8 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
       profile('kimi-intl', 'chat', 'https://api.moonshot.ai/v1', { defaultName: 'kimi-intl', modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3' }),
       profile('kimi-intl', 'responses', 'https://api.moonshot.ai/v1', { modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3' }),
       profile('kimi-intl', 'anthropic', 'https://api.moonshot.ai/v1', {
-        messagesBaseUrl: 'https://api.moonshot.ai/anthropic', modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3',
+        messagesBaseUrl: 'https://api.moonshot.ai/anthropic',
+        modelsPlaceholder: 'kimi-k3.1-pro\nkimi-k3',
       }),
     ],
   },
@@ -117,12 +130,17 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     id: 'bigmodel',
     labelKey: 'preset.bigmodel.label',
     profiles: [
-      profile('bigmodel', 'chat', 'https://open.bigmodel.cn/api/paas/v4', { defaultName: 'bigmodel-main', modelsPlaceholder: 'glm-5.4\nglm-5.3-flash' }),
+      profile('bigmodel', 'chat', 'https://open.bigmodel.cn/api/paas/v4', {
+        defaultName: 'bigmodel-main',
+        modelsPlaceholder: 'glm-5.4\nglm-5.3-flash',
+      }),
       profile('bigmodel', 'responses', 'https://open.bigmodel.cn/api/paas/v4', {
-        responsesBaseUrl: 'https://open.bigmodel.cn/api/v1', modelsPlaceholder: 'glm-5.4\nglm-5.3-flash',
+        responsesBaseUrl: 'https://open.bigmodel.cn/api/v1',
+        modelsPlaceholder: 'glm-5.4\nglm-5.3-flash',
       }),
       profile('bigmodel', 'anthropic', 'https://open.bigmodel.cn/api/paas/v4', {
-        messagesBaseUrl: 'https://open.bigmodel.cn/api/anthropic', modelsPlaceholder: 'glm-5.4\nglm-5.3-flash',
+        messagesBaseUrl: 'https://open.bigmodel.cn/api/anthropic',
+        modelsPlaceholder: 'glm-5.4\nglm-5.3-flash',
       }),
     ],
   },
@@ -130,12 +148,17 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     id: 'bigmodel-coding',
     labelKey: 'preset.bigmodel-coding.label',
     profiles: [
-      profile('bigmodel-coding', 'chat', 'https://open.bigmodel.cn/api/coding/paas/v4', { defaultName: 'bigmodel-coding', modelsPlaceholder: 'glm-5.4' }),
+      profile('bigmodel-coding', 'chat', 'https://open.bigmodel.cn/api/coding/paas/v4', {
+        defaultName: 'bigmodel-coding',
+        modelsPlaceholder: 'glm-5.4',
+      }),
       profile('bigmodel-coding', 'responses', 'https://open.bigmodel.cn/api/coding/paas/v4', {
-        responsesBaseUrl: 'https://open.bigmodel.cn/api/v1', modelsPlaceholder: 'glm-5.4',
+        responsesBaseUrl: 'https://open.bigmodel.cn/api/v1',
+        modelsPlaceholder: 'glm-5.4',
       }),
       profile('bigmodel-coding', 'anthropic', 'https://open.bigmodel.cn/api/coding/paas/v4', {
-        messagesBaseUrl: 'https://open.bigmodel.cn/api/anthropic', modelsPlaceholder: 'glm-5.4',
+        messagesBaseUrl: 'https://open.bigmodel.cn/api/anthropic',
+        modelsPlaceholder: 'glm-5.4',
       }),
     ],
   },
@@ -145,10 +168,12 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     profiles: [
       profile('zai-coding', 'chat', 'https://api.z.ai/api/coding/paas/v4', { defaultName: 'zai-coding', modelsPlaceholder: 'glm-5.4' }),
       profile('zai-coding', 'responses', 'https://api.z.ai/api/coding/paas/v4', {
-        responsesBaseUrl: 'https://api.z.ai/api/v1', modelsPlaceholder: 'glm-5.4',
+        responsesBaseUrl: 'https://api.z.ai/api/v1',
+        modelsPlaceholder: 'glm-5.4',
       }),
       profile('zai-coding', 'anthropic', 'https://api.z.ai/api/coding/paas/v4', {
-        messagesBaseUrl: 'https://api.z.ai/api/anthropic', modelsPlaceholder: 'glm-5.4',
+        messagesBaseUrl: 'https://api.z.ai/api/anthropic',
+        modelsPlaceholder: 'glm-5.4',
       }),
     ],
   },
@@ -157,10 +182,12 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     labelKey: 'preset.opencode-go.label',
     profiles: [
       profile('opencode-go', 'chat', 'https://opencode.ai/inference/go/openai/v1', {
-        defaultName: 'opencode-go', modelsPlaceholder: 'kimi-k3\ngpt-6-luna\nglm-5.3-flash',
+        defaultName: 'opencode-go',
+        modelsPlaceholder: 'kimi-k3\ngpt-6-luna\nglm-5.3-flash',
       }),
       profile('opencode-go', 'anthropic', 'https://opencode.ai/inference/go/openai/v1', {
-        messagesBaseUrl: 'https://opencode.ai/inference/go/anthropic', modelsPlaceholder: 'kimi-k3\ngpt-6-luna\nglm-5.3-flash',
+        messagesBaseUrl: 'https://opencode.ai/inference/go/anthropic',
+        modelsPlaceholder: 'kimi-k3\ngpt-6-luna\nglm-5.3-flash',
       }),
     ],
   },
@@ -169,7 +196,10 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     labelKey: 'preset.anthropic.label',
     profiles: [
       profile('anthropic', 'anthropic', 'https://api.anthropic.com', {
-        type: 'anthropic', sole: true, defaultName: 'anthropic-main', modelsPlaceholder: 'claude-sonnet-4-5\nclaude-opus-4-1',
+        type: 'anthropic',
+        sole: true,
+        defaultName: 'anthropic-main',
+        modelsPlaceholder: 'claude-sonnet-4-5\nclaude-opus-4-1',
       }),
     ],
   },
@@ -178,7 +208,10 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     labelKey: 'preset.gemini.label',
     profiles: [
       profile('gemini', 'gemini', 'https://generativelanguage.googleapis.com', {
-        type: 'gemini', sole: true, defaultName: 'gemini-main', modelsPlaceholder: 'gemini-2.5-pro\ngemini-2.5-flash',
+        type: 'gemini',
+        sole: true,
+        defaultName: 'gemini-main',
+        modelsPlaceholder: 'gemini-2.5-pro\ngemini-2.5-flash',
       }),
     ],
   },
@@ -187,13 +220,15 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
     labelKey: 'preset.command-code-goat.label',
     profiles: [
       profile('command-code-goat', 'chat', 'https://api.commandcode.ai/provider/v1', {
-        defaultName: 'command-code-goat', modelsPlaceholder: 'deepseek/deepseek-v4-flash\nmoonshotai/Kimi-K3.1-Pro',
+        defaultName: 'command-code-goat',
+        modelsPlaceholder: 'deepseek/deepseek-v4-flash\nmoonshotai/Kimi-K3.1-Pro',
       }),
       profile('command-code-goat', 'responses', 'https://api.commandcode.ai/provider/v1', {
         modelsPlaceholder: 'deepseek/deepseek-v4-flash\nmoonshotai/Kimi-K3.1-Pro',
       }),
       profile('command-code-goat', 'anthropic', 'https://api.commandcode.ai/provider/v1', {
-        messagesPath: '/messages', modelsPlaceholder: 'deepseek/deepseek-v4-flash\nmoonshotai/Kimi-K3.1-Pro',
+        messagesPath: '/messages',
+        modelsPlaceholder: 'deepseek/deepseek-v4-flash\nmoonshotai/Kimi-K3.1-Pro',
       }),
     ],
   },
@@ -217,7 +252,13 @@ export function vendorOfPreset(presetId: string): ChannelVendor | undefined {
 }
 
 /** 历史渠道（protocol 为空）的默认 profile：优先按 preset_id 命中 chat profile，否则按 type 推断协议 */
-export function legacyDefaultProfile(channel: { preset_id?: string; type?: string; supports_anthropic?: boolean; supports_gemini?: boolean; supports_responses?: boolean }): ChannelPresetProfile | undefined {
+export function legacyDefaultProfile(channel: {
+  preset_id?: string
+  type?: string
+  supports_anthropic?: boolean
+  supports_gemini?: boolean
+  supports_responses?: boolean
+}): ChannelPresetProfile | undefined {
   const vendor = vendorOfPreset(channel.preset_id ?? '')
   if (vendor) return vendor.profiles.find((p) => p.protocol === 'chat') ?? vendor.profiles[0]
   if (channel.supports_gemini || channel.type === 'gemini') return findChannelPreset('gemini')

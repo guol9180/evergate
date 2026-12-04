@@ -62,16 +62,7 @@ import {
   type BindableProtocol,
   type ChannelPresetProfile,
 } from '../lib/channelPresets'
-import {
-  channelStateTone,
-  fmtInt,
-  fmtMs,
-  fmtTime,
-  formatRemainingSeconds,
-  keyImportMessage,
-  stateLabel,
-  statusRank,
-} from '../lib/format'
+import { channelStateTone, fmtInt, fmtMs, fmtTime, formatRemainingSeconds, keyImportMessage, stateLabel, statusRank } from '../lib/format'
 import { applyModelSelection } from '../lib/modelSelection'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
@@ -771,12 +762,11 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   type FormValues = z.infer<typeof schema>
 
   // 初始 profile：编辑时按 preset_id 命中，否则自定义；历史渠道按旧能力推断一个起点
-  const initialProfile = channel ? findChannelPreset(channel.preset_id) ?? null : null
+  const initialProfile = channel ? (findChannelPreset(channel.preset_id) ?? null) : null
   const initialVendor = channel
     ? (vendorOfPreset(channel.preset_id)?.id ?? (initialProfile ? initialProfile.vendor : CUSTOM_CHANNEL_PRESET))
     : CHANNEL_VENDORS[0].id
-  const initialProtocol: BindableProtocol =
-    channel?.protocol || legacyDefaultProfile(channel ?? {})?.protocol || 'chat'
+  const initialProtocol: BindableProtocol = channel?.protocol || legacyDefaultProfile(channel ?? {})?.protocol || 'chat'
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -1005,7 +995,9 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
         )}
         <Field
           label="Base URL"
-          hint={tf('channels.form.baseUrlHint', { paths: protocolEndpointHint(protocol, { baseUrl, responsesBaseUrl, messagesBaseUrl, messagesPathHint }) })}
+          hint={tf('channels.form.baseUrlHint', {
+            paths: protocolEndpointHint(protocol, { baseUrl, responsesBaseUrl, messagesBaseUrl, messagesPathHint }),
+          })}
           error={formState.errors.baseUrl?.message}
         >
           <Input {...register('baseUrl')} placeholder="https://api.openai.com/v1" />
@@ -1016,7 +1008,11 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           </Field>
         )}
         {protocol === 'anthropic' && (
-          <Field label={t('channels.form.messagesPath')} hint={t('channels.form.messagesPathHint')} error={formState.errors.messagesPath?.message}>
+          <Field
+            label={t('channels.form.messagesPath')}
+            hint={t('channels.form.messagesPathHint')}
+            error={formState.errors.messagesPath?.message}
+          >
             <Input {...register('messagesPath')} placeholder="/v1/messages" className="font-mono text-xs" />
           </Field>
         )}
@@ -1200,4 +1196,3 @@ function splitLines(text: string): string[] {
     .map((item) => item.trim())
     .filter(Boolean)
 }
-

@@ -57,7 +57,8 @@ const en: Record<MessageKey, string> = {
   'page.channels.desc': 'Upstream channels, priority weights and key pool state; expand a row to manage credentials.',
   'page.channels.create': 'New channel',
   'page.aliases.title': 'Model aliases',
-  'page.aliases.desc': 'Bind one public model name to multiple vendors and switch by priority and weight; when one vendor is circuit-broken, traffic falls through to the next.',
+  'page.aliases.desc':
+    'Bind one public model name to multiple vendors and switch by priority and weight; when one vendor is circuit-broken, traffic falls through to the next.',
   'aliases.add': 'New alias',
   'aliases.edit.title': 'Edit alias',
   'aliases.saved': 'Alias saved',
@@ -251,50 +252,68 @@ const en: Record<MessageKey, string> = {
   'preset.openai.chat.desc': 'Official Chat Completions endpoint: Base URL + /chat/completions with Bearer auth.',
   'preset.openai.responses.desc': 'Official Responses endpoint: Base URL + /responses, native JSON / SSE pass-through.',
   'preset.deepseek.label': 'DeepSeek',
-  'preset.deepseek.desc': 'Official Chat Completions / Responses / Anthropic Messages live on separate endpoints; create one channel per protocol.',
+  'preset.deepseek.desc':
+    'Official Chat Completions / Responses / Anthropic Messages live on separate endpoints; create one channel per protocol.',
   'preset.deepseek.chat.desc': 'Official compatible root (the /v1 suffix is optional): Base URL + /chat/completions.',
   'preset.deepseek.responses.desc': 'Official Responses endpoint: Base URL + /responses, native pass-through.',
-  'preset.deepseek.anthropic.desc': 'Official Anthropic-compatible endpoint https://api.deepseek.com/anthropic; the gateway appends /v1/messages.',
+  'preset.deepseek.anthropic.desc':
+    'Official Anthropic-compatible endpoint https://api.deepseek.com/anthropic; the gateway appends /v1/messages.',
   'preset.kimi.label': 'Kimi (Moonshot open platform)',
   'preset.kimi.desc': 'Moonshot open platform: Chat Completions / Responses / Anthropic Messages each have their own endpoint.',
   'preset.kimi.chat.desc': 'Open platform Chat Completions endpoint: Base URL + /chat/completions.',
   'preset.kimi.responses.desc': 'Open platform Responses endpoint: Base URL + /responses, native pass-through.',
-  'preset.kimi.anthropic.desc': 'Open platform Anthropic-compatible endpoint https://api.moonshot.cn/anthropic; the gateway appends /v1/messages.',
+  'preset.kimi.anthropic.desc':
+    'Open platform Anthropic-compatible endpoint https://api.moonshot.cn/anthropic; the gateway appends /v1/messages.',
   'preset.kimi-intl.label': 'Kimi (International)',
   'preset.kimi-intl.desc': 'Moonshot international site with a separate account; the three protocols each have their own endpoint.',
   'preset.kimi-intl.chat.desc': 'International Chat Completions endpoint: Base URL + /chat/completions.',
   'preset.kimi-intl.responses.desc': 'International Responses endpoint: Base URL + /responses, native pass-through.',
-  'preset.kimi-intl.anthropic.desc': 'International Anthropic-compatible endpoint https://api.moonshot.ai/anthropic; the gateway appends /v1/messages.',
+  'preset.kimi-intl.anthropic.desc':
+    'International Anthropic-compatible endpoint https://api.moonshot.ai/anthropic; the gateway appends /v1/messages.',
   'preset.bigmodel.label': 'Zhipu BigModel (standard)',
-  'preset.bigmodel.desc': 'Standard API plan: Chat Completions / Responses / Anthropic Messages use different roots; create one channel per protocol.',
+  'preset.bigmodel.desc':
+    'Standard API plan: Chat Completions / Responses / Anthropic Messages use different roots; create one channel per protocol.',
   'preset.bigmodel.chat.desc': 'Standard plan Chat Completions endpoint /api/paas/v4.',
   'preset.bigmodel.responses.desc': 'Standard plan Responses endpoint https://open.bigmodel.cn/api/v1, native pass-through.',
-  'preset.bigmodel.anthropic.desc': 'Standard plan Anthropic-compatible endpoint https://open.bigmodel.cn/api/anthropic; the gateway appends /v1/messages.',
+  'preset.bigmodel.anthropic.desc':
+    'Standard plan Anthropic-compatible endpoint https://open.bigmodel.cn/api/anthropic; the gateway appends /v1/messages.',
   'preset.bigmodel-coding.label': 'Zhipu BigModel Coding',
-  'preset.bigmodel-coding.desc': 'Dedicated address for the GLM Coding plan, not interchangeable with the standard API; the three protocols each have their own endpoint.',
+  'preset.bigmodel-coding.desc':
+    'Dedicated address for the GLM Coding plan, not interchangeable with the standard API; the three protocols each have their own endpoint.',
   'preset.bigmodel-coding.chat.desc': 'Coding plan Chat Completions endpoint /api/coding/paas/v4.',
   'preset.bigmodel-coding.responses.desc': 'Coding plan Responses endpoint https://open.bigmodel.cn/api/v1, native pass-through.',
-  'preset.bigmodel-coding.anthropic.desc': 'Coding plan Anthropic-compatible endpoint https://open.bigmodel.cn/api/anthropic; the gateway appends /v1/messages.',
+  'preset.bigmodel-coding.anthropic.desc':
+    'Coding plan Anthropic-compatible endpoint https://open.bigmodel.cn/api/anthropic; the gateway appends /v1/messages.',
   'preset.opencode-go.label': 'OpenCode Go',
-  'preset.opencode-go.desc': 'OpenCode Go subscription endpoint: Chat Completions and Anthropic Messages each have their own endpoint; get the API key from the OpenCode Console.',
-  'preset.opencode-go.chat.desc': 'OpenCode Go Chat Completions endpoint /inference/go/openai/v1 (the model catalog is fixed at the same-origin /inference/go/v1/models).',
-  'preset.opencode-go.anthropic.desc': 'OpenCode Go Anthropic endpoint https://opencode.ai/inference/go/anthropic; the gateway appends /v1/messages.',
+  'preset.opencode-go.desc':
+    'OpenCode Go subscription endpoint: Chat Completions and Anthropic Messages each have their own endpoint; get the API key from the OpenCode Console.',
+  'preset.opencode-go.chat.desc':
+    'OpenCode Go Chat Completions endpoint /inference/go/openai/v1 (the model catalog is fixed at the same-origin /inference/go/v1/models).',
+  'preset.opencode-go.anthropic.desc':
+    'OpenCode Go Anthropic endpoint https://opencode.ai/inference/go/anthropic; the gateway appends /v1/messages.',
   'preset.zai-coding.label': 'Z.ai Coding (international)',
-  'preset.zai-coding.desc': 'Dedicated address for the Z.ai Coding plan; the three protocols each have their own endpoint. International and mainland accounts are not interchangeable.',
+  'preset.zai-coding.desc':
+    'Dedicated address for the Z.ai Coding plan; the three protocols each have their own endpoint. International and mainland accounts are not interchangeable.',
   'preset.zai-coding.chat.desc': 'Z.ai Coding Chat Completions endpoint /api/coding/paas/v4.',
   'preset.zai-coding.responses.desc': 'Z.ai Coding Responses endpoint https://api.z.ai/api/v1, native pass-through.',
-  'preset.zai-coding.anthropic.desc': 'Z.ai Coding Anthropic-compatible endpoint https://api.z.ai/api/anthropic; the gateway appends /v1/messages.',
+  'preset.zai-coding.anthropic.desc':
+    'Z.ai Coding Anthropic-compatible endpoint https://api.z.ai/api/anthropic; the gateway appends /v1/messages.',
   'preset.anthropic.label': 'Anthropic (official Messages)',
   'preset.anthropic.desc': 'Official native Messages endpoint; the gateway passes through Base URL + /v1/messages.',
-  'preset.anthropic.anthropic.desc': 'Official Messages endpoint https://api.anthropic.com: x-api-key + anthropic-version auth, native JSON / SSE pass-through.',
+  'preset.anthropic.anthropic.desc':
+    'Official Messages endpoint https://api.anthropic.com: x-api-key + anthropic-version auth, native JSON / SSE pass-through.',
   'preset.gemini.label': 'Google Gemini (official)',
   'preset.gemini.desc': 'Native Gemini API endpoint; the gateway passes through Base URL + /v1beta/models/{model}.',
-  'preset.gemini.gemini.desc': 'Official Gemini endpoint https://generativelanguage.googleapis.com: x-goog-api-key auth, model in the URL path.',
+  'preset.gemini.gemini.desc':
+    'Official Gemini endpoint https://generativelanguage.googleapis.com: x-goog-api-key auth, model in the URL path.',
   'preset.command-code-goat.label': 'Command Code (GOAT plan)',
-  'preset.command-code-goat.desc': 'GOAT subscription Provider API: the same key serves Chat Completions / Responses / Anthropic Messages; create one channel per protocol. Model names carry a vendor prefix; fetch the catalog after saving.',
+  'preset.command-code-goat.desc':
+    'GOAT subscription Provider API: the same key serves Chat Completions / Responses / Anthropic Messages; create one channel per protocol. Model names carry a vendor prefix; fetch the catalog after saving.',
   'preset.command-code-goat.chat.desc': 'GOAT Chat Completions endpoint: Base URL + /chat/completions.',
-  'preset.command-code-goat.responses.desc': 'GOAT Responses endpoint: a basic implementation opened per model; when the upstream rejects complex history items (custom_tool_call / local_shell_call) the gateway retries the current request through the Chat bridge.',
-  'preset.command-code-goat.anthropic.desc': 'GOAT Anthropic endpoint: Messages live under the non-standard path /messages; the gateway sends both x-api-key and Bearer.',
+  'preset.command-code-goat.responses.desc':
+    'GOAT Responses endpoint: a basic implementation opened per model; when the upstream rejects complex history items (custom_tool_call / local_shell_call) the gateway retries the current request through the Chat bridge.',
+  'preset.command-code-goat.anthropic.desc':
+    'GOAT Anthropic endpoint: Messages live under the non-standard path /messages; the gateway sends both x-api-key and Bearer.',
   'common.blankPlaceholder': 'Leave blank',
   'table.name': 'Name',
   'table.weight': 'Weight',
@@ -362,7 +381,8 @@ const en: Record<MessageKey, string> = {
   'channels.form.vendor': 'Provider',
   'channels.form.vendorHint': 'Providers are split into one profile per official native protocol; each channel binds exactly one protocol',
   'channels.form.profile': 'Protocol profile',
-  'channels.form.profileHint': 'Picking a profile fills in the protocol, base URL and recommended models; create separate channels when you need several protocols from the same provider',
+  'channels.form.profileHint':
+    'Picking a profile fills in the protocol, base URL and recommended models; create separate channels when you need several protocols from the same provider',
   'channels.form.protocolRequired': 'Select the protocol this channel binds to',
   'channels.protocol.chat': 'Chat Completions',
   'channels.protocol.responses': 'Responses',
@@ -370,7 +390,8 @@ const en: Record<MessageKey, string> = {
   'channels.protocol.gemini': 'Gemini',
   'channels.legacy.badge': 'Legacy multi-protocol',
   'channels.legacy.title': 'Legacy multi-protocol channel',
-  'channels.legacy.desc': 'This channel was created before one-channel-one-protocol and declares several protocols at once. Pick one protocol before saving; create separate channels for the other protocols from their profiles, then delete this channel once verified.',
+  'channels.legacy.desc':
+    'This channel was created before one-channel-one-protocol and declares several protocols at once. Pick one protocol before saving; create separate channels for the other protocols from their profiles, then delete this channel once verified.',
   'channels.legacy.protocol': 'Keep as which protocol',
   'channels.form.preset': 'Provider preset',
   'channels.form.presetHint': 'Fills in the Base URL and recommended settings automatically; you can still adjust them',
@@ -393,7 +414,8 @@ const en: Record<MessageKey, string> = {
   'channels.form.overallTimeout': 'Overall timeout (s)',
   'channels.form.overallTimeoutHint': 'Blank uses the global setting; not less than the two above',
   'channels.form.models': 'Supported models (one per line)',
-  'channels.form.modelsAliasHint': 'An enabled alias with the same name takes precedence over models and mappings here; the channel list is only a fallback when the alias does not match',
+  'channels.form.modelsAliasHint':
+    'An enabled alias with the same name takes precedence over models and mappings here; the channel list is only a fallback when the alias does not match',
   'channels.form.fetchUnavailable': 'Available after the channel is saved',
   'channels.form.fetchNeedKey': 'Import at least one key first',
   'channels.form.fetching': 'Fetching…',

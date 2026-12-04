@@ -64,19 +64,13 @@ test('one vendor ships one profile per official protocol, never a multi-protocol
 test('OpenCode Go and Command Code GOAT expose only verified protocols', () => {
   const opencode = findChannelVendor('opencode-go')
   assert.ok(opencode)
-  assert.deepEqual(
-    opencode.profiles.map((p) => p.protocol).sort(),
-    ['anthropic', 'chat'],
-  )
+  assert.deepEqual(opencode.profiles.map((p) => p.protocol).sort(), ['anthropic', 'chat'])
   assert.equal(findChannelPreset('opencode-go')?.baseUrl, 'https://opencode.ai/inference/go/openai/v1')
   assert.match(findChannelPreset('opencode-go')?.modelsPlaceholder ?? '', /glm-5\.3-flash/)
 
   const goat = findChannelVendor('command-code-goat')
   assert.ok(goat)
-  assert.deepEqual(
-    goat.profiles.map((p) => p.protocol).sort(),
-    ['anthropic', 'chat', 'responses'],
-  )
+  assert.deepEqual(goat.profiles.map((p) => p.protocol).sort(), ['anthropic', 'chat', 'responses'])
   assert.equal(findChannelPreset('command-code-goat')?.baseUrl, 'https://api.commandcode.ai/provider/v1')
   assert.equal(findChannelPreset('command-code-goat-anthropic')?.messagesPath, '/messages')
   assert.match(findChannelPreset('command-code-goat')?.modelsPlaceholder ?? '', /\w+\/[\w.-]+/)
