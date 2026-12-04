@@ -8,15 +8,19 @@ import Channels from '../../src/pages/Channels'
 import Logs from '../../src/pages/Logs'
 import { t } from '../../src/lib/i18n'
 
-const state = vi.hoisted(() => ({ logsFilters: null as Record<string, unknown> | null }))
+const state = vi.hoisted(() => ({
+  logsFilters: null as Record<string, unknown> | null,
+  channels: null as unknown[] | null,
+}))
 
 vi.mock('../../src/api/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/hooks')>()
   return {
     ...actual,
-    useChannels: () => ({ data: { items: [] }, isPending: false }),
+    useChannels: () => ({ data: { items: state.channels ?? [] }, isPending: false }),
     useTokens: () => ({ data: { items: [] }, isPending: false }),
     useChannel: () => ({ data: undefined, isPending: false }),
+    useModelAliases: () => ({ data: { items: [] }, isPending: false }),
     useLogs: (filters: Record<string, unknown>) => {
       state.logsFilters = filters
       return { data: { items: [], total: 0 }, isPending: false, isFetching: false, refetch: async () => {} }
@@ -39,20 +43,23 @@ describe('T122 接口行为收口', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   // 智谱 Coding / Z.ai Coding 预设的地址警告已随用户决策移除：预设说明框恒为 neutral（status），不再出现 alert
+  // T170：预设拆为「供应商 → 协议 profile」两级；选中供应商后默认落其 Chat profile，说明框按 profile 文案展示
   it.each(['preset.bigmodel-coding.label', 'preset.zai-coding.label'] as const)('Coding 预设说明框不再带警告：%s', async (labelKey) => {
     const user = userEvent.setup()
     renderPage(<Channels />)
     await user.click(screen.getAllByRole('button', { name: t('page.channels.create') })[0])
     const dialog = await screen.findByRole('dialog')
     within(dialog)
-      .getByRole('combobox', { name: t('channels.form.preset') })
+      .getByRole('combobox', { name: t('channels.form.vendor') })
       .focus()
     await user.keyboard('{ArrowDown}')
     ;(await screen.findByRole('option', { name: t(labelKey) })).focus()
     await user.keyboard('{Enter}')
 
-    const descKey = labelKey.replace('.label', '.desc') as Parameters<typeof t>[0]
+    const descKey = labelKey.replace('.label', '.chat.desc') as Parameters<typeof t>[0]
     const desc = within(dialog).getByText(t(descKey))
+    // 选中 profile 后协议徽标为 Chat Completions
+    expect(within(dialog).getByText(t('channels.protocol.chat'))).toBeTruthy()
     // 说明框本身仍是 status（neutral），不再升级为 warning 的 alert
     expect(desc.closest('[role="status"]')).toBeTruthy()
     expect(desc.closest('[role="alert"]')).toBeNull()
@@ -79,7 +86,7 @@ describe('T122 接口行为收口', () => {
     const dialog = await screen.findByRole('dialog')
     // 切到自定义接入才会出现名称字段
     within(dialog)
-      .getByRole('combobox', { name: t('channels.form.preset') })
+      .getByRole('combobox', { name: t('channels.form.profile') })
       .focus()
     await user.keyboard('{ArrowDown}')
     ;(await screen.findByRole('option', { name: t('preset.custom.label') })).focus()
@@ -169,5 +176,106 @@ describe('T122 接口行为收口', () => {
     await user.click(trigger)
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /清除/ }))
     expect(state.logsFilters).toMatchObject({ start: undefined, end: undefined })
+  })
+})
+
+describe('T170 一渠道一协议', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    state.channels = null
+  })
+
+  // 列表：单协议渠道只显示一个协议徽标；历史多协议渠道带「历史多协议渠道」标记并列出旧能力
+  it('渠道列表按单一协议显示徽标并标记历史多协议渠道', async () => {
+    state.channels = [
+      {
+        id: 1,
+        name: 'single',
+        type: 'openai-compatible',
+        protocol: 'anthropic',
+        legacy_multiprotocol: false,
+        base_url: 'https://api.anthropic.com',
+        priority: 0,
+        weight: 1,
+        models: ['claude'],
+        enabled: true,
+        status: 'active',
+        supports_responses: false,
+        supports_anthropic: true,
+        supports_gemini: false,
+        available_key_count: 1,
+        key_count: 1,
+      },
+      {
+        id: 2,
+        name: 'legacy',
+        type: 'deepseek',
+        protocol: '',
+        legacy_multiprotocol: true,
+        base_url: 'https://api.deepseek.com',
+        priority: 0,
+        weight: 1,
+        models: ['deepseek-chat'],
+        enabled: true,
+        status: 'active',
+        supports_responses: true,
+        supports_anthropic: true,
+        supports_gemini: false,
+        available_key_count: 1,
+        key_count: 1,
+      },
+    ]
+    renderPage(<Channels />)
+    const single = (await screen.findAllByText('single'))[0].closest('tr')
+    const legacy = (await screen.findAllByText('legacy'))[0].closest('tr')
+    expect(single && within(single).getByText(t('channels.protocol.anthropic'))).toBeTruthy()
+    expect(single && within(single).queryByText('Responses')).toBeNull()
+    expect(single && within(single).queryByText(t('channels.legacy.badge'))).toBeNull()
+    expect(legacy && within(legacy).getByText(t('channels.legacy.badge'))).toBeTruthy()
+    expect(legacy && within(legacy).getByText('Messages')).toBeTruthy()
+    expect(legacy && within(legacy).getByText('Responses')).toBeTruthy()
+  })
+
+  // 表单：预设 profile 决定协议；自定义渠道四选一；保存载荷只带 protocol，不再发送 supports_*
+  it('自定义渠道保存只提交单一 protocol', async () => {
+    const user = userEvent.setup()
+    const bodies: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') bodies.push(String(init.body))
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true, data: { id: 9, name: 'custom-responses' } }),
+        } as Response
+      }),
+    )
+    renderPage(<Channels />)
+    await user.click(screen.getAllByRole('button', { name: t('page.channels.create') })[0])
+    const dialog = await screen.findByRole('dialog')
+    within(dialog)
+      .getByRole('combobox', { name: t('channels.form.profile') })
+      .focus()
+    await user.keyboard('{ArrowDown}')
+    ;(await screen.findByRole('option', { name: t('preset.custom.label') })).focus()
+    await user.keyboard('{Enter}')
+    within(dialog)
+      .getByRole('combobox', { name: t('channels.form.protocol') })
+      .focus()
+    await user.keyboard('{ArrowDown}')
+    ;(await screen.findByRole('option', { name: t('channels.protocol.responses') })).focus()
+    await user.keyboard('{Enter}')
+    await user.type(within(dialog).getByLabelText(t('channels.form.name')), 'custom-responses')
+    await user.clear(within(dialog).getByLabelText('Base URL'))
+    await user.paste('https://example.com/v1')
+    await user.click(within(dialog).getByRole('button', { name: t('common.save') }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    const payload = JSON.parse(bodies[0]) as Record<string, unknown>
+    expect(payload.protocol).toBe('responses')
+    expect(payload.preset_id).toBe('')
+    expect(payload).not.toHaveProperty('supports_responses')
+    expect(payload).not.toHaveProperty('supports_anthropic')
+    expect(payload).not.toHaveProperty('supports_gemini')
   })
 })

@@ -103,17 +103,52 @@ export interface ModelFallback {
   updated_at?: string
 }
 
+/** 模型别名（T158）：一个对外名绑定多个 (渠道, 上游模型)，按绑定 priority / weight 调度 */
+export interface ModelAlias {
+  id: number
+  name: string
+  enabled: boolean
+  bindings: ModelAliasBinding[]
+  created_at: string
+  updated_at: string
+}
+
+export interface ModelAliasBinding {
+  channel_id: number
+  /** 渠道已删除时为空字符串，前端标红提示悬空 */
+  channel_name: string
+  channel_status: string
+  upstream_model: string
+  priority: number
+  weight: number
+}
+
+export interface ModelAliasBindingTest {
+  channel_id: number
+  upstream_model: string
+  ok: boolean
+  status: string
+  latency_ms: number
+  error?: string
+}
+
 export interface ChannelTimeouts {
   connect_sec?: number | null
   first_token_sec?: number | null
   overall_sec?: number | null
 }
 
+/** 渠道绑定的单一原生协议；空串 = T170 之前的历史多协议渠道（只读兼容，编辑前必须先拆分） */
+export type ChannelProtocol = '' | 'chat' | 'responses' | 'anthropic' | 'gemini'
+
 export interface Channel {
   id: number
   name: string
   type: string
   preset_id: string
+  protocol: ChannelProtocol
+  /** 历史多协议渠道标记：未绑定单一协议且声明了 Chat 以外的能力 */
+  legacy_multiprotocol?: boolean
   base_url: string
   priority: number
   weight: number

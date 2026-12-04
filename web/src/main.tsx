@@ -24,6 +24,7 @@ const Setup = lazy(() => import('./pages/Setup'))
 const ChangePassword = lazy(() => import('./pages/ChangePassword'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Channels = lazy(() => import('./pages/Channels'))
+const ModelAliases = lazy(() => import('./pages/ModelAliases'))
 const Tokens = lazy(() => import('./pages/Tokens'))
 const Logs = lazy(() => import('./pages/Logs'))
 const Playground = lazy(() => import('./pages/Playground'))
@@ -62,6 +63,7 @@ const router = createBrowserRouter(
             { path: '/', element: <Dashboard /> },
             { path: '/change-password', element: <ChangePassword /> },
             { path: '/channels', element: <Channels /> },
+        { path: '/aliases', element: <ModelAliases /> },
             { path: '/tokens', element: <Tokens /> },
             { path: '/logs', element: <Logs /> },
             { path: '/playground', element: <Playground /> },

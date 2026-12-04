@@ -8,6 +8,7 @@ import {
   useBatchAddKeys,
   useChannel,
   useChannels,
+  useModelAliases,
   useDeleteChannel,
   useDeleteKey,
   usePreviewChannelModels,
@@ -34,7 +35,6 @@ import {
   LoadError,
   PageHeader,
   Select,
-  SettingRow,
   SkeletonRows,
   StatusBadge,
   Switch,
@@ -50,7 +50,18 @@ import ModelPicker from '../components/ModelPicker'
 import ModelBreakerChips from '../components/ModelBreakerChips'
 import type { Channel, ChannelCatalogDiff, ChannelDetail, ChannelTimeouts, TestResult } from '../api/types'
 import type { ColumnVisibilityState } from '@tanstack/react-table'
-import { CHANNEL_PRESETS, CUSTOM_CHANNEL_PRESET, findChannelPreset, uniquePresetName } from '../lib/channelPresets'
+import {
+  CHANNEL_VENDORS,
+  CUSTOM_CHANNEL_PRESET,
+  PROTOCOL_LABELS,
+  findChannelPreset,
+  findChannelVendor,
+  legacyDefaultProfile,
+  uniquePresetName,
+  vendorOfPreset,
+  type BindableProtocol,
+  type ChannelPresetProfile,
+} from '../lib/channelPresets'
 import {
   channelStateTone,
   fmtInt,
@@ -148,32 +159,7 @@ export default function Channels() {
       className: 'hidden min-[1120px]:table-cell',
       hideable: true,
       sortKey: (c) => c.type,
-      cell: (c) => (
-        <div className="flex flex-col gap-1">
-          <span className="inline-block max-w-[96px] truncate text-muted-foreground" title={c.type}>
-            {c.type}
-          </span>
-          {(c.supports_responses || c.supports_anthropic || c.supports_gemini) && (
-            <div className="flex items-center gap-1 whitespace-nowrap">
-              {c.supports_responses && (
-                <Badge compact tone="info">
-                  Responses
-                </Badge>
-              )}
-              {c.supports_anthropic && (
-                <Badge compact tone="brand">
-                  Messages
-                </Badge>
-              )}
-              {c.supports_gemini && (
-                <Badge compact tone="success">
-                  Gemini
-                </Badge>
-              )}
-            </div>
-          )}
-        </div>
-      ),
+      cell: (c) => <ChannelProtocolCell channel={c} />,
     },
     {
       id: 'priority',
@@ -414,6 +400,55 @@ export default function Channels() {
 }
 
 /** 有差异才提示：新增 / 下线任一非零。 */
+// 渠道列表类型列：单协议徽标 + 历史多协议标记（T170）
+function ChannelProtocolCell({ channel }: { channel: Channel }) {
+  const protocol = channelProtocolLabel(channel)
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="inline-block max-w-[96px] truncate text-muted-foreground" title={channel.type}>
+        {channel.type}
+      </span>
+      <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
+        {channel.legacy_multiprotocol ? (
+          <>
+            <Badge compact tone="warning" title={t('channels.legacy.desc')}>
+              {t('channels.legacy.badge')}
+            </Badge>
+            {channel.supports_anthropic && (
+              <Badge compact tone="brand">
+                Messages
+              </Badge>
+            )}
+            {channel.supports_responses && (
+              <Badge compact tone="info">
+                Responses
+              </Badge>
+            )}
+            {channel.supports_gemini && (
+              <Badge compact tone="success">
+                Gemini
+              </Badge>
+            )}
+          </>
+        ) : (
+          <Badge compact tone={protocolBadgeTone(protocol)}>
+            {t(PROTOCOL_LABELS[protocol])}
+          </Badge>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// 渠道的对外协议：绑定的 protocol 优先；历史渠道按旧能力声明推断（Chat 为兜底）
+function channelProtocolLabel(channel: Channel): BindableProtocol {
+  if (channel.protocol) return channel.protocol
+  if (channel.supports_gemini) return 'gemini'
+  if (channel.supports_anthropic) return 'anthropic'
+  if (channel.supports_responses) return 'responses'
+  return 'chat'
+}
+
 function catalogDrift(diff: ChannelCatalogDiff | null | undefined): { added: number; removed: number } | null {
   if (!diff || !diff.checked_at) return null
   const added = (diff.added ?? []).length
@@ -674,18 +709,25 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const save = useSaveChannel()
   const preview = usePreviewChannelModels()
   const channels = useChannels()
+  // 启用别名优先于渠道同名模型 / mapping：表单里标灰提示哪些映射只作兜底（T158 验收 7）
+  const aliases = useModelAliases()
+  const shadowedAliases = new Set((aliases.data?.items ?? []).filter((item) => item.enabled).map((item) => item.name))
   const addKeys = useBatchAddKeys({ silentError: true })
   const formID = 'channel-form'
   const modelsId = useId()
   const [showModelPicker, setShowModelPicker] = useState(false)
   // 渠道已创建但内联导入 key 失败时记下 id：保持弹窗可重试，避免再次保存变成重名创建。
   const [createdChannelID, setCreatedChannelID] = useState<number | null>(null)
+  // 历史多协议渠道：未绑定单一协议，保存前必须选一个协议（T170 验收 6）
+  const legacy = channel != null && !channel.protocol
 
   // schema 即校验规则与表单值类型；数值字段直接是 number（输入框已夹取到范围），可留空的超时为 null，文本域提交时再拆行
   const boundedInt = (min: number, max: number, message: string) => z.number({ message }).int(message).min(min, message).max(max, message)
   const schema = z
     .object({
-      presetId: z.string(),
+      vendorId: z.string(),
+      profileId: z.string(),
+      protocol: z.enum(['chat', 'responses', 'anthropic', 'gemini'], { message: t('channels.form.protocolRequired') }),
       name: z.string(),
       baseUrl: z
         .string()
@@ -700,9 +742,6 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           }
         }, t('channels.form.urlInvalid')),
       keysText: z.string(),
-      supportsResponses: z.boolean(),
-      supportsAnthropic: z.boolean(),
-      supportsGemini: z.boolean(),
       messagesPath: z
         .string()
         .trim()
@@ -725,22 +764,29 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     })
     // 名称只在自定义接入时必填：预设模式新建由预设默认名自动生成（重名追加 -2 / -3）
     .superRefine((values, ctx) => {
-      if (findChannelPreset(values.presetId) == null && !values.name.trim()) {
+      if (values.profileId === CUSTOM_CHANNEL_PRESET && !values.name.trim()) {
         ctx.addIssue({ code: 'custom', path: ['name'], message: t('channels.form.nameRequired') })
       }
     })
   type FormValues = z.infer<typeof schema>
+
+  // 初始 profile：编辑时按 preset_id 命中，否则自定义；历史渠道按旧能力推断一个起点
+  const initialProfile = channel ? findChannelPreset(channel.preset_id) ?? null : null
+  const initialVendor = channel
+    ? (vendorOfPreset(channel.preset_id)?.id ?? (initialProfile ? initialProfile.vendor : CUSTOM_CHANNEL_PRESET))
+    : CHANNEL_VENDORS[0].id
+  const initialProtocol: BindableProtocol =
+    channel?.protocol || legacyDefaultProfile(channel ?? {})?.protocol || 'chat'
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      // 新建默认落在第一个供应商预设（预设自带模型与价格，是推荐路径）；自定义接入保留为显式选项
-      presetId: channel?.preset_id || (channel ? CUSTOM_CHANNEL_PRESET : CHANNEL_PRESETS[0].id),
+      vendorId: initialVendor,
+      // 新建默认落在第一个供应商的首个 profile；自定义接入保留为显式选项
+      profileId: channel ? (initialProfile?.id ?? CUSTOM_CHANNEL_PRESET) : CHANNEL_VENDORS[0].profiles[0].id,
+      protocol: initialProtocol,
       name: channel?.name ?? '',
       baseUrl: channel?.base_url ?? '',
       keysText: '',
-      supportsResponses: channel?.supports_responses ?? false,
-      supportsAnthropic: channel?.supports_anthropic ?? false,
-      supportsGemini: channel?.supports_gemini ?? false,
       messagesPath: channel?.messages_path ?? '',
       responsesBaseUrl: channel?.responses_base_url ?? '',
       messagesBaseUrl: channel?.messages_base_url ?? '',
@@ -754,41 +800,49 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     },
   })
   const { register, handleSubmit, formState, watch, setValue, setFocus, control } = form
-  const presetId = watch('presetId')
-  const supportsResponses = watch('supportsResponses')
-  const supportsAnthropic = watch('supportsAnthropic')
+  const vendorId = watch('vendorId')
+  const profileId = watch('profileId')
+  const protocol = watch('protocol')
   const messagesPath = watch('messagesPath')
   const messagesPathHint = messagesPath?.trim() || '/v1/messages'
   const baseUrl = watch('baseUrl')
   const responsesBaseUrl = watch('responsesBaseUrl')
   const messagesBaseUrl = watch('messagesBaseUrl')
-  const supportsGemini = watch('supportsGemini')
   const models = watch('models')
   const keysText = watch('keysText')
-  const preset = findChannelPreset(presetId)
+  const vendor = findChannelVendor(vendorId)
+  const profiles = vendor?.profiles ?? []
+  const preset = findChannelPreset(profileId)
   const presetMode = preset != null
   // 有未保存更改时关闭需确认（Esc / 遮罩 / 取消按钮都走这里）
   const guard = useUnsavedGuard(formState.isDirty)
   const close = guard.guard(onClose)
 
-  const applyPreset = (id: string) => {
-    setValue('presetId', id, { shouldDirty: true })
-    const next = findChannelPreset(id)
-    if (!next) return
+  const applyProfile = (next: ChannelPresetProfile) => {
+    setValue('profileId', next.id, { shouldDirty: true })
+    setValue('protocol', next.protocol, { shouldDirty: true })
     setValue('baseUrl', next.baseUrl, { shouldDirty: true })
-    setValue('supportsResponses', next.supportsResponses, { shouldDirty: true })
-    setValue('supportsAnthropic', next.supportsAnthropic, { shouldDirty: true })
-    setValue('supportsGemini', next.supportsGemini ?? false, { shouldDirty: true })
     setValue('messagesPath', next.messagesPath ?? '', { shouldDirty: true })
     setValue('responsesBaseUrl', next.responsesBaseUrl ?? '', { shouldDirty: true })
     setValue('messagesBaseUrl', next.messagesBaseUrl ?? '', { shouldDirty: true })
-    setValue('name', next.defaultName, { shouldDirty: true })
+    if (!channel) setValue('name', next.defaultName, { shouldDirty: true })
   }
-  // 切换为自定义：保留预设已填的地址与协议作为起点，解锁名称 / 协议 / 调度字段；保存时清空 preset_id
-  const switchToCustom = () => setValue('presetId', CUSTOM_CHANNEL_PRESET, { shouldDirty: true })
+  const selectVendor = (id: string) => {
+    const next = findChannelVendor(id)
+    if (!next) return
+    applyProfile(next.profiles[0])
+  }
+  const selectProfile = (id: string) => {
+    if (id === CUSTOM_CHANNEL_PRESET) {
+      // 切换为自定义：保留 profile 已填的地址与协议作为起点，解锁名称 / 协议 / 调度字段；保存时清空 preset_id
+      setValue('profileId', CUSTOM_CHANNEL_PRESET, { shouldDirty: true })
+      return
+    }
+    const next = findChannelPreset(id)
+    if (next) applyProfile(next)
+  }
 
-  // 数据层 type 只是派生值：Gemini / Anthropic 原生优先，其余归 openai-compatible；预设渠道沿用预设的 type
-  const derivedType = supportsGemini ? 'gemini' : supportsAnthropic ? 'anthropic' : 'openai-compatible'
+  const derivedType = protocol === 'anthropic' ? 'anthropic' : protocol === 'gemini' ? 'gemini' : 'openai-compatible'
   const type = presetMode ? preset.type : derivedType
 
   const importKeys = (channelID: number) => {
@@ -815,11 +869,10 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
       if (values.connectSec != null) timeouts.connect_sec = values.connectSec
       if (values.firstTokenSec != null) timeouts.first_token_sec = values.firstTokenSec
       if (values.overallSec != null) timeouts.overall_sec = values.overallSec
-      const currentPreset = findChannelPreset(values.presetId)
       const finalName =
-        currentPreset && !channel
+        preset && !channel
           ? uniquePresetName(
-              currentPreset.defaultName,
+              preset.defaultName,
               (channels.data?.items ?? []).map((item) => item.name),
             )
           : values.name
@@ -828,15 +881,13 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           id: channel?.id,
           name: finalName,
           type,
-          preset_id: currentPreset ? values.presetId : '',
+          preset_id: preset ? preset.id : '',
+          protocol: values.protocol,
           base_url: values.baseUrl.trim(),
           priority: values.priority,
           weight: values.weight,
           models: splitLines(values.models),
           model_mapping: Object.keys(values.mapping).length ? values.mapping : null,
-          supports_responses: values.supportsResponses,
-          supports_anthropic: values.supportsAnthropic,
-          supports_gemini: values.supportsGemini,
           messages_path: values.messagesPath,
           responses_base_url: values.responsesBaseUrl,
           messages_base_url: values.messagesBaseUrl,
@@ -901,14 +952,26 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             {tf('channels.form.keyImportFailed', { message: errorMessage(addKeys.error) })}
           </Alert>
         ) : null}
+        {legacy && (
+          <Alert tone="warning" title={t('channels.legacy.title')}>
+            <div>{t('channels.legacy.desc')}</div>
+          </Alert>
+        )}
         <div className="space-y-2">
-          <Field label={t('channels.form.preset')} hint={t('channels.form.presetHint')}>
+          <Field label={t('channels.form.vendor')} hint={t('channels.form.vendorHint')}>
             <Select
-              value={presetId}
-              onValueChange={applyPreset}
+              value={vendorId}
+              onValueChange={selectVendor}
+              options={CHANNEL_VENDORS.map((v) => ({ value: v.id, label: t(v.labelKey) }))}
+            />
+          </Field>
+          <Field label={t('channels.form.profile')} hint={t('channels.form.profileHint')}>
+            <Select
+              value={profileId}
+              onValueChange={selectProfile}
               options={[
                 { value: CUSTOM_CHANNEL_PRESET, label: t('preset.custom.label') },
-                ...CHANNEL_PRESETS.map((p) => ({ value: p.id, label: t(p.labelKey) })),
+                ...(vendor ? profiles.map((p) => ({ value: p.id, label: `${t(PROTOCOL_LABELS[p.protocol])} · ${p.defaultName}` })) : []),
               ]}
             />
           </Field>
@@ -919,23 +982,21 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             </Alert>
           )}
         </div>
-        {presetMode && (
-          <Alert
-            tone="neutral"
-            action={
-              <Button type="button" size="sm" variant="ghost" onClick={switchToCustom}>
-                {t('channels.form.switchToCustom')}
-              </Button>
-            }
-          >
+        {presetMode ? (
+          <Alert tone="neutral">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-muted-foreground">{t('channels.form.protocolReadonly')}</span>
-              <Badge tone="brand">Chat Completions</Badge>
-              {supportsResponses && <Badge tone="info">Responses</Badge>}
-              {supportsAnthropic && <Badge tone="brand">Messages</Badge>}
-              {supportsGemini && <Badge tone="success">Gemini</Badge>}
+              <span className="text-muted-foreground">{t('channels.form.protocol')}</span>
+              <Badge tone={protocolBadgeTone(preset.protocol)}>{t(PROTOCOL_LABELS[preset.protocol])}</Badge>
             </div>
           </Alert>
+        ) : (
+          <Field label={t('channels.form.protocol')} hint={legacy ? t('channels.legacy.protocol') : undefined}>
+            <Select
+              value={protocol}
+              onValueChange={(next) => setValue('protocol', next as FormValues['protocol'], { shouldDirty: true })}
+              options={(Object.keys(PROTOCOL_LABELS) as BindableProtocol[]).map((p) => ({ value: p, label: t(PROTOCOL_LABELS[p]) }))}
+            />
+          </Field>
         )}
         {!presetMode && (
           <Field label={t('channels.form.name')} error={formState.errors.name?.message}>
@@ -944,16 +1005,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
         )}
         <Field
           label="Base URL"
-          hint={tf('channels.form.baseUrlHint', {
-            paths: [
-              supportsAnthropic ? `${messagesBaseUrl.trim() || baseUrl.trim() || '{base}'}${messagesPathHint}` : '',
-              supportsResponses ? `${responsesBaseUrl.trim() || baseUrl.trim() || '{base}'}/responses` : '',
-              supportsGemini ? `${baseUrl.trim() || '{base}'}/v1beta/models/{model}` : '',
-              `${baseUrl.trim() || '{base}'}/chat/completions`,
-            ]
-              .filter(Boolean)
-              .join(', '),
-          })}
+          hint={tf('channels.form.baseUrlHint', { paths: protocolEndpointHint(protocol, { baseUrl, responsesBaseUrl, messagesBaseUrl, messagesPathHint }) })}
           error={formState.errors.baseUrl?.message}
         >
           <Input {...register('baseUrl')} placeholder="https://api.openai.com/v1" />
@@ -963,51 +1015,10 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             <Textarea rows={3} {...register('keysText')} placeholder={'sk-...\nsk-...'} autoComplete="off" className="font-mono text-xs" />
           </Field>
         )}
-        {!presetMode && (
-          <div className="space-y-2">
-            <div>
-              <div className="text-sm font-medium text-foreground-soft">{t('channels.form.protocol')}</div>
-              <div className="text-xs text-subtle">{t('channels.form.protocolHint')}</div>
-            </div>
-            {/* 只读展示：Chat Completions 恒开，开关不可切换 */}
-            <SettingRow
-              title={t('channels.proto.cc.title')}
-              description={t('channels.proto.cc.desc')}
-              checked
-              disabled
-              label={t('channels.proto.cc.title')}
-            />
-            <SettingRow
-              title={t('channels.proto.responses.title')}
-              description={t('channels.proto.responses.desc')}
-              checked={supportsResponses}
-              onChange={(enabled) => setValue('supportsResponses', enabled, { shouldDirty: true })}
-              label={t('channels.proto.responses.title')}
-            />
-            <SettingRow
-              title={t('channels.proto.anthropic.title')}
-              description={t('channels.proto.anthropic.desc')}
-              checked={supportsAnthropic}
-              onChange={(enabled) => setValue('supportsAnthropic', enabled, { shouldDirty: true })}
-              label={t('channels.proto.anthropic.title')}
-            />
-            <SettingRow
-              title={t('channels.proto.gemini.title')}
-              description={t('channels.proto.gemini.desc')}
-              checked={supportsGemini}
-              onChange={(enabled) => setValue('supportsGemini', enabled, { shouldDirty: true })}
-              label={t('channels.proto.gemini.title')}
-            />
-            {supportsAnthropic && (
-              <Field
-                label={t('channels.form.messagesPath')}
-                hint={t('channels.form.messagesPathHint')}
-                error={formState.errors.messagesPath?.message}
-              >
-                <Input {...register('messagesPath')} placeholder="/v1/messages" className="font-mono text-xs" />
-              </Field>
-            )}
-          </div>
+        {protocol === 'anthropic' && (
+          <Field label={t('channels.form.messagesPath')} hint={t('channels.form.messagesPathHint')} error={formState.errors.messagesPath?.message}>
+            <Input {...register('messagesPath')} placeholder="/v1/messages" className="font-mono text-xs" />
+          </Field>
         )}
         {!presetMode && (
           <div className="eg-grid eg-grid-auto-wide">
@@ -1067,9 +1078,11 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
         )}
         <div className="space-y-2">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <label htmlFor={modelsId} className="text-sm font-medium text-foreground-soft">
-              {t('channels.form.models')}
-            </label>
+            <Tooltip side="bottom" content={t('channels.form.modelsAliasHint')}>
+              <label htmlFor={modelsId} className="text-sm font-medium text-foreground-soft">
+                {t('channels.form.models')}
+              </label>
+            </Tooltip>
             <ModelPicker
               open={showModelPicker}
               onOpenChange={(next) => {
@@ -1138,12 +1151,48 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           )}
         </div>
         {!presetMode && (
-          <ModelMappingEditor value={watch('mapping')} onChange={(next) => setValue('mapping', next, { shouldDirty: true })} />
+          <ModelMappingEditor
+            value={watch('mapping')}
+            onChange={(next) => setValue('mapping', next, { shouldDirty: true })}
+            shadowed={shadowedAliases}
+          />
         )}
       </form>
       {guard.dialog}
     </Dialog>
   )
+}
+
+// 协议徽标色调：与渠道列表类型列保持一致
+function protocolBadgeTone(protocol: BindableProtocol) {
+  switch (protocol) {
+    case 'responses':
+      return 'info' as const
+    case 'anthropic':
+      return 'brand' as const
+    case 'gemini':
+      return 'success' as const
+    default:
+      return 'neutral' as const
+  }
+}
+
+// Base URL 提示里列出网关实际拼接的协议端点
+function protocolEndpointHint(
+  protocol: BindableProtocol,
+  urls: { baseUrl: string; responsesBaseUrl: string; messagesBaseUrl: string; messagesPathHint: string },
+): string {
+  const base = urls.baseUrl.trim() || '{base}'
+  switch (protocol) {
+    case 'responses':
+      return `${urls.responsesBaseUrl.trim() || base}/responses`
+    case 'anthropic':
+      return `${urls.messagesBaseUrl.trim() || base}${urls.messagesPathHint}`
+    case 'gemini':
+      return `${base}/v1beta/models/{model}`
+    default:
+      return `${base}/chat/completions`
+  }
 }
 function splitLines(text: string): string[] {
   return text

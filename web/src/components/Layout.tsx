@@ -17,6 +17,7 @@ import {
 } from './ui/sidebar'
 import {
   ExternalLink,
+  GitMerge,
   LayoutDashboard,
   Waypoints,
   KeyRound,
@@ -49,6 +50,7 @@ import { UnsavedChangesProvider } from '../lib/useUnsavedGuard'
 const nav: { to: string; label: MessageKey; end?: boolean; icon: typeof LayoutDashboard }[] = [
   { to: '/', label: 'nav.dashboard', icon: LayoutDashboard, end: true },
   { to: '/channels', label: 'nav.channels', icon: Waypoints },
+  { to: '/aliases', label: 'nav.aliases', icon: GitMerge },
   { to: '/tokens', label: 'nav.tokens', icon: KeyRound },
   { to: '/playground', label: 'nav.playground', icon: FlaskConical },
   { to: '/logs', label: 'nav.logs', icon: ScrollText },

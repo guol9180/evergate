@@ -11,6 +11,7 @@ import type {
   ChannelCatalogDiff,
   Channel,
   ChannelDetail,
+  ChannelProtocol,
   ChannelTimeouts,
   ConfigImportResult,
   LogModelFacet,
@@ -18,6 +19,9 @@ import type {
   LogsPage,
   ModelCatalogItem,
   ModelFallback,
+  ModelAlias,
+  ModelAliasBinding,
+  ModelAliasBindingTest,
   ModelPreview,
   ProxySettings,
   ProxyTestResult,
@@ -267,6 +271,47 @@ export function useSaveModelFallbacks() {
   })
 }
 
+/** 模型别名（T158）：别名增删改后转发层配置快照由后端 invalidateOnWrite 自动失效。 */
+export interface ModelAliasInput {
+  name: string
+  enabled: boolean
+  bindings: Array<Pick<ModelAliasBinding, 'channel_id' | 'upstream_model' | 'priority' | 'weight'>>
+}
+
+export function useModelAliases() {
+  return useQuery({
+    queryKey: ['model-aliases'],
+    queryFn: () => api<{ items: ModelAlias[] }>('/admin/api/model-aliases'),
+  })
+}
+
+export function useSaveModelAlias() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...input }: ModelAliasInput & { id?: number }) =>
+      api<{ id: number }>(id ? `/admin/api/model-aliases/${id}` : '/admin/api/model-aliases', {
+        method: id ? 'PUT' : 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['model-aliases'] }),
+  })
+}
+
+export function useDeleteModelAlias() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => api<{ deleted: boolean }>(`/admin/api/model-aliases/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['model-aliases'] }),
+  })
+}
+
+export function useTestModelAlias() {
+  return useMutation({
+    mutationFn: (id: number) =>
+      api<{ items: ModelAliasBindingTest[] }>(`/admin/api/model-aliases/${id}/test`, { method: 'POST', body: '{}' }),
+  })
+}
+
 export function useChangePassword() {
   const qc = useQueryClient()
   return useMutation({
@@ -302,14 +347,13 @@ export interface ChannelSaveInput {
   name: string
   type: string
   preset_id?: string
+  /** 单一原生协议（T170）：必填；supports_* 由服务端据此派生 */
+  protocol?: ChannelProtocol
   base_url: string
   priority?: number
   weight?: number
   models?: string[]
   model_mapping?: Record<string, string> | null
-  supports_responses?: boolean
-  supports_anthropic?: boolean
-  supports_gemini?: boolean
   messages_path?: string
   responses_base_url?: string
   messages_base_url?: string

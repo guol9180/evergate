@@ -27,7 +27,16 @@ function mappingFrom(rows: Row[]): Mapping {
  * 行状态保存在本地（末行恒为空供新增），否则只填一个字段时受控重建会把输入吞掉；
  * 仅当外部 value 与本地提交结果不一致（预设/重置）时才重新同步。
  */
-export default function ModelMappingEditor({ value, onChange }: { value: Mapping; onChange: (next: Mapping) => void }) {
+// shadowed：已被启用别名取代的对外模型名——这些映射只作别名未命中时的兜底，行内标灰提示（T158 验收 7）
+export default function ModelMappingEditor({
+  value,
+  onChange,
+  shadowed,
+}: {
+  value: Mapping
+  onChange: (next: Mapping) => void
+  shadowed?: ReadonlySet<string>
+}) {
   const [mode, setMode] = useState<'table' | 'json'>('table')
   const [rows, setRows] = useState<Row[]>(() => [...toRows(value), EMPTY_ROW])
   const [jsonText, setJsonText] = useState(() => (Object.keys(value).length ? JSON.stringify(value, null, 2) : ''))
@@ -97,14 +106,18 @@ export default function ModelMappingEditor({ value, onChange }: { value: Mapping
                   header: t('mapping.publicHeader'),
                   cell: (row, i) => {
                     const isNew = i === rows.length - 1 && !row.from && !row.to
+                    const taken = !isNew && shadowed?.has(row.from.trim())
                     return (
-                      <Input
-                        aria-label={isNew ? t('mapping.newPublicAria') : tf('mapping.publicAria', { n: i + 1 })}
-                        value={row.from}
-                        placeholder={isNew ? t('mapping.publicPlaceholder') : ''}
-                        onChange={(e) => updateRow(i, 'from', e.target.value)}
-                        className="h-8 px-2"
-                      />
+                      <div className="space-y-1">
+                        <Input
+                          aria-label={isNew ? t('mapping.newPublicAria') : tf('mapping.publicAria', { n: i + 1 })}
+                          value={row.from}
+                          placeholder={isNew ? t('mapping.publicPlaceholder') : ''}
+                          onChange={(e) => updateRow(i, 'from', e.target.value)}
+                          className={taken ? 'h-8 px-2 opacity-60' : 'h-8 px-2'}
+                        />
+                        {taken && <p className="px-1 text-[11px] text-subtle">{t('mapping.shadowedByAlias')}</p>}
+                      </div>
                     )
                   },
                 },

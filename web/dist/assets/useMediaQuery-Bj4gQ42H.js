@@ -1,0 +1,1 @@
+import{r as a}from"./react-vendor-CknIQJ97.js";function r(e){return a.useSyncExternalStore(t=>{if(typeof window.matchMedia!="function")return()=>{};const n=window.matchMedia(e);return n.addEventListener("change",t),()=>n.removeEventListener("change",t)},()=>typeof window.matchMedia=="function"&&window.matchMedia(e).matches,()=>!1)}export{r as u};

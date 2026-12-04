@@ -1,93 +1,115 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CHANNEL_PRESETS, findChannelPreset, uniquePresetName } from '../src/lib/channelPresets.ts'
+import {
+  CHANNEL_PRESETS,
+  CHANNEL_VENDORS,
+  PROTOCOL_LABELS,
+  findChannelPreset,
+  findChannelVendor,
+  legacyDefaultProfile,
+  uniquePresetName,
+  vendorOfPreset,
+} from '../src/lib/channelPresets.ts'
 
-test('OpenCode Go preset fills the official OpenAI-compatible endpoint', () => {
-  const preset = findChannelPreset('opencode-go')
-  assert.ok(preset)
-  assert.equal(preset.baseUrl, 'https://opencode.ai/inference/go/openai/v1')
-  assert.equal(preset.type, 'openai-compatible')
-  assert.equal(preset.supportsResponses, true)
-  assert.equal(preset.supportsAnthropic, true)
-  assert.equal(preset.messagesBaseUrl, 'https://opencode.ai/inference/go/anthropic')
-  assert.match(preset.modelsPlaceholder, /glm-5\.3-flash/)
+// T170：预设按「供应商 + 协议」拆 profile，每个 profile 只声明一个已核验的原生协议
+test('every preset profile declares exactly one protocol and a reachable endpoint', () => {
+  for (const preset of CHANNEL_PRESETS) {
+    assert.ok(['chat', 'responses', 'anthropic', 'gemini'].includes(preset.protocol), `${preset.id} protocol`)
+    assert.match(preset.baseUrl, /^https:\/\//, `${preset.id} baseUrl`)
+    assert.ok(preset.defaultName.length > 0, `${preset.id} defaultName`)
+    assert.ok(preset.descKey.startsWith(`preset.${preset.vendor}.${preset.protocol}.desc`), `${preset.id} descKey`)
+    if (preset.protocol === 'anthropic') {
+      assert.ok(preset.messagesBaseUrl || preset.messagesPath || preset.baseUrl, `${preset.id} messages endpoint`)
+    }
+  }
 })
 
-test('channel preset ids stay unique', () => {
+test('preset profile ids stay unique and the chat profile keeps the vendor id', () => {
   const ids = CHANNEL_PRESETS.map((preset) => preset.id)
   assert.equal(new Set(ids).size, ids.length)
+  // 历史渠道的 preset_id（如 deepseek / bigmodel-coding）必须仍能命中该供应商的 Chat profile
+  for (const vendor of CHANNEL_VENDORS) {
+    const chat = vendor.profiles.find((p) => p.protocol === 'chat')
+    if (chat) assert.equal(chat.id, vendor.id)
+  }
 })
 
-// 一个供应商只保留一条标准协议预设；Anthropic 兼容重复项已移除（T141）
-test('no vendor ships a second Anthropic-compatible preset', () => {
-  const removed = CHANNEL_PRESETS.filter((preset) => /-anthropic$/.test(preset.id))
-  assert.deepEqual(removed, [])
-  assert.equal(findChannelPreset('deepseek-anthropic'), undefined)
-  assert.equal(findChannelPreset('kimi-anthropic'), undefined)
+test('one vendor ships one profile per official protocol, never a multi-protocol preset', () => {
+  for (const vendor of CHANNEL_VENDORS) {
+    const protocols = vendor.profiles.map((p) => p.protocol)
+    assert.equal(new Set(protocols).size, protocols.length, `${vendor.id} duplicate protocol`)
+    assert.equal(findChannelVendor(vendor.id), vendor)
+  }
+  // T168 核验的端点随 profile 带出
+  const expected: Array<[string, Partial<{ responses: string; messages: string }>]> = [
+    ['deepseek-anthropic', { messages: 'https://api.deepseek.com/anthropic' }],
+    ['kimi-anthropic', { messages: 'https://api.moonshot.cn/anthropic' }],
+    ['kimi-intl-anthropic', { messages: 'https://api.moonshot.ai/anthropic' }],
+    ['bigmodel-responses', { responses: 'https://open.bigmodel.cn/api/v1' }],
+    ['bigmodel-anthropic', { messages: 'https://open.bigmodel.cn/api/anthropic' }],
+    ['bigmodel-coding-responses', { responses: 'https://open.bigmodel.cn/api/v1' }],
+    ['bigmodel-coding-anthropic', { messages: 'https://open.bigmodel.cn/api/anthropic' }],
+    ['zai-coding-responses', { responses: 'https://api.z.ai/api/v1' }],
+    ['zai-coding-anthropic', { messages: 'https://api.z.ai/api/anthropic' }],
+    ['opencode-go-anthropic', { messages: 'https://opencode.ai/inference/go/anthropic' }],
+  ]
+  for (const [id, want] of expected) {
+    const preset = findChannelPreset(id)
+    assert.ok(preset, id)
+    assert.equal(preset.responsesBaseUrl ?? '', want.responses ?? '', `${id} responses base`)
+    assert.equal(preset.messagesBaseUrl ?? '', want.messages ?? '', `${id} messages base`)
+  }
 })
 
-test('Kimi domestic and international presets use separate domains', () => {
-  assert.equal(findChannelPreset('kimi')?.baseUrl, 'https://api.moonshot.cn/v1')
-  const intl = findChannelPreset('kimi-intl')
-  assert.ok(intl)
-  assert.equal(intl.baseUrl, 'https://api.moonshot.ai/v1')
-  assert.equal(intl.supportsAnthropic, true)
-  assert.equal(intl.messagesBaseUrl, 'https://api.moonshot.ai/anthropic')
-})
+test('OpenCode Go and Command Code GOAT expose only verified protocols', () => {
+  const opencode = findChannelVendor('opencode-go')
+  assert.ok(opencode)
+  assert.deepEqual(
+    opencode.profiles.map((p) => p.protocol).sort(),
+    ['anthropic', 'chat'],
+  )
+  assert.equal(findChannelPreset('opencode-go')?.baseUrl, 'https://opencode.ai/inference/go/openai/v1')
+  assert.match(findChannelPreset('opencode-go')?.modelsPlaceholder ?? '', /glm-5\.3-flash/)
 
-// GOAT 同一 base 服务三种端点：Messages 挂在非标准路径，必须由预设带 messagesPath
-test('Command Code GOAT preset enables three protocols with a custom messages path', () => {
-  const goat = findChannelPreset('command-code-goat')
+  const goat = findChannelVendor('command-code-goat')
   assert.ok(goat)
-  assert.equal(goat.baseUrl, 'https://api.commandcode.ai/provider/v1')
-  assert.equal(goat.supportsResponses, true)
-  assert.equal(goat.supportsAnthropic, true)
-  assert.equal(goat.supportsGemini ?? false, false)
-  assert.equal(goat.messagesPath, '/messages')
-  assert.match(goat.modelsPlaceholder, /\w+\/[\w.-]+/) // 厂商前缀形态，如 deepseek/deepseek-v4-flash
+  assert.deepEqual(
+    goat.profiles.map((p) => p.protocol).sort(),
+    ['anthropic', 'chat', 'responses'],
+  )
+  assert.equal(findChannelPreset('command-code-goat')?.baseUrl, 'https://api.commandcode.ai/provider/v1')
+  assert.equal(findChannelPreset('command-code-goat-anthropic')?.messagesPath, '/messages')
+  assert.match(findChannelPreset('command-code-goat')?.modelsPlaceholder ?? '', /\w+\/[\w.-]+/)
 })
 
-// 除 GOAT 外的预设都走 Anthropic 官方 /v1/messages，不携带自定义路径
+// 除 GOAT 外的 Anthropic profile 都走官方 /v1/messages，不携带自定义路径
 test('only GOAT overrides the messages path', () => {
   const overrides = CHANNEL_PRESETS.filter((preset) => preset.messagesPath && preset.messagesPath !== '/v1/messages')
   assert.deepEqual(
     overrides.map((preset) => preset.id),
-    ['command-code-goat'],
+    ['command-code-goat-anthropic'],
   )
 })
 
-// T168：上游官方文档确认的原生端点必须随预设带出，避免把支持 Messages / Responses 的供应商降级成桥接
-test('presets carry official protocol base URLs', () => {
-  const endpoints: Array<[string, Partial<{ responses: string; messages: string }>]> = [
-    ['deepseek', { messages: 'https://api.deepseek.com/anthropic' }],
-    ['kimi', { messages: 'https://api.moonshot.cn/anthropic' }],
-    ['kimi-intl', { messages: 'https://api.moonshot.ai/anthropic' }],
-    ['bigmodel', { responses: 'https://open.bigmodel.cn/api/v1', messages: 'https://open.bigmodel.cn/api/anthropic' }],
-    ['bigmodel-coding', { responses: 'https://open.bigmodel.cn/api/v1', messages: 'https://open.bigmodel.cn/api/anthropic' }],
-    ['zai-coding', { responses: 'https://api.z.ai/api/v1', messages: 'https://api.z.ai/api/anthropic' }],
-    ['opencode-go', { messages: 'https://opencode.ai/inference/go/anthropic' }],
-  ]
-  for (const [id, expected] of endpoints) {
-    const preset = findChannelPreset(id)
-    assert.ok(preset, id)
-    assert.equal(preset.responsesBaseUrl ?? '', expected.responses ?? '', `${id} responses base`)
-    assert.equal(preset.messagesBaseUrl ?? '', expected.messages ?? '', `${id} messages base`)
-  }
+test('Kimi domestic and international vendors keep separate domains', () => {
+  assert.equal(findChannelPreset('kimi')?.baseUrl, 'https://api.moonshot.cn/v1')
+  assert.equal(findChannelPreset('kimi-anthropic')?.messagesBaseUrl, 'https://api.moonshot.cn/anthropic')
+  assert.equal(findChannelPreset('kimi-intl')?.baseUrl, 'https://api.moonshot.ai/v1')
+  assert.equal(findChannelPreset('kimi-intl-anthropic')?.messagesBaseUrl, 'https://api.moonshot.ai/anthropic')
 })
 
-// 原生协议声明必须与端点同时存在：声明 true 却没有可达的基础地址，会退化成打不中上游的 404
-test('native capability flags always have a reachable endpoint', () => {
-  for (const preset of CHANNEL_PRESETS) {
-    if (preset.supportsResponses) {
-      assert.ok(preset.responsesBaseUrl || preset.baseUrl, `${preset.id} responses endpoint`)
-    }
-    if (preset.supportsAnthropic) {
-      assert.ok(preset.messagesBaseUrl || preset.messagesPath || preset.baseUrl, `${preset.id} messages endpoint`)
-    }
-    if (preset.supportsGemini) {
-      assert.ok(preset.baseUrl, `${preset.id} gemini endpoint`)
-    }
-  }
+test('every protocol label key exists for the four bindable protocols', () => {
+  assert.deepEqual(Object.keys(PROTOCOL_LABELS).sort(), ['anthropic', 'chat', 'gemini', 'responses'])
+})
+
+// 历史多协议渠道（protocol 为空）编辑时的起点：按 preset_id 命中供应商的 Chat profile，否则按旧能力推断
+test('legacy channels resolve an initial profile from preset_id or legacy capability', () => {
+  assert.equal(vendorOfPreset('deepseek')?.id, 'deepseek')
+  assert.equal(vendorOfPreset('unknown-vendor'), undefined)
+  assert.equal(legacyDefaultProfile({ preset_id: 'deepseek' })?.protocol, 'chat')
+  assert.equal(legacyDefaultProfile({ type: 'anthropic', supports_anthropic: true })?.protocol, 'anthropic')
+  assert.equal(legacyDefaultProfile({ supports_gemini: true })?.protocol, 'gemini')
+  assert.equal(legacyDefaultProfile({})?.protocol, 'chat')
 })
 
 test('preset channel names avoid the unique index with -2 / -3 suffixes', () => {
