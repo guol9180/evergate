@@ -1,13 +1,14 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { NuqsAdapter } from 'nuqs/adapters/react-router'
 import { describe, expect, it, vi } from 'vitest'
 import Usage from '../../src/pages/Usage'
 import { t, tf } from '../../src/lib/i18n'
 import type { UsageReport } from '../../src/api/types'
 
-const state = vi.hoisted(() => ({ report: null as unknown }))
+const state = vi.hoisted(() => ({ report: null as unknown, filters: null as Record<string, unknown> | null }))
 
 vi.mock('../../src/api/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/api/hooks')>()
@@ -16,7 +17,10 @@ vi.mock('../../src/api/hooks', async (importOriginal) => {
     useChannels: () => ({ data: { items: [] }, isPending: false }),
     useTokens: () => ({ data: { items: [] }, isPending: false }),
     useLogModels: () => ({ data: { items: [] }, isPending: false }),
-    useUsageReport: () => ({ data: state.report, isPending: false, isFetching: false, isError: false, refetch: async () => {} }),
+    useUsageReport: (filters: Record<string, unknown>) => {
+      state.filters = filters
+      return { data: state.report, isPending: false, isFetching: false, isError: false, refetch: async () => {} }
+    },
   }
 })
 
@@ -64,11 +68,14 @@ function report(overrides: Partial<UsageReport> = {}): UsageReport {
   }
 }
 
+// jsdom 下 nuqs 的 react-router 适配器以 window.location 为准：带参打开 = 先改地址栏再挂载
 function renderUsage() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <Usage />
+        <NuqsAdapter>
+          <Usage />
+        </NuqsAdapter>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -139,6 +146,31 @@ describe('用量统计页（T150 用量账本）', () => {
     const tokenCard = screen.getByText(t('usage.tokens')).closest('div')?.parentElement as HTMLElement
     expect(within(tokenCard).getAllByText('—').length).toBeGreaterThan(0)
     expect(within(tokenCard).queryByText(/^0$/)).toBeNull()
+  })
+
+  it('筛选写在 URL 里：带参打开按参数查询且查询串保留，分布行可下钻日志（T175）', async () => {
+    state.report = report()
+    state.filters = null
+    window.history.replaceState(null, '', '/usage?range=today&channel=1')
+    const first = renderUsage()
+    await screen.findByText('openai-main')
+    // today = 本地今天 0 点到今天末；与概览「今日」同一口径（首帧用默认值，URL 参数在路由就绪后生效）
+    const today = new Date()
+    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    await waitFor(() => expect(state.filters).toMatchObject({ start: key, end: key, channel_id: '1' }))
+    const links = screen.getAllByRole('link', { name: t('usage.viewLogs') })
+    // 渠道行的下钻链接：时间范围 + 当前渠道；另一行指向自己的渠道 id
+    expect(links[0].getAttribute('href')).toBe('/logs?range=today&channel=1')
+    expect(links[1].getAttribute('href')).toBe('/logs?range=today&channel=2')
+    first.unmount()
+    // 另一组带参链接：快捷范围与模型筛选都从 URL 读，查询串原样保留
+    window.history.replaceState(null, '', '/usage?range=30d&model=gpt-4o')
+    renderUsage()
+    await screen.findByText('openai-main')
+    await waitFor(() => expect(state.filters).toMatchObject({ model: 'gpt-4o' }))
+    expect(window.location.search).toContain('range=30d')
+    expect(window.location.search).toContain('model=gpt-4o')
+    window.history.replaceState(null, '', '/')
   })
 
   it('空状态：当前筛选范围内没有调用记录', async () => {

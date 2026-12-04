@@ -1,8 +1,9 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryRouter, Link, MemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
+import { NuqsAdapter } from 'nuqs/adapters/react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Settings from '../../src/pages/Settings'
 import Usage from '../../src/pages/Usage'
 import ModelFallbackCard from '../../src/components/ModelFallbackCard'
@@ -205,13 +206,19 @@ describe('未保存保护（T126 ① ②）', () => {
 })
 
 describe('用量页模型筛选（T126 ③）', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'))
+  afterEach(() => window.history.replaceState(null, '', '/'))
   it('候选下拉只列当前范围内出现过的模型，选择后进入报表查询', async () => {
     const user = userEvent.setup()
     state.modelFacets = [{ model: 'gpt-4o', requests: 3 }]
     state.usageFilters = null
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <Usage />
+        <MemoryRouter>
+          <NuqsAdapter>
+            <Usage />
+          </NuqsAdapter>
+        </MemoryRouter>
       </QueryClientProvider>,
     )
     const select = screen.getByRole('combobox', { name: t('logs.filter.model') })
@@ -220,5 +227,7 @@ describe('用量页模型筛选（T126 ③）', () => {
     ;(await screen.findByRole('option', { name: tf('logs.filter.modelOption', { model: 'gpt-4o', n: 3 }) })).focus()
     await user.keyboard('{Enter}')
     await waitFor(() => expect(state.usageFilters).toMatchObject({ model: 'gpt-4o' }))
+    // 筛选同步写进 URL（T175）：刷新 / 分享链接不丢。jsdom 下 nuqs 的 react-router 适配器以 window.location 为准
+    await waitFor(() => expect(window.location.search).toContain('model=gpt-4o'))
   })
 })

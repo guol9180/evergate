@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { endOfDay, startOfDay, subDays } from 'date-fns'
 import type { DateRange } from 'react-day-picker'
+import { Link } from 'react-router-dom'
+import { parseAsIsoDateTime, parseAsString, useQueryState } from 'nuqs'
 import { BarChart3, Layers, RefreshCw } from 'lucide-react'
 import { useChannels, useLogModels, useTokens, useUsageReport } from '../api/hooks'
 import type { UsageDailyPoint, UsageDimensionRow, UsageHourlyPoint } from '../api/types'
@@ -16,15 +18,69 @@ import { errorMessage } from '../lib/errors'
 
 type Dimension = 'channels' | 'models' | 'tokens'
 
+/** 时间范围与日志页同一套取值：today / 7d / 30d 按本地日计算，custom 用 from / to 两个 ISO 时间。 */
+type Range = 'today' | '7d' | '30d' | 'custom'
+
+// 筛选写在 URL 里（可分享、刷新不丢、概览 KPI 可带参跳转）：空值不写入；history=push 让每次筛选都成为可回退的历史记录
+const url = { history: 'push' as const }
+
+/** 快捷范围按本地日展开；概览「今日」与本页 today 走同一条路径，口径一致。 */
+function rangeDates(range: Range, customFrom: Date | null, customTo: Date | null): DateRange | undefined {
+  if (range === 'custom') return customFrom ? { from: customFrom, to: customTo ?? undefined } : undefined
+  const today = new Date()
+  switch (range) {
+    case 'today':
+      return { from: today, to: today }
+    case '30d':
+      return { from: subDays(today, 29), to: today }
+    default:
+      return { from: subDays(today, 6), to: today }
+  }
+}
+
 // 日期默认值与上限一律按本地日：toISOString 取的是 UTC 日期，东八区 0–8 点会落到昨天
 export default function Usage() {
   usePageTitle(t('page.usage.title'))
-  const [range, setRange] = useState<DateRange | undefined>({ from: subDays(new Date(), 6), to: new Date() })
-  const start = range?.from ? localDateKey(range.from) : ''
-  const end = range?.to ? localDateKey(range.to) : ''
-  const [channelID, setChannelID] = useState('')
-  const [model, setModel] = useState('')
-  const [tokenID, setTokenID] = useState('')
+  const [rangeKey, setRange] = useQueryState('range', { ...parseAsString.withDefault('7d'), ...url })
+  const [customFrom, setCustomFrom] = useQueryState('from', { ...parseAsIsoDateTime, ...url })
+  const [customTo, setCustomTo] = useQueryState('to', { ...parseAsIsoDateTime, ...url })
+  const range = (['today', '7d', '30d', 'custom'] as const).includes(rangeKey as Range) ? (rangeKey as Range) : '7d'
+  const dates = useMemo(() => rangeDates(range, customFrom, customTo), [range, customFrom, customTo])
+  // 日期选择器只表达自定义区间：清空则退回默认近 7 天，避免向接口发空区间
+  const pickDates = (next: DateRange | undefined) => {
+    if (next?.from) {
+      void setRange('custom')
+      void setCustomFrom(next.from)
+      void setCustomTo(next.to ?? null)
+    } else {
+      void setRange('7d')
+      void setCustomFrom(null)
+      void setCustomTo(null)
+    }
+  }
+  const start = dates?.from ? localDateKey(dates.from) : ''
+  const end = dates?.to ? localDateKey(dates.to) : ''
+  const [channelID, setChannelID] = useQueryState('channel', { ...parseAsString.withDefault(''), ...url })
+  const [model, setModel] = useQueryState('model', { ...parseAsString.withDefault(''), ...url })
+  const [tokenID, setTokenID] = useQueryState('token', { ...parseAsString.withDefault(''), ...url })
+  // 分布行下钻日志：时间范围与当前筛选一起带过去；合成行（未命中 / 调试台 / 已删除）没有可筛选的 id
+  const logsHref = (dimension: Dimension, row: UsageDimensionRow) => {
+    const params = new URLSearchParams()
+    if (range === 'custom' && dates?.from) {
+      params.set('from', startOfDay(dates.from).toISOString())
+      if (dates.to) params.set('to', dates.to.toISOString())
+    } else {
+      params.set('range', range)
+    }
+    if (channelID && dimension !== 'channels') params.set('channel', channelID)
+    if (model && dimension !== 'models') params.set('model', model)
+    if (tokenID && dimension !== 'tokens') params.set('token', tokenID)
+    if (row.name_kind) return null
+    if (dimension === 'channels') params.set('channel', String(row.id))
+    if (dimension === 'models') params.set('model', row.name)
+    if (dimension === 'tokens') params.set('token', String(row.id))
+    return `/logs?${params.toString()}`
+  }
   const channels = useChannels()
   const tokens = useTokens()
   const report = useUsageReport({ start, end, channel_id: channelID, model, token_id: tokenID })
@@ -32,8 +88,8 @@ export default function Usage() {
   const modelFacets = useLogModels({
     channel_id: channelID || undefined,
     token_id: tokenID || undefined,
-    start: range?.from ? startOfDay(range.from).toISOString() : undefined,
-    end: range?.to ? endOfDay(range.to).toISOString() : undefined,
+    start: dates?.from ? startOfDay(dates.from).toISOString() : undefined,
+    end: dates?.to ? endOfDay(dates.to).toISOString() : undefined,
   })
   const modelOptions = modelFacetOptions(modelFacets.data?.items ?? [], model)
 
@@ -71,7 +127,7 @@ export default function Usage() {
       <Card>
         <div className="eg-grid eg-grid-auto">
           <Field label={t('logs.filter.dateRange')} className="sm:col-span-2">
-            <DateRangePicker value={range} onChange={setRange} max={new Date()} />
+            <DateRangePicker value={dates} onChange={pickDates} max={new Date()} />
           </Field>
           <Field label={t('logs.filter.channel')}>
             <Select
@@ -147,7 +203,7 @@ export default function Usage() {
 
           <TrendCard daily={daily} />
 
-          <DistributionCard rowsByDimension={rowsByDimension} />
+          <DistributionCard rowsByDimension={rowsByDimension} logsHref={logsHref} />
         </>
       )}
     </div>
@@ -222,7 +278,13 @@ const DIMENSIONS: readonly { value: Dimension; label: Parameters<typeof t>[0] }[
 ]
 
 /** 用量分布：一张表按渠道 / 模型 / 令牌切换维度，替代此前三张并排 Top 卡。 */
-function DistributionCard({ rowsByDimension }: { rowsByDimension: Record<Dimension, UsageDimensionRow[]> }) {
+function DistributionCard({
+  rowsByDimension,
+  logsHref,
+}: {
+  rowsByDimension: Record<Dimension, UsageDimensionRow[]>
+  logsHref: (dimension: Dimension, row: UsageDimensionRow) => string | null
+}) {
   const [dimension, setDimension] = useState<Dimension>('channels')
   const rows = rowsByDimension[dimension]
   return (
@@ -291,6 +353,21 @@ function DistributionCard({ rowsByDimension }: { rowsByDimension: Record<Dimensi
                 ) : (
                   `${fmtMs(row.first_token_avg_ms)} / ${fmtMs(row.first_token_p50_ms ?? undefined)}`
                 ),
+            },
+            {
+              id: 'logs',
+              header: t('usage.viewLogs'),
+              className: 'text-right',
+              cell: (row) => {
+                const href = logsHref(dimension, row)
+                return href ? (
+                  <Link to={href} className="text-xs font-medium text-brand-text hover:underline">
+                    {t('usage.viewLogs')}
+                  </Link>
+                ) : (
+                  <span className="text-subtle">—</span>
+                )
+              },
             },
           ]}
           rows={rows}

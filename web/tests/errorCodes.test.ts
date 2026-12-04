@@ -27,6 +27,46 @@ function goCodes(): Set<string> {
   return codes
 }
 
+/**
+ * relay 侧能落到请求日志 / 管理台的稳定码（T174）：writeOpenAIError 的 code、令牌治理与限流的拒绝码、
+ * 轨迹字面量、return (status, code) 形态的治理 / 结算码，以及 retry.ErrorKind 常量。
+ */
+function relayCodes(): Set<string> {
+  const codes = new Set<string>()
+  const sources = (dir: string) =>
+    readdirSync(join(root, dir))
+      .filter((name) => name.endsWith('.go') && !name.endsWith('_test.go'))
+      .map((name) => readFileSync(join(root, dir, name), 'utf8'))
+  const patterns = [
+    /\bwriteOpenAIError\(c,\s*[^,]+,\s*[^,]+,\s*"([a-z_]+)"/g,
+    /\breject(?:Token|RateLimit)\(c,(?:\s*[^,]+,){2,4}\s*"([a-z_]+)"/g,
+    /\bappendTrace\([^,]+,\s*"([a-z_]+)"/g,
+    /\b(?:ErrorType|errType|nativeErrType|convertErrType):\s*"([a-z_]+)"/g,
+    /\breturn\s+http\.Status\w+,\s*"([a-z_]+)"/g,
+    /\breturn\s+"((?:usage_|quota_|client_disconnected)[a-z_]*)",/g,
+    /\bKind\w+\s+ErrorKind\s*=\s*"([a-z_]+)"/g,
+  ]
+  for (const src of [...sources('internal/relay'), ...sources('internal/retry')]) {
+    for (const pattern of patterns) for (const match of src.matchAll(pattern)) codes.add(match[1])
+  }
+  return codes
+}
+
+test('every relay error code has zh and en copy and a kind badge mapping (T174)', () => {
+  const formatSrc = readFileSync(join(process.cwd(), 'src/lib/format.ts'), 'utf8')
+  const kindBlock = /export const kindKeys[^{]*\{([\s\S]*?)\n\}/.exec(formatSrc)?.[1] ?? ''
+  const mapped = new Set([...kindBlock.matchAll(/^ {2}([a-z_]+): 'kind\.[a-z_]+',$/gm)].map((match) => match[1]))
+  const zh = dict['zh-CN'] as Record<string, string>
+  const en = dict.en as Record<string, string>
+  const codes = relayCodes()
+  assert.ok(codes.size > 30, `expected the relay code list, got ${codes.size}`)
+  for (const code of codes) {
+    assert.ok(mapped.has(code), `kindKeys does not map relay code ${code}`)
+    assert.ok(zh[`kind.${code}`], `zh-CN missing kind.${code}`)
+    assert.ok(en[`kind.${code}`], `en missing kind.${code}`)
+  }
+})
+
 test('every backend error code has zh and en copy and a frontend mapping (T109 ③)', () => {
   const errorsSrc = readFileSync(join(process.cwd(), 'src/lib/errors.ts'), 'utf8')
   const mapped = new Set([...errorsSrc.matchAll(/^ {2}([a-z_]+): 'error\.[a-z_]+',$/gm)].map((match) => match[1]))

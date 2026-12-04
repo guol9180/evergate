@@ -213,6 +213,28 @@ describe('Logs list and detail (T108)', () => {
     await waitFor(() => expect(state.refetch).toHaveBeenCalledTimes(1))
   })
 
+  it('localizes governance error codes and colors the badge by layer (T174)', async () => {
+    const user = userEvent.setup()
+    state.logs = [
+      {
+        ...failedLog,
+        id: 9,
+        model: 'gpt-gov',
+        upstream_model: 'gpt-gov',
+        error_type: 'token_disabled',
+        error_message: 'token disabled',
+        retry_trace: null,
+      },
+    ]
+    renderLogs()
+    await user.click(screen.getByText('gpt-gov'))
+    const dialog = await screen.findByRole('dialog')
+    // 治理码不再是原始 snake_case，徽标按「令牌 / 客户端」层给 warning 色
+    const badge = within(dialog).getByText(t('kind.token_disabled'))
+    expect(badge.className).toContain('warning')
+    expect(within(dialog).queryByText('token_disabled')).toBeNull()
+  })
+
   it('flags a successful request without usage and carries no cost semantics', async () => {
     const user = userEvent.setup()
     renderLogs()
@@ -299,6 +321,38 @@ describe('RetryTimeline', () => {
     expect(screen.getByText('上游 1305')).toBeTruthy()
     expect(screen.getByText('gpt-4o-mini')).toBeTruthy()
     expect(screen.getByText('预算降级')).toBeTruthy()
+  })
+
+  it('maps gateway-internal and upstream kinds to localized labels with layer tones (T174)', () => {
+    render(
+      <RetryTimeline
+        attempts={[
+          {
+            channel_id: 1,
+            channel_name: 'OpenAI 主渠道',
+            key_id: 3,
+            attempt: 1,
+            status_code: 0,
+            error_type: 'decrypt',
+            error_message: 'cipher: authentication failed',
+            elapsed_ms: 5,
+          },
+          {
+            channel_id: 2,
+            channel_name: 'DeepSeek 备用',
+            key_id: 7,
+            attempt: 2,
+            status_code: 429,
+            error_type: 'rate_limited',
+            error_message: 'HTTP 429',
+            elapsed_ms: 50,
+          },
+        ]}
+      />,
+    )
+    // 网关内部错误（master_key 不匹配）用 danger；上游限流不是调用方的错，用 neutral
+    expect(screen.getByText(t('kind.decrypt')).className).toContain('danger')
+    expect(screen.getByText(t('kind.rate_limited')).className).toContain('neutral')
   })
 })
 

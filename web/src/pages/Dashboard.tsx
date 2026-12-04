@@ -154,6 +154,7 @@ export default function Dashboard() {
             </li>
           ))}
         </ol>
+        <p className="mx-auto mt-3 max-w-md text-xs text-subtle">{t('dashboard.onboarding.backupHint')}</p>
       </Card>
     ) : facts.keys === 0 ? (
       <Card className="p-8">
@@ -211,11 +212,26 @@ export default function Dashboard() {
   })
 
   // KPI 卡片：纯数字走 number-flow 滚动，时长等非纯数字保持文本
-  const kpis: ({ label: string; icon: typeof Activity } & ({ flow: number; suffix?: string; format?: Format } | { text: string }))[] = [
-    { label: t('dashboard.kpi.today'), flow: s?.total ?? 0, icon: Activity },
+  // 今日三张卡可点到用量页的「今天」（与概览同一本地日口径）；异常渠道卡不跳，渠道页没有 URL 预筛
+  const kpis: ({ label: string; icon: typeof Activity; to?: string } & (
+    { flow: number; suffix?: string; format?: Format } | { text: string }
+  ))[] = [
+    { label: t('dashboard.kpi.today'), flow: s?.total ?? 0, icon: Activity, to: '/usage?range=today' },
     // 接口给的是已乘 100 的百分数（87.5 = 87.5%），只补后缀，不再按 percent 格式化
-    { label: t('dashboard.kpi.successRate'), flow: s?.success_rate ?? 0, suffix: '%', format: { maximumFractionDigits: 1 }, icon: Zap },
-    { label: t('dashboard.kpi.todayTokens'), text: s ? fmtTokensShort(s.tokens_in + s.tokens_out) : '—', icon: Coins },
+    {
+      label: t('dashboard.kpi.successRate'),
+      flow: s?.success_rate ?? 0,
+      suffix: '%',
+      format: { maximumFractionDigits: 1 },
+      icon: Zap,
+      to: '/usage?range=today',
+    },
+    {
+      label: t('dashboard.kpi.todayTokens'),
+      text: s ? fmtTokensShort(s.tokens_in + s.tokens_out) : '—',
+      icon: Coins,
+      to: '/usage?range=today',
+    },
     { label: t('dashboard.kpi.abnormal'), flow: chs.filter((c) => c.status !== 'active').length, icon: AlertTriangle },
   ]
 
@@ -249,18 +265,29 @@ export default function Dashboard() {
             <LoadError error={stats.error} onRetry={() => void stats.refetch()} title={t('loadFailed.stats')} />
           )}
           <div className="eg-grid eg-grid-kpi">
-            {kpis.map((c) => (
-              <Card key={c.label} className="p-4">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <c.icon size={14} className="text-subtle" aria-hidden="true" />
-                  {c.label}
-                </div>
-                <div className="mt-1 text-2xl font-bold text-foreground">
-                  {/* 数字用 number-flow 滚动（自动尊重减少动态偏好）；非纯数字（时长）保持文本 */}
-                  {'flow' in c ? <NumberFlow value={c.flow} suffix={c.suffix} format={c.format} /> : c.text}
-                </div>
-              </Card>
-            ))}
+            {kpis.map((c) => {
+              const body = (
+                <>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground transition-colors group-hover:text-brand-text">
+                    <c.icon size={14} className="text-subtle" aria-hidden="true" />
+                    {c.label}
+                  </div>
+                  <div className="mt-1 text-2xl font-bold text-foreground">
+                    {/* 数字用 number-flow 滚动（自动尊重减少动态偏好）；非纯数字（时长）保持文本 */}
+                    {'flow' in c ? <NumberFlow value={c.flow} suffix={c.suffix} format={c.format} /> : c.text}
+                  </div>
+                </>
+              )
+              return c.to ? (
+                <Link key={c.label} to={c.to} className="group block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <Card className="p-4">{body}</Card>
+                </Link>
+              ) : (
+                <Card key={c.label} className="p-4">
+                  {body}
+                </Card>
+              )
+            })}
           </div>
 
           {/* 渠道健康列表（HealthSummaryStrip 模式） */}

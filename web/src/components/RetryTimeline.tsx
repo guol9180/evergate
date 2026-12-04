@@ -1,6 +1,6 @@
 import { ArrowRight, CornerDownRight } from 'lucide-react'
 import type { RetryAttempt } from '../api/types'
-import { describeUpstreamError, fmtMs, httpStatusTone, kindText } from '../lib/format'
+import { describeUpstreamError, fmtMs, httpStatusTone, kindText, kindTone } from '../lib/format'
 import { t, tf } from '../lib/i18n'
 import { Badge } from './ui'
 
@@ -80,7 +80,7 @@ function AttemptRow({ a, last }: { a: RetryAttempt; last: boolean }) {
         <div className="mt-0.5 text-xs text-success-text">{t('retry.success')}</div>
       ) : (
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-          <Badge tone="danger" compact>
+          <Badge tone={kindTone(a.error_type)} compact>
             {kindText(a.error_type)}
           </Badge>
           {upstream.code && (

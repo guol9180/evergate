@@ -30,7 +30,7 @@ import type { ColumnVisibilityState } from '@tanstack/react-table'
 import { notify } from '../components/Toaster'
 import RetryTimeline, { lastAttempt } from '../components/RetryTimeline'
 import type { RequestLog } from '../api/types'
-import { describeUpstreamError, fmtInt, fmtMs, httpStatusTone, kindText, statusTone } from '../lib/format'
+import { describeUpstreamError, fmtInt, fmtMs, httpStatusTone, kindText, kindTone, statusTone } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { modelFacetOptions } from '../lib/logModels'
 import { colon, t, tf } from '../lib/i18n'
@@ -579,7 +579,7 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
         <Disclosure
           title={t('logs.section.error')}
           badge={
-            <Badge tone="danger" compact>
+            <Badge tone={kindTone(log.error_type)} compact>
               {kindText(log.error_type)}
             </Badge>
           }
