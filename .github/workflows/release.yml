@@ -223,6 +223,11 @@ jobs:
             echo "mode=none" >> "$GITHUB_OUTPUT"
           fi
 
+      # npm Trusted Publishing 要求 npm CLI ≥ 11.5.1；setup-node 的 Node 22 自带 10.x。token 模式不升级、行为不变。
+      - name: Upgrade npm CLI for Trusted Publishing
+        if: steps.npm.outputs.mode == 'oidc'
+        run: node scripts/ensure-npm-cli.mjs
+
       - name: Publish npm packages
         if: steps.npm.outputs.enabled == 'true'
         env:
@@ -506,6 +511,10 @@ jobs:
           (cd verify && sha256sum "${artifacts[@]}" > "evergate_${version}_checksums.txt")
           gh release upload "$RELEASE_TAG" "verify/evergate_${version}_checksums.txt" --clobber
           (cd verify && sha256sum -c "evergate_${version}_checksums.txt")
+
+      - name: Upgrade npm CLI for Trusted Publishing
+        if: vars.NPM_TRUSTED_PUBLISHING == 'true'
+        run: node scripts/ensure-npm-cli.mjs
 
       - name: Publish npm update package
         env:

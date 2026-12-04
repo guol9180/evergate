@@ -532,6 +532,20 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-04 执行 以 `1585d22`（feat）+ `896d101`（docs）fast-forward 推送 main；CI `47276642490` 全绿（Quality 8m3s、Security 35s、macOS cgo skipped）；tag `v0.14.0` → `896d101`；Release `47277645587` 全绿：gate-ci → create-release → release 与 windows-installer 并行 → verify-release（quality 复用 main CI、macOS-installer 按开关 skipped）。GitHub Release `v0.14.0` 正式版（draft=false / prerelease=false，2026-12-04T05:57:47Z）：Windows setup 10,837,136 B（SHA256 `36CC968958F4A9868073928EB94DE084B7A2999EA9A9997B060A1DC6C80C6E21`）、Linux tar.gz 11,983,579 B（SHA256 `5144EEE4DE0939DFF854CA9D25664710EA48AD1DAAC4BC39BA1188D99193C98E`）、checksums 207 B；下载重算一致
   - 2026-12-04 验证 npm：发布后主包 / linux / darwin 数分钟内落到 0.14.0，`updates` 约 7 分钟、`win32-x64` 约 14 分钟后才落盘（release 日志 `publish already succeeded, continuing`，registry 异步处理延迟；期间 `@0.14.0` 版本对象 404，未做任何干预、未重放 workflow，与 T162 的「tarball 持续 404 + 409 staged」不同）。最终五包 `latest=0.14.0`（`@heguoliang/evergate`、`evergate-win32-x64`、`evergate-linux-amd64`、`evergate-darwin-arm64`、`evergate-updates`），npmmirror 主包与 win32 已同步 0.14.0；`npm pack @heguoliang/evergate-win32-x64@0.14.0` 成功（12,284,515 B）。发版检查清单第 4 节「真实升级一次 / 全新安装一次」需用户在 8787 环境执行，本会话未做。RISK #1：本次发版 `NPM_TOKEN` 仍在有效期，下次发版（≥ 2026-12-13）前必须先轮换或切换 Trusted Publishing。状态 → done
 
+#### T173: npm 发布切换到 Trusted Publishing（OIDC）（P1，基础设施）
+
+- 目标：按 npm 官方 Trusted Publishing 替换 30 天过期的 `NPM_TOKEN`：五个 npm 包已在 npmjs.com 配置 GitHub Actions 受信发布者（`guol9180/evergate` 的 `release.yml`）；仓库侧补齐 npm CLI 门槛并开启 `NPM_TRUSTED_PUBLISHING`，首次 OIDC 发版成功后删除 `NPM_TOKEN`
+- 验收标准：
+  1. npm 侧：`@heguoliang/evergate` / `evergate-win32-x64` / `evergate-linux-amd64` / `evergate-darwin-arm64` / `evergate-updates` 五包各有一条 Trusted Publisher 连接（GitHub Actions，`guol9180/evergate`，`release.yml`，允许 npm publish + npm dist-tag）
+  2. `release.yml` 的 `release` 与 `verify-release` 两个发布 job 在 OIDC 模式下先把 npm CLI 升级到 ≥ 11.5.1 并校验（`scripts/ensure-npm-cli.mjs`，有单测）；token 模式不升级、行为不变
+  3. 仓库变量 `NPM_TRUSTED_PUBLISHING=true`；`NPM_TOKEN` 保留到首次 OIDC 发版成功后再删除
+  4. 首次 OIDC 发版：Release 日志出现 `--provenance`、不再写 `.npmrc`；五个包的 Trusted Publisher 状态从 Pending validation 变为已验证（截止 2026-12-06 13:52–13:56 UTC）；npm 包页出现 provenance 标记
+- 边界：不改发布产物与版本规则；不启用 staged publishing（发版全自动，staged 需人工批准且 verify-release 会失败）；首次 OIDC 发版验证通过前不删除 token
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-04 计划 用户 2026-12-04 要求处理 npm 配置：RISK #1 的 `NPM_TOKEN` 12-13 过期，且 npm 横幅提示绕过 2FA 的 token 2027-01 起不能再直接发布；选定 Trusted Publishing（npm 官方要求 npm CLI ≥ 11.5.1、Node ≥ 22.14；`release.yml` 用 setup-node 的 Node 22 自带 npm 10.9.x，需先补升级步骤再开变量）
+  - 2026-12-04 执行 npm 侧：经内置浏览器为五个包逐个创建 Trusted Publisher 连接（GitHub Actions，`guol9180/evergate`，`release.yml`，Label `evergate-release`，勾选 Allow npm publish + Allow npm dist-tag），每包一次安全密钥 2FA 由用户完成；复核五包权限一致，状态 Pending validation，需在 2026-12-06 13:52–13:56 UTC 前发布一次
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`
