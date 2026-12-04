@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
 	"evergate/internal/httpx"
@@ -157,7 +156,7 @@ func (a *API) changePassword(c *gin.Context) {
 		fail(c, http.StatusUnauthorized, "wrong_old_password", "旧密码错误")
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	hash, err := store.HashAdminPassword(req.NewPassword)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "hash_failed", "加密失败")
 		return
@@ -166,7 +165,7 @@ func (a *API) changePassword(c *gin.Context) {
 	var version string
 	err = a.opt.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&store.Admin{}).Where("id = ?", admin.ID).
-			Updates(map[string]any{"password_hash": string(hash), "must_change_password": false}).Error; err != nil {
+			Updates(map[string]any{"password_hash": hash, "must_change_password": false}).Error; err != nil {
 			return err
 		}
 		version, err = store.RotateSessionKeyVersion(tx)

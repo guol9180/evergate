@@ -3,9 +3,12 @@ package store
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"math/big"
 	"strings"
 	"unicode"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 // 随机密码字符集：四类字符各至少一个，保证常见密码策略均可通过。
@@ -15,6 +18,26 @@ const (
 	pwDigits  = "0123456789"
 	pwSymbols = "!@#$%^&*-_+="
 )
+
+// adminBcryptCost 是管理员密码哈希的 bcrypt 开销，生产固定为 bcrypt.DefaultCost。
+// 默认开销下一次哈希 / 比对约 70ms，admin 测试包每个用例要走 4 次，-race 下整包超过 4 分钟，测试用 SetBcryptCostForTest 临时调低。
+var adminBcryptCost = bcrypt.DefaultCost
+
+// SetBcryptCostForTest 覆盖管理员密码的 bcrypt 开销，返回恢复函数；只供测试使用。
+func SetBcryptCostForTest(cost int) func() {
+	prev := adminBcryptCost
+	adminBcryptCost = cost
+	return func() { adminBcryptCost = prev }
+}
+
+// HashAdminPassword 生成管理员密码哈希；首启创建、首启向导创建与改密共用，开销统一取 adminBcryptCost。
+func HashAdminPassword(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), adminBcryptCost)
+	if err != nil {
+		return "", fmt.Errorf("hash admin password: %w", err)
+	}
+	return string(hash), nil
+}
 
 // InitialAdminPassword 决定首次启动管理员密码：环境变量 EVERGATE_INITIAL_ADMIN_PASSWORD 非空时优先（自动化/容器场景），
 // 否则生成 16 位随机密码。返回是否来自环境变量。

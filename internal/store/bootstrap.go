@@ -23,11 +23,11 @@ func EnsureAdmin(db *gorm.DB, username, password string) (bool, error) {
 	if count > 0 {
 		return false, nil
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hash, err := HashAdminPassword(password)
 	if err != nil {
-		return false, fmt.Errorf("hash admin password: %w", err)
+		return false, err
 	}
-	admin := Admin{Username: username, PasswordHash: string(hash), MustChangePassword: true}
+	admin := Admin{Username: username, PasswordHash: hash, MustChangePassword: true}
 	if err := db.Create(&admin).Error; err != nil {
 		return false, fmt.Errorf("create default admin: %w", err)
 	}
@@ -45,11 +45,11 @@ func SetupRequired(db *gorm.DB) (bool, error) {
 
 // CreateAdmin 创建已设定密码的管理员，不强制首登改密（首启设置向导用）。
 func CreateAdmin(db *gorm.DB, username, password string) error {
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hash, err := HashAdminPassword(password)
 	if err != nil {
-		return fmt.Errorf("hash admin password: %w", err)
+		return err
 	}
-	admin := Admin{Username: username, PasswordHash: string(hash), MustChangePassword: false}
+	admin := Admin{Username: username, PasswordHash: hash, MustChangePassword: false}
 	// MustChangePassword 的列默认值是 true，GORM 会跳过零值插入，必须显式回写 false
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&admin).Error; err != nil {

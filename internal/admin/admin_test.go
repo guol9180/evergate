@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
 	"evergate/internal/breaker"
@@ -22,6 +24,14 @@ import (
 	"evergate/internal/settings"
 	"evergate/internal/store"
 )
+
+// TestMain 把 bcrypt 开销降到最小：几乎每个用例都要建管理员、首登改密再登录，默认开销在 -race 下让整包跑 4 分钟以上。
+func TestMain(m *testing.M) {
+	restore := store.SetBcryptCostForTest(bcrypt.MinCost)
+	code := m.Run()
+	restore()
+	os.Exit(code)
+}
 
 type testEnv struct {
 	engine  *gin.Engine

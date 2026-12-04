@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -37,6 +38,25 @@ func TestMigrateCreatesAllTables(t *testing.T) {
 
 // 测试专用固定密码；生产初始密码由 InitialAdminPassword 随机生成（T75）。
 const testAdminPassword = "admin123"
+
+func TestHashAdminPasswordDefaultCost(t *testing.T) {
+	hash, err := HashAdminPassword(testAdminPassword)
+	if err != nil {
+		t.Fatalf("HashAdminPassword: %v", err)
+	}
+	if cost, err := bcrypt.Cost([]byte(hash)); err != nil || cost != bcrypt.DefaultCost {
+		t.Fatalf("生产哈希开销 = %d, %v；应为 bcrypt.DefaultCost(%d)", cost, err, bcrypt.DefaultCost)
+	}
+	restore := SetBcryptCostForTest(bcrypt.MinCost)
+	defer restore()
+	fast, err := HashAdminPassword(testAdminPassword)
+	if err != nil {
+		t.Fatalf("HashAdminPassword(min cost): %v", err)
+	}
+	if cost, err := bcrypt.Cost([]byte(fast)); err != nil || cost != bcrypt.MinCost {
+		t.Fatalf("测试开销 = %d, %v；应为 bcrypt.MinCost(%d)", cost, err, bcrypt.MinCost)
+	}
+}
 
 func TestEnsureAdminCreatesOnceAndIdempotent(t *testing.T) {
 	db := newTestDB(t)
