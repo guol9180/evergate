@@ -4,7 +4,7 @@
 
 | # | 风险 | 可能性 | 影响 | 缓解措施 | 复查日期 |
 |---|---|---|---|---|---|
-| 1 | `NPM_TOKEN`（2026-11-13 创建，30 天有效）约 2026-12-13 到期；publish 失败会连带 Release job 失败、GitHub Release 不创建 | 高（确定日期） | 高 | 2026-11-29 v0.8.0 发版前确认 Secret 仍在；2026-12-01 前轮换，或在 npmjs.com 为五个包配置 Trusted Publishing 并设仓库变量 `NPM_TRUSTED_PUBLISHING=true`（workflow 已支持 OIDC）；2026-11-26 v0.7.0 发布前确认未过期，五包发布成功；2026-12-01 v0.9.0 五包发布成功；**2026-12-02 v0.10.0 发版时 token 仍在有效期内；2026-12-04 v0.13.0 五包发布成功（token 仍有效），但下次发版（≥ 2026-12-13）前必须先轮换 token 或切换 Trusted Publishing，否则 Release job 必红** | 2026-12-13 |
+| 1 | `NPM_TOKEN`（2026-11-13 创建，30 天有效）约 2026-12-13 到期；publish 失败会连带 Release job 失败、GitHub Release 不创建 | 高（确定日期） | 高 | 2026-11-29 v0.8.0 发版前确认 Secret 仍在；2026-12-01 前轮换，或在 npmjs.com 为五个包配置 Trusted Publishing 并设仓库变量 `NPM_TRUSTED_PUBLISHING=true`（workflow 已支持 OIDC）；2026-11-26 v0.7.0 发布前确认未过期，五包发布成功；2026-12-01 v0.9.0 五包发布成功；**2026-12-02 v0.10.0 发版时 token 仍在有效期内；2026-12-04 v0.13.0 / v0.14.0 五包发布成功（token 仍有效），但下次发版（≥ 2026-12-13）前必须先轮换 token 或切换 Trusted Publishing，否则 Release job 必红** | 2026-12-13 |
 | 2 | main 分支此前无 CI，第 38 版才进 quality job | 高→已缓解 | 中 | `ci.yml` 已覆盖 main push / PR：`go test -race`、vet、前端 lint/test/build、覆盖率门禁、gitleaks、actionlint、macOS cgo 编译 | 2026-12-15 |
 | 3 | 应用内自更新从未在真实历史版本上端到端成功一次 | 中→已缓解 | 高 | 发版检查清单新增"真实旧→新升级一次"；T50v 跟踪；2026-11-26 用户手动验收 v0.7.0 发布并关闭 T95（含真实旧→新升级项）；2026-12-02 用户确认 v0.8.0 → v0.9.0 真实升级复验通过（T147v 关卡） | 2026-12-15 |
 | 4 | SQLite 单文件，AutoMigrate 不可逆，此前无备份 | 中 | 高 | 升级前自动备份到 `data/backups/`（保留 5 份）；回滚步骤见 [回滚与备份](./回滚与备份.md) | 2026-12-15 |
