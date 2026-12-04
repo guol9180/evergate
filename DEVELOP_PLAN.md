@@ -247,12 +247,14 @@ P0 功能完成定义（1–10 全部通过）：
   5. 测试：同渠道 A 熔断时 B 仍可调度且 key 仍 active；半开成功回 active、失败升档；归因矩阵（401 / 429 / 5xx / model_not_found）；调度覆盖 ≥90%、relay ≥81%
 - 边界：熔断状态只存内存，重启清零；不做渠道级熔断；不改 key 退避档位
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-03 计划 建卡（计划模式）；与 T158 同批次发布，先于 T158 实施以便别名绑定直接复用 breaker 剔除
   - 2026-12-03 计划 实现方案：`internal/breaker` 以 `(channel_id, 上游模型名)` 为键，closed → 连续 N 次失败 → open（基础 60s，半开失败翻倍，封顶 30m）→ 到期半开仅放行 1 个并发；relay 成功 / 失败统一走新归因函数（auth / rate_limited → key，transient / model_unavailable → breaker，非重试类只记统计），调度循环在候选进入 key 轮询前 `Acquire` 探测名额并在离开候选时释放；设置项 `model_breaker_fail_threshold` / `model_breaker_base_ms` 落 `runtime_settings` 并热更新；渠道详情返回 `breakers` 数组，全部模型 open 时状态降为 degraded；重试轨迹新增 `model_breaker_open`。分支 `feat/t157-model-breaker`
   - 2026-12-04 决策 用户指令「除待外部条件或人工复验外，其余一次性开发完成然后发版」：T157 → T158 → T167 → T168 收尾 → 发布 v0.13.0 在同一分支 `feat/t169-v0.13.0-batch` 顺序执行。T157 WIP 自 `stash@{0}` 恢复（基于 v0.12.0，需与 T165 / T168 的 relay / store / 前端改动合并，`web/dist` 丢弃后重建）
   - 2026-12-04 执行 `git stash branch feat/t157-restore "stash@{0}"` 恢复 WIP：跟踪文件改动 394 行 / 56 文件 + 未跟踪 `internal/breaker`（breaker.go 268 行 + 测试 154 行）、`admin/t157_breaker_test.go`、`relay/t157_breaker_test.go`。恢复点 `f06c8fb`（v0.12.0），rebase 到 T168 之后开始解冲突
+  - 2026-12-04 执行 rebase 解冲突 3 处：`relay.go` T165 回退分支保留并把 `recordKeyFailure` 换成归因函数；`fallback.go` 调度循环采用 T157 的 `Acquire/release` 闭包结构，T165 的 `outcomeNextBridge` 同渠道桥接重试嵌入 key 循环内；`DEVELOP_PLAN.md` 里程碑与卡面取 HEAD、T157 进度两段并存。`web/dist` 丢弃待重建
+  - 2026-12-04 验证 对照卡面 5 条验收逐项核查 WIP：①`internal/breaker` 状态机（closed→阈值→open，基础 60s 翻倍封顶 30m，到期半开单探测）；②`reportAttemptFailure` 归因：`KindAuth`/`KindRateLimited` → key 状态机，`KindTransient`/`KindModelUnavailable` → breaker，全部 5 条流式路径 + 非流式 + 解密失败统一调用；③调度循环候选进入 key 轮询前 `Acquire`，拒绝即记 `model_breaker_open` 轨迹；设置项 `model_breaker_fail_threshold` / `model_breaker_base_ms` 落 `runtime_settings`，保存后 `syncBreakerConfig` 热更新；④渠道详情返回 `breakers` 数组（按 `model_mapping` 换算上游名），`channelStatus` 仅全部模型开路时降为 degraded，删除渠道回收状态，前端 `ModelBreakerChips` 展示；⑤测试：`breaker_test.go` 7 例（阈值 / 半开单探测 / 半开成功复位 / 半开失败升档封顶 / AllOpen / 配置热更新 / 开路期不延长）+ `relay/t157_breaker_test.go` 4 例（同渠道 A 开路 B 可用且 key 保持 active 且开路期不打上游 / 归因矩阵 401·429·5xx·model_not_found / 全部候选开路 503 + 轨迹标记 / 渠道详情暴露 breakers）+ 前端 `modelBreakerChips` 1 例。`go build ./...`、`go vet ./...`、breaker / relay / admin / settings 测试、web `tsc -b` / `lint` / 相关 UI 用例全过。状态 → done
 
 #### T158: 模型别名层——同一对外名绑定多供应商，按优先级 / 权重自动切换（P1，用户决策，v0.13.0）
 
@@ -447,6 +449,7 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：planned
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-04 计划 由用户 2026-12-04 指令建卡；T157 → T158 → T167 → T168 收尾全部完成并过门禁后发版
+- 状态：in-progress
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
