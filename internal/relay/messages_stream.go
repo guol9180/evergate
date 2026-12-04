@@ -57,7 +57,7 @@ func (r *Relay) streamNativeMessagesResponse(c *gin.Context, resp *http.Response
 			err = retry.ErrFirstTokenTimeout
 		}
 		cls := retry.Classify(retry.Result{Err: err})
-		r.reportKeyFailure(key.ID, cls, err.Error())
+		r.reportAttemptFailure(cand, key.ID, cls, err.Error())
 		appendTrace(0, string(cls.Kind), err.Error())
 		return outcomeNextChannel
 	}
@@ -65,15 +65,15 @@ func (r *Relay) streamNativeMessagesResponse(c *gin.Context, resp *http.Response
 		appendTrace(0, string(cls.Kind), "upstream Messages stream error event")
 		switch cls.Kind {
 		case retry.KindRateLimited, retry.KindAuth:
-			r.reportKeyFailure(key.ID, cls, "upstream Messages stream error event")
+			r.reportAttemptFailure(cand, key.ID, cls, "upstream Messages stream error event")
 			return outcomeNextKey
 		default:
-			r.recordKeyFailure(key.ID, "upstream Messages stream error event")
+			r.reportAttemptFailure(cand, key.ID, cls, "upstream Messages stream error event")
 			return outcomeNextChannel
 		}
 	}
 
-	r.reportKeySuccess(key.ID)
+	r.reportAttemptSuccess(cand, key.ID)
 	appendTrace(http.StatusOK, "", "")
 	r.recordHit(c, hit, cand.Channel, key, cand.UpstreamModel, r.opt.Now().Sub(attemptStart))
 	parseMessagesEventUsage(first.data, hit)
@@ -149,7 +149,7 @@ func (r *Relay) streamMessagesBridgeResponse(c *gin.Context, resp *http.Response
 			err = retry.ErrFirstTokenTimeout
 		}
 		cls := retry.Classify(retry.Result{Err: err})
-		r.reportKeyFailure(key.ID, cls, err.Error())
+		r.reportAttemptFailure(cand, key.ID, cls, err.Error())
 		appendTrace(0, string(cls.Kind), err.Error())
 		return outcomeNextChannel
 	}
@@ -157,15 +157,15 @@ func (r *Relay) streamMessagesBridgeResponse(c *gin.Context, resp *http.Response
 		appendTrace(0, string(cls.Kind), "upstream stream error event")
 		switch cls.Kind {
 		case retry.KindRateLimited, retry.KindAuth:
-			r.reportKeyFailure(key.ID, cls, "upstream stream error event")
+			r.reportAttemptFailure(cand, key.ID, cls, "upstream stream error event")
 			return outcomeNextKey
 		default:
-			r.recordKeyFailure(key.ID, "upstream stream error event")
+			r.reportAttemptFailure(cand, key.ID, cls, "upstream stream error event")
 			return outcomeNextChannel
 		}
 	}
 
-	r.reportKeySuccess(key.ID)
+	r.reportAttemptSuccess(cand, key.ID)
 	appendTrace(http.StatusOK, "", "")
 	r.recordHit(c, hit, cand.Channel, key, cand.UpstreamModel, r.opt.Now().Sub(attemptStart))
 

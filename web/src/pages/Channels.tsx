@@ -47,10 +47,20 @@ import { DataTable, DataTableColumnToggle, type DataTableColumn, NumberField } f
 import { NumberFormField } from '../components/ui-forms'
 import { notify } from '../components/Toaster'
 import ModelPicker from '../components/ModelPicker'
+import ModelBreakerChips from '../components/ModelBreakerChips'
 import type { Channel, ChannelCatalogDiff, ChannelDetail, ChannelTimeouts, TestResult } from '../api/types'
 import type { ColumnVisibilityState } from '@tanstack/react-table'
 import { CHANNEL_PRESETS, CUSTOM_CHANNEL_PRESET, findChannelPreset, uniquePresetName } from '../lib/channelPresets'
-import { channelStateTone, fmtInt, fmtMs, fmtTime, formatRemainingSeconds, keyImportMessage, stateLabel, statusRank } from '../lib/format'
+import {
+  channelStateTone,
+  fmtInt,
+  fmtMs,
+  fmtTime,
+  formatRemainingSeconds,
+  keyImportMessage,
+  stateLabel,
+  statusRank,
+} from '../lib/format'
 import { applyModelSelection } from '../lib/modelSelection'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
@@ -565,6 +575,7 @@ function KeysPanel({ channelId, onDeleteKey }: { channelId: number; onDeleteKey:
   return (
     <Card className="eg-expand-in">
       <h3 className="mb-3 text-sm font-semibold">{tf('channels.keys.title', { name: detail.data.channel.name })}</h3>
+      <ModelBreakerChips breakers={detail.data.breakers ?? []} />
       {detail.data.keys.length === 0 ? (
         <Empty icon={<KeyRound size={20} />} title={t('channels.keys.emptyTitle')} hint={t('channels.keys.emptyHint')} />
       ) : (
@@ -1140,3 +1151,4 @@ function splitLines(text: string): string[] {
     .map((item) => item.trim())
     .filter(Boolean)
 }
+

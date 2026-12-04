@@ -152,9 +152,10 @@ func TestRelayPersistsKeyAttemptStatistics(t *testing.T) {
 		t.Fatalf("read key: %v", err)
 	}
 
-	env.reportKeySuccess(key.ID)
-	env.recordKeyFailure(key.ID, "model unavailable")
-	env.reportKeyFailure(key.ID, retry.Classification{Kind: retry.KindTransient}, "upstream unavailable")
+	cand := router.Candidate{Channel: &store.Channel{ID: key.ChannelID}, UpstreamModel: "test"}
+	env.reportAttemptSuccess(cand, key.ID)
+	env.reportAttemptFailure(cand, key.ID, retry.Classification{Kind: retry.KindModelUnavailable}, "model unavailable")
+	env.reportAttemptFailure(cand, key.ID, retry.Classification{Kind: retry.KindTransient}, "upstream unavailable")
 	env.FlushKeyStats() // 统计异步落库，断言前显式刷盘
 
 	var row store.ChannelKey
@@ -1605,7 +1606,7 @@ func TestAcceptance7AllChannelsExhausted(t *testing.T) {
 	if !strings.Contains(errResp.Error.Message, "http 502") {
 		t.Fatalf("message 应携带最后一次上游状态而非只有耗尽: %+v", errResp)
 	}
-	// 连打 3 次后两 key 均进入 cooldown，第 4 次直接无可用 key（不再打上游）
+	// 连打 3 次后两个 (渠道, m) 熔断均开路，第 4 次直接无候选（不再打上游）
 	for i := 0; i < 2; i++ {
 		if resp, _ := env.chat(t, `{"model":"m","messages":[]}`); resp.StatusCode != 503 {
 			t.Fatalf("第 %d 次仍应 503", i+2)
@@ -1614,14 +1615,14 @@ func TestAcceptance7AllChannelsExhausted(t *testing.T) {
 	h1, _, _ := up1.snapshot()
 	h2, _, _ := up2.snapshot()
 	if h1 != 3 || h2 != 3 {
-		t.Fatalf("3 次失败后 key 应冷却（各渠道恰被尝试 3 次）: up1=%d up2=%d", h1, h2)
+		t.Fatalf("3 次失败后熔断应开路（各渠道恰被尝试 3 次）: up1=%d up2=%d", h1, h2)
 	}
 	resp4, _ := env.chat(t, `{"model":"m","messages":[]}`)
 	if resp4.StatusCode != 503 {
-		t.Fatalf("冷却后应仍返回 503")
+		t.Fatalf("熔断后应仍返回 503")
 	}
 	if h1, _, _ = up1.snapshot(); h1 != 3 {
-		t.Fatalf("冷却期上游不应再被调用, got %d", h1)
+		t.Fatalf("熔断期上游不应再被调用, got %d", h1)
 	}
 }
 
@@ -1825,9 +1826,9 @@ func TestModelNotFoundFailsOverToNextChannel(t *testing.T) {
 	}
 }
 
-// ---------- 学习成果回归：瞬时错误单请求内跳渠道 + 跨请求阈值冷却（混合策略） ----------
+// ---------- 学习成果回归：瞬时错误单请求内跳渠道 + 跨请求熔断（不惩罚 key） ----------
 
-func TestTransientSkipsSecondKeyAndCoolsAfterThreshold(t *testing.T) {
+func TestTransientSkipsSecondKeyAndOpensModelBreaker(t *testing.T) {
 	env := newEnv(t)
 	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -1842,28 +1843,35 @@ func TestTransientSkipsSecondKeyAndCoolsAfterThreshold(t *testing.T) {
 	if h, _, auths := up.snapshot(); h != 1 || len(auths) != 1 {
 		t.Fatalf("瞬时错误应跳过同渠道第二把 key: hits=%d auths=%v", h, auths)
 	}
-	// WRR 轮流选 key：6 次请求后两把 key 各计满 3 次失败进入冷却
-	for i := 0; i < 5; i++ {
+	// WRR 轮流选 key：再打 2 次，连续 3 次 5xx 后该 (渠道, m) 熔断开路
+	for i := 0; i < 2; i++ {
 		if resp, _ := env.chat(t, `{"model":"m","messages":[]}`); resp.StatusCode != 503 {
 			t.Fatalf("第 %d 次应 503", i+2)
 		}
 	}
 	hits, _, _ := up.snapshot()
-	if hits != 6 {
-		t.Fatalf("6 次请求应合计 6 次上游调用（每请求恰一把 key）: %d", hits)
+	if hits != 3 {
+		t.Fatalf("3 次请求应合计 3 次上游调用（每请求恰一把 key）: %d", hits)
 	}
-	if state := env.pool.StateMachine().State(lookupKeyID(t, env, "sk-1")); state != store.KeyStateCooldown {
-		t.Fatalf("持续 5xx 达阈值应冷却 key1: %s", state)
+	var ch store.Channel
+	if err := env.db.First(&ch, "name = ?", "only").Error; err != nil {
+		t.Fatalf("load channel: %v", err)
 	}
-	if state := env.pool.StateMachine().State(lookupKeyID(t, env, "sk-2")); state != store.KeyStateCooldown {
-		t.Fatalf("持续 5xx 达阈值应冷却 key2: %s", state)
+	if state := env.pool.StateMachine().State(lookupKeyID(t, env, "sk-1")); state != store.KeyStateActive {
+		t.Fatalf("5xx 不应冷却 key1: %s", state)
 	}
-	// 冷却后不再打上游
+	if state := env.pool.StateMachine().State(lookupKeyID(t, env, "sk-2")); state != store.KeyStateActive {
+		t.Fatalf("5xx 不应冷却 key2: %s", state)
+	}
+	if got := env.opt.Breaker.State(ch.ID, "m"); got.State != "open" {
+		t.Fatalf("连续 3 次 5xx 应开路 (渠道, m)，得到 %#v", got)
+	}
+	// 开路后不再打上游
 	if resp, _ := env.chat(t, `{"model":"m","messages":[]}`); resp.StatusCode != 503 {
-		t.Fatal("冷却期应 503")
+		t.Fatal("开路期应 503")
 	}
-	if h, _, _ := up.snapshot(); h != 6 {
-		t.Fatalf("冷却期上游不应再被调用: %d", h)
+	if h, _, _ := up.snapshot(); h != 3 {
+		t.Fatalf("开路期上游不应再被调用: %d", h)
 	}
 }
 

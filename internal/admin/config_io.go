@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"evergate/internal/breaker"
 	"evergate/internal/settings"
 	"evergate/internal/store"
 )
@@ -190,6 +191,15 @@ func (a *API) importConfig(c *gin.Context) {
 		fail(c, http.StatusServiceUnavailable, "settings_not_ready", "系统设置未配置")
 		return
 	}
+	// v1 导出文件没有模型熔断字段：按默认值补齐，避免导入旧配置被校验拒绝。
+	if in.Settings != nil {
+		if in.Settings.ModelBreakerFailThreshold == 0 {
+			in.Settings.ModelBreakerFailThreshold = breaker.DefaultFailThreshold
+		}
+		if in.Settings.ModelBreakerBaseMS == 0 {
+			in.Settings.ModelBreakerBaseMS = breaker.DefaultBaseCooldown.Milliseconds()
+		}
+	}
 	result := configImportResult{}
 	// 全量写入在单事务内完成：任一表失败整体回滚，不产生半成品。
 	err = a.opt.DB.Transaction(func(tx *gorm.DB) error {
@@ -326,8 +336,12 @@ func (a *API) importConfig(c *gin.Context) {
 	}
 	// 事务提交后再发布缓存快照，失败不会留下半成品。
 	if in.Settings != nil {
-		if rerr := a.opt.Settings.Reload(); rerr != nil && a.opt.Logger != nil {
-			a.opt.Logger.Warn("reload settings after import failed", slog.Any("error", rerr))
+		if rerr := a.opt.Settings.Reload(); rerr != nil {
+			if a.opt.Logger != nil {
+				a.opt.Logger.Warn("reload settings after import failed", slog.Any("error", rerr))
+			}
+		} else {
+			a.syncBreakerConfig(a.opt.Settings.Snapshot())
 		}
 	}
 	ok(c, gin.H{"result": result})

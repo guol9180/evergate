@@ -23,19 +23,22 @@ const (
 
 // Values 是可经管理台更新的数值字段；Source 与时间元数据由服务端维护。
 type Values struct {
-	ConnectTimeoutMS       int64 `json:"connect_timeout_ms"`
-	FirstTokenTimeoutMS    int64 `json:"first_token_timeout_ms"`
-	OverallTimeoutMS       int64 `json:"overall_timeout_ms"`
-	RetryChannels          int   `json:"retry_channels"`
-	RetryKeysPerChannel    int   `json:"retry_keys_per_channel"`
-	RetryTotalMS           int64 `json:"retry_total_ms"`
-	CooldownFailThreshold  int   `json:"cooldown_fail_threshold"`
-	CooldownBaseMS         int64 `json:"cooldown_base_ms"`
-	CooldownMaxMS          int64 `json:"cooldown_max_ms"`
-	LogRetentionDays       int   `json:"log_retention_days"`
-	HealthProbeIntervalMS  int64 `json:"health_probe_interval_ms"`
-	HealthProbeConcurrency int   `json:"health_probe_concurrency"`
-	HealthProbeTimeoutMS   int64 `json:"health_probe_timeout_ms"`
+	ConnectTimeoutMS      int64 `json:"connect_timeout_ms"`
+	FirstTokenTimeoutMS   int64 `json:"first_token_timeout_ms"`
+	OverallTimeoutMS      int64 `json:"overall_timeout_ms"`
+	RetryChannels         int   `json:"retry_channels"`
+	RetryKeysPerChannel   int   `json:"retry_keys_per_channel"`
+	RetryTotalMS          int64 `json:"retry_total_ms"`
+	CooldownFailThreshold int   `json:"cooldown_fail_threshold"`
+	CooldownBaseMS        int64 `json:"cooldown_base_ms"`
+	CooldownMaxMS         int64 `json:"cooldown_max_ms"`
+	// 渠道×模型熔断：连续失败阈值与首次开路时长；退避上限固定 30m。
+	ModelBreakerFailThreshold int   `json:"model_breaker_fail_threshold"`
+	ModelBreakerBaseMS        int64 `json:"model_breaker_base_ms"`
+	LogRetentionDays          int   `json:"log_retention_days"`
+	HealthProbeIntervalMS     int64 `json:"health_probe_interval_ms"`
+	HealthProbeConcurrency    int   `json:"health_probe_concurrency"`
+	HealthProbeTimeoutMS      int64 `json:"health_probe_timeout_ms"`
 	// LogUnknownTokens 不存在的令牌访问网关时是否落 401 请求日志（带限流），便于排查客户端配置错误。
 	LogUnknownTokens bool `json:"log_unknown_tokens"`
 }
@@ -69,20 +72,22 @@ func FromConfig(cfg config.Config, initializedAt time.Time) Settings {
 	d := cfg.Defaults
 	return Settings{
 		Values: Values{
-			ConnectTimeoutMS:       d.ConnectTimeout.Duration.Milliseconds(),
-			FirstTokenTimeoutMS:    d.FirstTokenTimeout.Duration.Milliseconds(),
-			OverallTimeoutMS:       d.OverallTimeout.Duration.Milliseconds(),
-			RetryChannels:          d.RetryBudget.Channels,
-			RetryKeysPerChannel:    d.RetryBudget.KeysPerChannel,
-			RetryTotalMS:           d.RetryBudget.Total.Duration.Milliseconds(),
-			CooldownFailThreshold:  d.Cooldown.FailThreshold,
-			CooldownBaseMS:         d.Cooldown.Base.Duration.Milliseconds(),
-			CooldownMaxMS:          d.Cooldown.Max.Duration.Milliseconds(),
-			LogRetentionDays:       cfg.Storage.LogRetentionDays,
-			HealthProbeIntervalMS:  5 * time.Minute.Milliseconds(),
-			HealthProbeConcurrency: 2,
-			HealthProbeTimeoutMS:   10 * time.Second.Milliseconds(),
-			LogUnknownTokens:       true,
+			ConnectTimeoutMS:          d.ConnectTimeout.Duration.Milliseconds(),
+			FirstTokenTimeoutMS:       d.FirstTokenTimeout.Duration.Milliseconds(),
+			OverallTimeoutMS:          d.OverallTimeout.Duration.Milliseconds(),
+			RetryChannels:             d.RetryBudget.Channels,
+			RetryKeysPerChannel:       d.RetryBudget.KeysPerChannel,
+			RetryTotalMS:              d.RetryBudget.Total.Duration.Milliseconds(),
+			CooldownFailThreshold:     d.Cooldown.FailThreshold,
+			CooldownBaseMS:            d.Cooldown.Base.Duration.Milliseconds(),
+			CooldownMaxMS:             d.Cooldown.Max.Duration.Milliseconds(),
+			ModelBreakerFailThreshold: 3,
+			ModelBreakerBaseMS:        60_000,
+			LogRetentionDays:          cfg.Storage.LogRetentionDays,
+			HealthProbeIntervalMS:     5 * time.Minute.Milliseconds(),
+			HealthProbeConcurrency:    2,
+			HealthProbeTimeoutMS:      10 * time.Second.Milliseconds(),
+			LogUnknownTokens:          true,
 		},
 		Source:        SourceYAML,
 		InitializedAt: initializedAt,
@@ -304,6 +309,13 @@ func (s Settings) Validate() error {
 	if cooldownMax < cooldownBase || cooldownMax > 24*time.Hour {
 		return fmt.Errorf("cooldown 上限必须不小于基础时长且不超过 24h，当前 %s", cooldownMax)
 	}
+	if s.ModelBreakerFailThreshold < 1 || s.ModelBreakerFailThreshold > 100 {
+		return fmt.Errorf("模型熔断阈值必须在 1-100 之间，当前 %d", s.ModelBreakerFailThreshold)
+	}
+	breakerBase := time.Duration(s.ModelBreakerBaseMS) * time.Millisecond
+	if breakerBase < time.Second || breakerBase > time.Hour {
+		return fmt.Errorf("模型熔断基础时长必须在 1s-1h 之间，当前 %s", breakerBase)
+	}
 	if s.LogRetentionDays < 1 || s.LogRetentionDays > 3650 {
 		return fmt.Errorf("日志保留天数必须在 1-3650 之间，当前 %d", s.LogRetentionDays)
 	}
@@ -325,7 +337,9 @@ func toRow(s Settings) store.RuntimeSetting {
 		OverallTimeoutMS: s.OverallTimeoutMS, RetryChannels: s.RetryChannels,
 		RetryKeysPerChannel: s.RetryKeysPerChannel, RetryTotalMS: s.RetryTotalMS,
 		CooldownFailThreshold: s.CooldownFailThreshold, CooldownBaseMS: s.CooldownBaseMS,
-		CooldownMaxMS: s.CooldownMaxMS, LogRetentionDays: s.LogRetentionDays,
+		CooldownMaxMS:             s.CooldownMaxMS,
+		ModelBreakerFailThreshold: s.ModelBreakerFailThreshold, ModelBreakerBaseMS: s.ModelBreakerBaseMS,
+		LogRetentionDays:      s.LogRetentionDays,
 		HealthProbeIntervalMS: s.HealthProbeIntervalMS, HealthProbeConcurrency: s.HealthProbeConcurrency,
 		HealthProbeTimeoutMS: s.HealthProbeTimeoutMS, Source: s.Source,
 		LogUnknownTokens: s.LogUnknownTokens,
@@ -340,7 +354,9 @@ func fromRow(r store.RuntimeSetting) Settings {
 			OverallTimeoutMS: r.OverallTimeoutMS, RetryChannels: r.RetryChannels,
 			RetryKeysPerChannel: r.RetryKeysPerChannel, RetryTotalMS: r.RetryTotalMS,
 			CooldownFailThreshold: r.CooldownFailThreshold, CooldownBaseMS: r.CooldownBaseMS,
-			CooldownMaxMS: r.CooldownMaxMS, LogRetentionDays: r.LogRetentionDays,
+			CooldownMaxMS:             r.CooldownMaxMS,
+			ModelBreakerFailThreshold: r.ModelBreakerFailThreshold, ModelBreakerBaseMS: r.ModelBreakerBaseMS,
+			LogRetentionDays:      r.LogRetentionDays,
 			HealthProbeIntervalMS: r.HealthProbeIntervalMS, HealthProbeConcurrency: r.HealthProbeConcurrency,
 			HealthProbeTimeoutMS: r.HealthProbeTimeoutMS,
 			LogUnknownTokens:     r.LogUnknownTokens,
@@ -356,8 +372,11 @@ func toUpdates(r store.RuntimeSetting) map[string]any {
 		"overall_timeout_ms": r.OverallTimeoutMS, "retry_channels": r.RetryChannels,
 		"retry_keys_per_channel": r.RetryKeysPerChannel, "retry_total_ms": r.RetryTotalMS,
 		"cooldown_fail_threshold": r.CooldownFailThreshold, "cooldown_base_ms": r.CooldownBaseMS,
-		"cooldown_max_ms": r.CooldownMaxMS, "log_retention_days": r.LogRetentionDays,
-		"health_probe_interval_ms": r.HealthProbeIntervalMS, "health_probe_concurrency": r.HealthProbeConcurrency,
+		"cooldown_max_ms":              r.CooldownMaxMS,
+		"model_breaker_fail_threshold": r.ModelBreakerFailThreshold,
+		"model_breaker_base_ms":        r.ModelBreakerBaseMS,
+		"log_retention_days":           r.LogRetentionDays,
+		"health_probe_interval_ms":     r.HealthProbeIntervalMS, "health_probe_concurrency": r.HealthProbeConcurrency,
 		"health_probe_timeout_ms": r.HealthProbeTimeoutMS, "source": r.Source,
 		"log_unknown_tokens": r.LogUnknownTokens,
 		"initialized_at":     r.InitializedAt, "updated_at": r.UpdatedAt,

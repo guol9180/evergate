@@ -66,6 +66,8 @@ export interface SystemSettingsValues {
   cooldown_fail_threshold: number
   cooldown_base_ms: number
   cooldown_max_ms: number
+  model_breaker_fail_threshold: number
+  model_breaker_base_ms: number
   log_retention_days: number
   health_probe_interval_ms: number
   health_probe_concurrency: number
@@ -167,6 +169,17 @@ export interface ChannelKey {
 export interface ChannelDetail {
   channel: Channel
   keys: ChannelKey[]
+  breakers: ChannelModelBreaker[]
+}
+
+export interface ChannelModelBreaker {
+  model: string
+  upstream_model: string
+  state: 'active' | 'open' | 'half_open'
+  consecutive_fails: number
+  level: number
+  open_until: string | null
+  remaining_sec: number
 }
 
 export interface TestResult {

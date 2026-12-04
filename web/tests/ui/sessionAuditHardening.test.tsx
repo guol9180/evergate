@@ -55,6 +55,8 @@ const baseSettings: SystemSettings = {
   cooldown_fail_threshold: 3,
   cooldown_base_ms: 1000,
   cooldown_max_ms: 300000,
+  model_breaker_fail_threshold: 3,
+  model_breaker_base_ms: 60000,
   log_retention_days: 14,
   health_probe_interval_ms: 300000,
   health_probe_concurrency: 2,

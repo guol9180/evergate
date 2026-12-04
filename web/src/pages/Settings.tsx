@@ -43,6 +43,8 @@ const schema = z.object({
   cooldownFailThreshold: count(1, 100),
   cooldownBaseSec: seconds(1, 3600),
   cooldownMaxSec: seconds(1, 86_400),
+  modelBreakerFailThreshold: count(1, 100),
+  modelBreakerBaseSec: seconds(1, 3600),
   logRetentionDays: count(1, 3650),
   healthProbeIntervalSec: seconds(10, 86_400),
   healthProbeConcurrency: count(1, 32),
@@ -233,6 +235,26 @@ export default function Settings() {
               step={0.001}
               hideStepper
             />
+            <NumberFormField
+              control={control}
+              name="modelBreakerFailThreshold"
+              label={t('settings.modelBreakerFailThreshold')}
+              hint={t('settings.range1to100')}
+              minValue={1}
+              maxValue={100}
+              step={1}
+              hideStepper
+            />
+            <NumberFormField
+              control={control}
+              name="modelBreakerBaseSec"
+              label={t('settings.modelBreakerBaseSec')}
+              hint={t('settings.modelBreakerBaseHint')}
+              minValue={1}
+              maxValue={3600}
+              step={0.001}
+              hideStepper
+            />
           </div>
         </Disclosure>
 
@@ -324,6 +346,8 @@ function toForm(s: SystemSettings): FormState {
     cooldownFailThreshold: s.cooldown_fail_threshold,
     cooldownBaseSec: msToSec(s.cooldown_base_ms),
     cooldownMaxSec: msToSec(s.cooldown_max_ms),
+    modelBreakerFailThreshold: s.model_breaker_fail_threshold,
+    modelBreakerBaseSec: msToSec(s.model_breaker_base_ms),
     logRetentionDays: s.log_retention_days,
     healthProbeIntervalSec: msToSec(s.health_probe_interval_ms),
     healthProbeConcurrency: s.health_probe_concurrency,
@@ -343,6 +367,8 @@ function toSettings(f: FormState): SystemSettingsValues {
     cooldown_fail_threshold: f.cooldownFailThreshold,
     cooldown_base_ms: secToMS(f.cooldownBaseSec),
     cooldown_max_ms: secToMS(f.cooldownMaxSec),
+    model_breaker_fail_threshold: f.modelBreakerFailThreshold,
+    model_breaker_base_ms: secToMS(f.modelBreakerBaseSec),
     log_retention_days: f.logRetentionDays,
     health_probe_interval_ms: secToMS(f.healthProbeIntervalSec),
     health_probe_concurrency: f.healthProbeConcurrency,

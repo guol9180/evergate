@@ -89,7 +89,7 @@ func (a *API) listChannels(c *gin.Context) {
 	out := make([]channelDTO, 0, len(channels))
 	for _, ch := range channels {
 		enabled := keysByChannel[ch.ID]
-		status := health.DeriveStatus(ch, enabled, a.opt.Pool.StateMachine().State)
+		status := a.channelStatus(ch, health.DeriveStatus(ch, enabled, a.opt.Pool.StateMachine().State))
 		out = append(out, a.toChannelDTO(ch, keyTotals[ch.ID], int64(health.AvailableKeyCount(enabled, a.opt.Pool.StateMachine().State)), status))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -334,9 +334,37 @@ func (a *API) getChannel(c *gin.Context) {
 			// 红线：绝不返回 key_cipher / 任何明文（验收 #9）
 		})
 	}
-	status := health.DeriveStatus(ch, keys, a.opt.Pool.StateMachine().State)
+	status := a.channelStatus(ch, health.DeriveStatus(ch, keys, a.opt.Pool.StateMachine().State))
 	dto := a.toChannelDTO(ch, int64(len(keys)), int64(health.AvailableKeyCount(keys, a.opt.Pool.StateMachine().State)), status)
-	ok(c, gin.H{"channel": dto, "keys": keyItems})
+	breakerItems := make([]gin.H, 0, len(ch.Models))
+	if a.opt.Breaker != nil {
+		for _, model := range ch.Models {
+			upstream := router.UpstreamModel(ch.ModelMapping, model)
+			snap := a.opt.Breaker.State(ch.ID, upstream)
+			breakerItems = append(breakerItems, gin.H{
+				"model": model, "upstream_model": upstream, "state": snap.State,
+				"consecutive_fails": snap.Failures, "level": snap.Level,
+				"open_until": snap.OpenUntil, "remaining_sec": snap.RemainingSec,
+			})
+		}
+	}
+	ok(c, gin.H{"channel": dto, "keys": keyItems, "breakers": breakerItems})
+}
+
+// channelStatus 在 key 健康度之外叠加模型熔断：仅当渠道声明的全部模型
+// 都处于开路时才降为 degraded，避免单模型故障把整个渠道标红。
+func (a *API) channelStatus(ch *store.Channel, base string) string {
+	if a.opt.Breaker == nil || base == store.ChannelStatusDown {
+		return base
+	}
+	upstreams := make([]string, 0, len(ch.Models))
+	for _, model := range ch.Models {
+		upstreams = append(upstreams, router.UpstreamModel(ch.ModelMapping, model))
+	}
+	if a.opt.Breaker.AllOpen(ch.ID, upstreams) {
+		return store.ChannelStatusDegraded
+	}
+	return base
 }
 
 func (a *API) updateChannel(c *gin.Context) {
@@ -418,6 +446,7 @@ func (a *API) deleteChannel(c *gin.Context) {
 			a.opt.Pool.ForgetKey(keyID)
 		}
 	}
+	a.opt.Breaker.ForgetChannel(ch.ID)
 	ok(c, gin.H{"deleted": true})
 }
 

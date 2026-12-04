@@ -16,6 +16,7 @@ import (
 	"gorm.io/gorm"
 
 	"evergate/internal/alert"
+	"evergate/internal/breaker"
 	"evergate/internal/health"
 	"evergate/internal/httpproxy"
 	"evergate/internal/httpx"
@@ -38,7 +39,9 @@ type Options struct {
 	// ModelListClient 拉取上游模型目录；nil 时使用 http.DefaultClient。
 	ModelListClient provider.HTTPClient
 	// Proxy 是出站代理存取入口；nil 时管理台不提供代理配置与测试接口。
-	Proxy        *httpproxy.Store
+	Proxy *httpproxy.Store
+	// Breaker 是渠道×模型熔断器；nil 时详情不展示熔断状态、健康度不因熔断降级。
+	Breaker      *breaker.Manager
 	Session      *SessionManager
 	Update       *update.Checker
 	Settings     *settings.Manager

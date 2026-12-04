@@ -17,6 +17,8 @@ import (
 const (
 	fallbackReasonBudget    = "budget_threshold"
 	fallbackReasonExhausted = "channel_exhausted"
+	// traceModelBreakerOpen 是重试轨迹里的熔断跳过标记；不向上游发起请求。
+	traceModelBreakerOpen = "model_breaker_open"
 )
 
 type fallbackEntry struct {
@@ -101,7 +103,9 @@ func (r *Relay) dispatchWithFallbacks(c *gin.Context, hit *hitRecord, body []byt
 	errType := "server_error"
 	if n := len(trace); n > 0 {
 		last := trace[n-1]
-		if last.ErrorMessage != "" && !isInternalTraceType(last.ErrorType) {
+		if last.ErrorType == traceModelBreakerOpen {
+			msg = "model temporarily unavailable: upstream channels are cooling down after repeated failures"
+		} else if last.ErrorMessage != "" && !isInternalTraceType(last.ErrorType) {
 			msg += ": " + last.ErrorMessage
 		}
 		if last.ErrorType != "" {
@@ -117,7 +121,8 @@ func (r *Relay) dispatchWithFallbacks(c *gin.Context, hit *hitRecord, body []byt
 // 这类文案不得回显给下游；上游返回的错误消息则允许透出。
 func isInternalTraceType(errType string) bool {
 	switch errType {
-	case "internal", "decrypt", "responses_bridge", "responses_bridge_fallback", "messages_bridge", "gemini_bridge":
+<<<<<<< HEAD
+	case "internal", "decrypt", "responses_bridge", "responses_bridge_fallback", "messages_bridge", "gemini_bridge", traceModelBreakerOpen:
 		return true
 	}
 	return false
@@ -218,60 +223,79 @@ func (r *Relay) dispatchModel(
 
 loop:
 	for ci, cand := range candidates {
-		var keys []*store.ChannelKey
-		if err := r.opt.DB.Where("channel_id = ? AND enabled = ?", cand.Channel.ID, true).Find(&keys).Error; err != nil {
+		release, allowed := r.opt.Breaker.Acquire(cand.Channel.ID, cand.UpstreamModel)
+		if !allowed {
+			*trace = append(*trace, store.RetryAttempt{
+				ChannelID: cand.Channel.ID, ChannelName: cand.Channel.Name,
+				Attempt: len(*trace) + 1, ErrorType: traceModelBreakerOpen,
+			})
+			r.metricAttempt(cand.Channel.ID, cand.UpstreamModel, traceModelBreakerOpen)
 			continue
 		}
-		usedKeys := make(map[int64]bool)
-		for ki := 1; ki <= d.RetryBudget.KeysPerChannel; ki++ {
-			if !budget.Allow(ci+1, ki, r.opt.Now()) {
-				break loop
+		done, stop, result := func() (bool, bool, modelDispatchResult) {
+			defer release()
+			var keys []*store.ChannelKey
+			if err := r.opt.DB.Where("channel_id = ? AND enabled = ?", cand.Channel.ID, true).Find(&keys).Error; err != nil {
+				return false, false, modelDispatchResult{}
 			}
-			preferredKeyID := int64(0)
-			if stickyOK && cand.Channel.ID == sticky.ChannelID && ki == 1 {
-				preferredKeyID = sticky.KeyID
-			}
-			key := r.opt.Pool.AcquirePreferred(cand.Channel.ID, keys, preferredKeyID)
-			if key == nil || usedKeys[key.ID] {
-				continue loop
-			}
-			usedKeys[key.ID] = true
-			// 上游 key 的 RPM 上限：该 key 本轮不参与调度，换下一个 key / 渠道。
-			if _, ok := r.opt.KeyLimiter.AllowRPM(key.ID, key.RPMLimit); !ok {
-				continue
-			}
-			attemptBody := bridgeBody
-			if spec != nil {
-				body, skip, failure := r.bridgeAttemptBody(c, spec, cand.Channel, key.ID, model, trace)
-				if failure != nil {
-					return *failure
+			usedKeys := make(map[int64]bool)
+			for ki := 1; ki <= d.RetryBudget.KeysPerChannel; ki++ {
+				if !budget.Allow(ci+1, ki, r.opt.Now()) {
+					return false, true, modelDispatchResult{}
 				}
-				if skip {
-					continue loop
+				preferredKeyID := int64(0)
+				if stickyOK && cand.Channel.ID == sticky.ChannelID && ki == 1 {
+					preferredKeyID = sticky.KeyID
 				}
-				attemptBody = body
-			}
-			out := r.attemptOne(c, cand, key, attemptBody, model, stream, trace, hit, override.Timeouts)
-			if out == outcomeNextBridge && spec != nil {
-				// 原生 Responses 上游拒绝了 input item：同渠道改用 Chat 桥接重试一次。
-				bridgedBody, skip, failure := r.bridgeAttemptBody(c, spec, cand.Channel, key.ID, model, trace)
-				if failure != nil {
-					return *failure
+				key := r.opt.Pool.AcquirePreferred(cand.Channel.ID, keys, preferredKeyID)
+				if key == nil || usedKeys[key.ID] {
+					return false, false, modelDispatchResult{}
 				}
-				if skip {
+				usedKeys[key.ID] = true
+				// 上游 key 的 RPM 上限：该 key 本轮不参与调度，换下一个 key / 渠道。
+				if _, ok := r.opt.KeyLimiter.AllowRPM(key.ID, key.RPMLimit); !ok {
+					continue
+				}
+				attemptBody := bridgeBody
+				if spec != nil {
+					body, skip, failure := r.bridgeAttemptBody(c, spec, cand.Channel, key.ID, model, trace)
+					if failure != nil {
+						return true, false, *failure
+					}
+					if skip {
+						return false, false, modelDispatchResult{}
+					}
+					attemptBody = body
+				}
+				out := r.attemptOne(c, cand, key, attemptBody, model, stream, trace, hit, override.Timeouts)
+				if out == outcomeNextBridge && spec != nil {
+					// 原生 Responses 上游拒绝了 input item：同渠道改用 Chat 桥接重试一次。
+					bridgedBody, skip, failure := r.bridgeAttemptBody(c, spec, cand.Channel, key.ID, model, trace)
+					if failure != nil {
+						return true, false, *failure
+					}
+					if skip {
+						c.Set(responsesForceBridgeKey, false)
+						return false, false, modelDispatchResult{}
+					}
+					out = r.attemptOne(c, cand, key, bridgedBody, model, stream, trace, hit, override.Timeouts)
+					// 只对当前渠道的这一次重试生效；后续候选仍按各自能力选择原生 / 桥接。
 					c.Set(responsesForceBridgeKey, false)
-					continue loop
 				}
-				out = r.attemptOne(c, cand, key, bridgedBody, model, stream, trace, hit, override.Timeouts)
-				// 只对当前渠道的这一次重试生效；后续候选仍按各自能力选择原生 / 桥接。
-				c.Set(responsesForceBridgeKey, false)
+				if out == outcomeDone {
+					return true, false, modelDispatchResult{done: true, status: c.Writer.Status()}
+				}
+				if out == outcomeNextChannel {
+					return false, false, modelDispatchResult{}
+				}
 			}
-			if out == outcomeDone {
-				return modelDispatchResult{done: true, status: c.Writer.Status()}
-			}
-			if out == outcomeNextChannel {
-				continue loop
-			}
+			return false, false, modelDispatchResult{}
+		}()
+		if done {
+			return result
+		}
+		if stop {
+			break loop
 		}
 	}
 	return modelDispatchResult{}
@@ -292,8 +316,11 @@ func filterChannelsByIDAndModel(channels []*store.Channel, model string, ids []i
 }
 
 func errorKind(errType string) string {
-	if errType == "quota_exceeded" {
+	switch errType {
+	case "quota_exceeded":
 		return "insufficient_quota"
+	case traceModelBreakerOpen:
+		return "server_error"
 	}
 	return "invalid_request_error"
 }

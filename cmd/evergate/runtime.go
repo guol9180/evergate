@@ -12,6 +12,7 @@ import (
 	"evergate/internal/admin"
 	"evergate/internal/alert"
 	"evergate/internal/appdir"
+	"evergate/internal/breaker"
 	"evergate/internal/config"
 	"evergate/internal/health"
 	"evergate/internal/httpproxy"
@@ -69,7 +70,14 @@ func assemble(b *bootstrapped) (*runtime, error) {
 	// 告警：事件异步推送，失败只记日志，不阻塞转发。
 	alertMgr := alert.New(db, logger, nowFn, proxyRegistry.Client(10*time.Second, 10*time.Second))
 	b.tracer.SetClient(proxyRegistry.Client(30*time.Second, 10*time.Second))
-	runtimeDefaults := settingsMgr.Snapshot().ConfigDefaults()
+	settingsSnapshot := settingsMgr.Snapshot()
+	runtimeDefaults := settingsSnapshot.ConfigDefaults()
+	breakerMgr := breaker.NewManager(
+		settingsSnapshot.ModelBreakerFailThreshold,
+		time.Duration(settingsSnapshot.ModelBreakerBaseMS)*time.Millisecond,
+		breaker.DefaultMaxCooldown,
+		nowFn,
+	)
 	poolMgr := pool.NewManager(
 		runtimeDefaults.Cooldown.FailThreshold,
 		pool.ScheduleFrom(runtimeDefaults.Cooldown.Base.Duration, runtimeDefaults.Cooldown.Max.Duration),
@@ -158,6 +166,7 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		Metrics:   metricsReg,
 		Tracer:    b.tracer,
 		Proxy:     proxyRegistry,
+		Breaker:   breakerMgr,
 		OnAlert: func(event, summary string, details map[string]any) {
 			alertMgr.Notify(event, summary, details)
 		},
@@ -181,6 +190,7 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		SelfUpdate:      updater,
 		Alerts:          alertMgr,
 		Proxy:           proxyStore,
+		Breaker:         breakerMgr,
 		ModelListClient: proxyRegistry.Client(30*time.Second, 10*time.Second),
 		OnConfigChange:  relayHandler.InvalidateConfig,
 		Logger:          logger,

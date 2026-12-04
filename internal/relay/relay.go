@@ -22,6 +22,7 @@ import (
 	"gorm.io/gorm"
 
 	"evergate/internal/affinity"
+	"evergate/internal/breaker"
 	"evergate/internal/config"
 	"evergate/internal/httpproxy"
 	"evergate/internal/httpx"
@@ -60,6 +61,8 @@ type Options struct {
 	Tracer    *telemetry.Tracer // 可为 nil：禁用链路导出
 	// KeyLimiter 是上游 key 的 RPM 计数器；nil 时 New 创建默认实例。
 	KeyLimiter *ratelimit.Limiter
+	// Breaker 是渠道×模型熔断器；nil 时不做熔断剔除（测试与独立部署）。
+	Breaker *breaker.Manager
 	// OnAlert 接收运行事件（key_disabled / token_quota_low / token_quota_exhausted），nil 时不发。
 	OnAlert func(event, summary string, details map[string]any)
 	// Proxy 是出站代理注册表；nil 时不走代理（测试与独立部署）。
@@ -100,6 +103,11 @@ func New(opt Options) *Relay {
 	}
 	if opt.KeyLimiter == nil {
 		opt.KeyLimiter = ratelimit.New(opt.Now)
+	}
+	if opt.Breaker == nil {
+		opt.Breaker = breaker.NewManager(
+			breaker.DefaultFailThreshold, breaker.DefaultBaseCooldown, breaker.DefaultMaxCooldown, opt.Now,
+		)
 	}
 	rel := &Relay{opt: opt}
 	if opt.DB != nil {
@@ -612,7 +620,7 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 
 	plainKey, err := store.Decrypt(key.KeyCipher, r.opt.MasterKey)
 	if err != nil {
-		r.reportKeyFailure(key.ID, retry.Classification{Kind: retry.KindAuth}, "上游 key 解密失败（master_key 不匹配或数据损坏）")
+		r.reportAttemptFailure(cand, key.ID, retry.Classification{Kind: retry.KindAuth}, "上游 key 解密失败（master_key 不匹配或数据损坏）")
 		start := r.opt.Now()
 		appendTrace(0, "decrypt", "上游 key 解密失败（master_key 不匹配或数据损坏）", start)
 		return outcomeNextKey
@@ -695,11 +703,11 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 	resp, err := client.Do(req)
 	if err != nil {
 		// 网络/连接/超时类错误：瞬时故障——本请求内跳渠道（不浪费同渠道第二把 key），
-		// 但仍计入 key 失败（持续故障最终冷却，见 pool.Manager.ReportFailure）。
+		// 只累计渠道×模型熔断，不惩罚 key。
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			err = errors.New("overall timeout")
 		}
-		r.reportKeyFailure(key.ID, retry.Classification{Kind: retry.KindTransient}, err.Error())
+		r.reportAttemptFailure(cand, key.ID, retry.Classification{Kind: retry.KindTransient}, err.Error())
 		appendTrace(0, string(retry.KindTransient), err.Error(), start)
 		return outcomeNextChannel
 	}
@@ -728,11 +736,11 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 		data, rerr := readAllWithFirstTokenTimeout(resp.Body, ctx, cancel, firstToken)
 		if rerr != nil {
 			cls := retry.Classify(retry.Result{Err: rerr})
-			r.reportKeyFailure(key.ID, cls, rerr.Error())
+			r.reportAttemptFailure(cand, key.ID, cls, rerr.Error())
 			appendTrace(0, string(cls.Kind), rerr.Error(), start)
 			return outcomeNextChannel
 		}
-		r.reportKeySuccess(key.ID)
+		r.reportAttemptSuccess(cand, key.ID)
 		appendTrace(http.StatusOK, "", "", start)
 		r.recordHit(c, hit, ch, key, cand.UpstreamModel, r.opt.Now().Sub(start))
 		if nativeGemini {
@@ -794,17 +802,13 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 	switch cls.Kind {
 	case retry.KindRateLimited, retry.KindAuth:
 		msg := upstreamErrorMessage(resp.StatusCode, errBody, plainKey)
-		r.reportKeyFailure(key.ID, cls, msg)
+		r.reportAttemptFailure(cand, key.ID, cls, msg)
 		appendTrace(resp.StatusCode, string(cls.Kind), msg, start)
 		return outcomeNextKey
 	case retry.KindTransient, retry.KindModelUnavailable:
-		// 服务器故障：计失败但本请求内换渠道；渠道缺模型：不惩罚 key，换渠道
+		// 服务器故障 / 渠道缺模型：只累计渠道×模型熔断，不惩罚 key
 		msg := upstreamErrorMessage(resp.StatusCode, errBody, plainKey)
-		if cls.Kind == retry.KindTransient {
-			r.reportKeyFailure(key.ID, cls, msg)
-		} else {
-			r.recordKeyFailure(key.ID, msg)
-		}
+		r.reportAttemptFailure(cand, key.ID, cls, msg)
 		appendTrace(resp.StatusCode, string(cls.Kind), msg, start)
 		return outcomeNextChannel
 	default:
@@ -814,13 +818,13 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 		// 这不是客户端请求错误：同渠道改用 Chat 桥接重试，桥接会丢弃/转换上游不支持的项。
 		if nativeResponses && resp.StatusCode == http.StatusBadRequest && isUnsupportedResponsesInput(errBody) &&
 			!responsesNeedsNativeBridge(responsesOriginalBody(c)) {
-			r.recordKeyFailure(key.ID, msg)
+			r.reportAttemptFailure(cand, key.ID, cls, msg)
 			appendTrace(resp.StatusCode, "responses_bridge_fallback",
 				"native Responses rejected input item; retrying through Chat bridge: "+msg, start)
 			c.Set(responsesForceBridgeKey, true)
 			return outcomeNextBridge
 		}
-		r.recordKeyFailure(key.ID, msg)
+		r.reportAttemptFailure(cand, key.ID, cls, msg)
 		appendTrace(resp.StatusCode, string(cls.Kind), msg, start)
 		if isGeminiRequest(c) {
 			writeGeminiUpstreamError(c, resp.StatusCode, errBody, plainKey)
@@ -899,9 +903,10 @@ func (r *Relay) currentDefaults() config.Defaults {
 	return r.opt.Defaults
 }
 
-// reportKeySuccess 同步驱动状态机并持久化请求级成功统计。
-func (r *Relay) reportKeySuccess(keyID int64) {
+// reportAttemptSuccess 同步驱动 key 与渠道×模型状态机，并持久化请求级成功统计。
+func (r *Relay) reportAttemptSuccess(cand router.Candidate, keyID int64) {
 	r.opt.Pool.ReportSuccess(keyID)
+	r.opt.Breaker.ReportSuccess(cand.Channel.ID, cand.UpstreamModel)
 	r.persistKeyAttempt(keyID, true, "")
 }
 
@@ -935,20 +940,21 @@ func outcomeName(out attemptOutcome) string {
 	}
 }
 
-// reportKeyFailure 按分类驱动状态机并持久化请求级失败统计。
-func (r *Relay) reportKeyFailure(keyID int64, class retry.Classification, message string) {
-	r.opt.Pool.ReportFailure(keyID, class)
+// reportAttemptFailure 按分类拆分归因：凭据 / 限流驱动 key 状态机，
+// 瞬时故障 / 模型不可用只驱动渠道×模型熔断，其余类别只记统计。
+func (r *Relay) reportAttemptFailure(cand router.Candidate, keyID int64, class retry.Classification, message string) {
+	switch class.Kind {
+	case retry.KindAuth, retry.KindRateLimited:
+		r.opt.Pool.ReportFailure(keyID, class)
+	case retry.KindTransient, retry.KindModelUnavailable:
+		r.opt.Breaker.ReportFailure(cand.Channel.ID, cand.UpstreamModel)
+	}
 	r.persistKeyAttempt(keyID, false, message)
 	if class.Kind == retry.KindAuth && r.opt.OnAlert != nil {
 		r.opt.OnAlert("key_disabled", fmt.Sprintf("upstream key #%d", keyID), map[string]any{
 			"key_id": keyID, "reason": message,
 		})
 	}
-}
-
-// recordKeyFailure 仅记录失败统计，不惩罚 key（模型不存在/内容策略等 key 无辜场景）。
-func (r *Relay) recordKeyFailure(keyID int64, message string) {
-	r.persistKeyAttempt(keyID, false, message)
 }
 
 func (r *Relay) persistKeyAttempt(keyID int64, success bool, message string) {

@@ -178,6 +178,7 @@ const kindKeys: Record<string, MessageKey> = {
   rate_limited: 'kind.rate_limited',
   auth: 'kind.auth',
   model_unavailable: 'kind.model_unavailable',
+  model_breaker_open: 'kind.model_breaker_open',
   non_retryable: 'kind.non_retryable',
   content_policy: 'kind.content_policy',
   budget_threshold: 'kind.budget_threshold',
@@ -187,6 +188,17 @@ const kindKeys: Record<string, MessageKey> = {
 export function kindText(kind: string): string {
   const key = kindKeys[kind]
   return key ? t(key) : kind || t('kind.success')
+}
+
+const breakerStateKeys: Record<string, MessageKey> = {
+  active: 'breakerState.active',
+  open: 'breakerState.open',
+  half_open: 'breakerState.half_open',
+}
+
+export function breakerStateLabel(state: string): string {
+  const key = breakerStateKeys[state]
+  return key ? t(key) : state
 }
 
 export function statusTone(code: number): string {

@@ -4,9 +4,11 @@ package admin
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"evergate/internal/breaker"
 	"evergate/internal/pool"
 	"evergate/internal/settings"
 )
@@ -53,5 +55,18 @@ func (a *API) updateSystemSettings(c *gin.Context) {
 			pool.ScheduleFrom(defaults.Cooldown.Base.Duration, defaults.Cooldown.Max.Duration),
 		)
 	}
+	a.syncBreakerConfig(next)
 	ok(c, gin.H{"settings": next})
+}
+
+// syncBreakerConfig 把设置快照推给渠道×模型熔断器；退避上限固定 30m。
+func (a *API) syncBreakerConfig(s settings.Settings) {
+	if a.opt.Breaker == nil {
+		return
+	}
+	a.opt.Breaker.UpdateConfig(
+		s.ModelBreakerFailThreshold,
+		time.Duration(s.ModelBreakerBaseMS)*time.Millisecond,
+		breaker.DefaultMaxCooldown,
+	)
 }

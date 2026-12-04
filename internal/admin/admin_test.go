@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"evergate/internal/breaker"
 	"evergate/internal/config"
 	"evergate/internal/health"
 	"evergate/internal/pool"
@@ -28,6 +29,7 @@ type testEnv struct {
 	dbPath  string
 	gw      *httptest.Server
 	pool    *pool.Manager
+	breaker *breaker.Manager
 	setting *settings.Manager
 	master  string
 }
@@ -64,12 +66,13 @@ func newEnvOpts(t testing.TB, withAdmin bool) *testEnv {
 		t.Fatalf("load settings: %v", err)
 	}
 	pl := pool.NewManager(3, pool.DefaultCooldownSchedule, func() time.Time { return time.Now().UTC() })
+	breakerMgr := breaker.NewManager(3, time.Minute, 30*time.Minute, func() time.Time { return time.Now().UTC() })
 	prober := health.NewProber(health.ProberOptions{
 		DB: db, MasterKey: master, Pool: pl, Now: func() time.Time { return time.Now().UTC() },
 	})
 	api := New(Options{
 		DB: db, MasterKey: master, Pool: pl, Session: NewSessionManager("test-secret", time.Hour),
-		Settings: settingMgr, Health: prober,
+		Settings: settingMgr, Health: prober, Breaker: breakerMgr,
 		ConfigPath: filepath.Join(t.TempDir(), "evergate.yml"), DBPath: dbPath,
 		DataDir: filepath.Join(t.TempDir(), "data"), ConfigSource: "default",
 		Playground: func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"stub": true}}) },
@@ -84,7 +87,7 @@ func newEnvOpts(t testing.TB, withAdmin bool) *testEnv {
 			_ = sqlDB.Close()
 		}
 	})
-	return &testEnv{engine: e, db: db, dbPath: dbPath, gw: gw, pool: pl, setting: settingMgr, master: master}
+	return &testEnv{engine: e, db: db, dbPath: dbPath, gw: gw, pool: pl, breaker: breakerMgr, setting: settingMgr, master: master}
 }
 
 func (e *testEnv) req(t *testing.T, method, path, cookie, body string) (int, string, *http.Response) {

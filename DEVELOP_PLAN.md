@@ -247,9 +247,10 @@ P0 功能完成定义（1–10 全部通过）：
   5. 测试：同渠道 A 熔断时 B 仍可调度且 key 仍 active；半开成功回 active、失败升档；归因矩阵（401 / 429 / 5xx / model_not_found）；调度覆盖 ≥90%、relay ≥81%
 - 边界：熔断状态只存内存，重启清零；不做渠道级熔断；不改 key 退避档位
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：in-progress
 - 进度：
   - 2026-12-03 计划 建卡（计划模式）；与 T158 同批次发布，先于 T158 实施以便别名绑定直接复用 breaker 剔除
+  - 2026-12-03 计划 实现方案：`internal/breaker` 以 `(channel_id, 上游模型名)` 为键，closed → 连续 N 次失败 → open（基础 60s，半开失败翻倍，封顶 30m）→ 到期半开仅放行 1 个并发；relay 成功 / 失败统一走新归因函数（auth / rate_limited → key，transient / model_unavailable → breaker，非重试类只记统计），调度循环在候选进入 key 轮询前 `Acquire` 探测名额并在离开候选时释放；设置项 `model_breaker_fail_threshold` / `model_breaker_base_ms` 落 `runtime_settings` 并热更新；渠道详情返回 `breakers` 数组，全部模型 open 时状态降为 degraded；重试轨迹新增 `model_breaker_open`。分支 `feat/t157-model-breaker`
   - 2026-12-04 决策 用户指令「除待外部条件或人工复验外，其余一次性开发完成然后发版」：T157 → T158 → T167 → T168 收尾 → 发布 v0.13.0 在同一分支 `feat/t169-v0.13.0-batch` 顺序执行。T157 WIP 自 `stash@{0}` 恢复（基于 v0.12.0，需与 T165 / T168 的 relay / store / 前端改动合并，`web/dist` 丢弃后重建）
   - 2026-12-04 执行 `git stash branch feat/t157-restore "stash@{0}"` 恢复 WIP：跟踪文件改动 394 行 / 56 文件 + 未跟踪 `internal/breaker`（breaker.go 268 行 + 测试 154 行）、`admin/t157_breaker_test.go`、`relay/t157_breaker_test.go`。恢复点 `f06c8fb`（v0.12.0），rebase 到 T168 之后开始解冲突
 

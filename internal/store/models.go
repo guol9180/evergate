@@ -192,20 +192,23 @@ type ModelFallback struct {
 // RuntimeSetting 是安全运行时配置的 SQLite 单例（ID 固定为 1）。
 // YAML 只在首次初始化该行时提供种子；此后 SQLite 是唯一事实源。
 type RuntimeSetting struct {
-	ID                     int64 `gorm:"primaryKey;autoIncrement" json:"id"`
-	ConnectTimeoutMS       int64 `gorm:"not null" json:"connect_timeout_ms"`
-	FirstTokenTimeoutMS    int64 `gorm:"not null" json:"first_token_timeout_ms"`
-	OverallTimeoutMS       int64 `gorm:"not null" json:"overall_timeout_ms"`
-	RetryChannels          int   `gorm:"not null" json:"retry_channels"`
-	RetryKeysPerChannel    int   `gorm:"not null" json:"retry_keys_per_channel"`
-	RetryTotalMS           int64 `gorm:"not null" json:"retry_total_ms"`
-	CooldownFailThreshold  int   `gorm:"not null" json:"cooldown_fail_threshold"`
-	CooldownBaseMS         int64 `gorm:"not null" json:"cooldown_base_ms"`
-	CooldownMaxMS          int64 `gorm:"not null" json:"cooldown_max_ms"`
-	LogRetentionDays       int   `gorm:"not null" json:"log_retention_days"`
-	HealthProbeIntervalMS  int64 `gorm:"not null" json:"health_probe_interval_ms"`
-	HealthProbeConcurrency int   `gorm:"not null" json:"health_probe_concurrency"`
-	HealthProbeTimeoutMS   int64 `gorm:"not null" json:"health_probe_timeout_ms"`
+	ID                    int64 `gorm:"primaryKey;autoIncrement" json:"id"`
+	ConnectTimeoutMS      int64 `gorm:"not null" json:"connect_timeout_ms"`
+	FirstTokenTimeoutMS   int64 `gorm:"not null" json:"first_token_timeout_ms"`
+	OverallTimeoutMS      int64 `gorm:"not null" json:"overall_timeout_ms"`
+	RetryChannels         int   `gorm:"not null" json:"retry_channels"`
+	RetryKeysPerChannel   int   `gorm:"not null" json:"retry_keys_per_channel"`
+	RetryTotalMS          int64 `gorm:"not null" json:"retry_total_ms"`
+	CooldownFailThreshold int   `gorm:"not null" json:"cooldown_fail_threshold"`
+	CooldownBaseMS        int64 `gorm:"not null" json:"cooldown_base_ms"`
+	CooldownMaxMS         int64 `gorm:"not null" json:"cooldown_max_ms"`
+	// 渠道×模型熔断：连续失败阈值与首次开路时长；退避上限固定 30m。
+	ModelBreakerFailThreshold int   `gorm:"not null;default:3" json:"model_breaker_fail_threshold"`
+	ModelBreakerBaseMS        int64 `gorm:"not null;default:60000" json:"model_breaker_base_ms"`
+	LogRetentionDays          int   `gorm:"not null" json:"log_retention_days"`
+	HealthProbeIntervalMS     int64 `gorm:"not null" json:"health_probe_interval_ms"`
+	HealthProbeConcurrency    int   `gorm:"not null" json:"health_probe_concurrency"`
+	HealthProbeTimeoutMS      int64 `gorm:"not null" json:"health_probe_timeout_ms"`
 	// LogUnknownTokens 默认开启：AutoMigrate 为既有行回填 true；map 更新显式写 false 不受默认值影响。
 	LogUnknownTokens bool `gorm:"not null;default:true" json:"log_unknown_tokens"`
 	// ProxyEnabled / ProxyCipher 是出站代理开关与加密后的完整代理 URL（含凭据）；由 httpproxy.Store 独立读写，
