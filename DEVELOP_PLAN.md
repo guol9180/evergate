@@ -549,6 +549,77 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-04 执行 仓库侧：新增 `scripts/ensure-npm-cli.mjs`（升级到 npm 11 并按官方门槛 ≥ 11.5.1 校验）与单测；`release.yml` 的 `release` / `verify-release` 两个发布 job 在 OIDC 模式下先执行该脚本，token 模式不升级、行为不变。actionlint 无输出、`node --test scripts/*.test.mjs` 5 文件通过；以 `bd30088` 推送 main，CI `47349247738` 全绿（Quality 8m20s、Security 46s）；随后 `gh variable set NPM_TRUSTED_PUBLISHING=true`（2026-12-04T14:08:24Z），`NPM_TOKEN` 保留作回退
   - 2026-12-04 待验证 验收 4 需要一次真实 OIDC 发版：必须在 **2026-12-06 13:52–13:56 UTC** 前发版（npm 侧连接创建后 48 小时时限，逾期失效需删除重建）。发版后核对 Release 日志 `--provenance` / 无 `.npmrc`、五包 Trusted Publisher 状态变为已验证、npm 包页 provenance 标记，再删除 `NPM_TOKEN` 并关闭本卡
 
+#### T174: 日志错误码文案补全（P1，规范合规修复，v0.15.0）
+
+- 目标：补齐 relay（含治理中间件、桥接、重试分类）全部稳定错误码的前端文案与徽标映射，日志详情 / 重试轨迹不再出现原始 snake_case；把 T109 的「每个后端码有中英文案」测试扩展到 relay
+- 背景：协议约束文档要求重试轨迹能区分「上游拒绝 / 网关转换失败 / 渠道能力缺失」；`kindText` 只映射 9 个 kind，`decrypt` / `responses_native_required` / `token_disabled` 等在界面上是原始码；T109 测试只扫 admin / server / playground
+- 验收标准：
+  1. `web/tests/errorCodes.test.ts` 扫描 `internal/relay/*.go`（非测试）中的稳定码：`writeOpenAIError` 第 4 参、`errType` / `nativeErrType` / `convertErrType` / `ErrorType` 字面量、`retry.Kind*` 常量；每个码有中英文案
+  2. `kindText` / i18n 覆盖全部 relay 码与轨迹内部类型（`internal` / `decrypt` / `responses_bridge` / `responses_bridge_fallback` / `responses_conversion_failed` / `model_sequence_failed` / `channels_unavailable` / `*_native_required` / `all_channels_exhausted` / `invalid_request_*` / `token_*` / `ip_not_allowed` / `model_not_allowed` / `quota_exceeded` / `api_key_in_query` / `invalid_gemini_path` / `request_too_large` 等），标签写清层级（如「需要 Responses 原生渠道」「令牌已停用」）
+  3. 日志详情错误徽标按层级配色：令牌 / 客户端 → warning，配置 / 能力缺失 → warning，网关内部 → danger，上游 → neutral，熔断 / 降级 → neutral；重试轨迹沿用同一映射
+  4. 测试：`errorCodes.test.ts` 通过且能抓到新增未映射码；UI 用例覆盖徽标文案与配色；lint / tsc / vitest / prettier / build 通过，重建 `web/dist`
+- 边界：不新增归因字段 / DB 列 / 历史回填；不改稳定错误码；不改 T105 内部错误原文不回显规则；不做「错误类型」facet 筛选（另卡）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 由 2026-12-03 评审候选项「错误归因分层」收敛：归因实体 / DB 列 / 用量分布不做，只做规范合规的文案补全（用户 2026-12-04 确认）
+  - 2026-12-04 执行 `format.ts` 的 `kindKeys` 从 9 项扩到 39 项（上游分类 6 + 过程标记 4 + 网关内部 6 + 配置 / 能力缺失 6 + 客户端请求 6 + 令牌治理 8 + 用量结算标记 3）并导出；新增 `kindTone()`（上游与过程标记 → neutral、网关内部 → danger、客户端 / 令牌 / 配置 / 结算标记 → warning、未知码保持 danger）；`Logs.tsx` 详情徽标与 `RetryTimeline.tsx` 尝试行徽标改用 `kindTone`；中英 `kind.*` 文案 30 条
+  - 2026-12-04 执行 `errorCodes.test.ts` 新增 relay 扫描（`writeOpenAIError` 第 4 参、`rejectToken` / `rejectRateLimit`、`appendTrace` 字面量、`ErrorType` / `errType` / `nativeErrType` / `convertErrType`、`return http.Status…, "code"`、结算标记 return、`retry.Kind*` 常量），当前抓到 36 个码并断言每个都在 `kindKeys` 且中英文案齐全；新增未映射的码会让测试失败
+  - 2026-12-04 验证 `errorCodes.test.ts` 2 例、`i18n.test.ts` 7 例通过；`logsPage.test.tsx` 新增 2 例（治理码 `token_disabled` 徽标本地化 + warning 色；轨迹 `decrypt` → danger、`rate_limited` → neutral），14 例通过；lint / tsc / prettier 通过。状态 → done
+
+#### T175: 用量页 URL 状态 + 概览下钻 + 首启备份提示（P2，体验一致性，v0.15.0）
+
+- 目标：用量页筛选迁到 nuqs（与日志页同款），刷新 / 分享 / 前进后退不丢；概览今日 KPI 可点到用量；用量分布行可下钻日志；概览 onboarding 加一句数据位置与备份提示（替代被降级的「首启自检」）
+- 验收标准：
+  1. 用量页筛选走 URL：`range`（today / 7d / 30d / custom）/ `from` / `to` / `channel` / `model` / `token`；默认近 7 天不变；刷新与前进后退保持
+  2. 概览「今日请求 / 成功率 / 今日 Token」卡可点 → `/usage?range=today`；用量页数据与概览「今日」口径一致（同一本地日边界）
+  3. 用量分布表每行有「查看日志」→ `/logs?...`，渠道 / 模型 / 令牌 / 时间范围与当前筛选一致
+  4. 概览 onboarding 增加数据位置与备份提示（数据目录、升级前自动备份、勿丢 evergate.yml），中英同步
+  5. UI 用例：URL 同步与刷新保持、三条跳转、onboarding 文案；i18n 键齐全；lint / tsc / vitest / prettier / build 通过，重建 `web/dist`
+- 边界：不改统计口径；不做渠道页 URL 预筛；不做图表下钻；不做用量→概览返回按钮（侧栏已有）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 由评审候选项「概览↔用量互跳」+「首启自检」的一句话版本组成（用户 2026-12-04 确认）
+  - 2026-12-04 执行 `Usage.tsx` 筛选迁到 nuqs（`range` = today / 7d / 30d / custom，默认 7d；custom 用 `from` / `to`；`channel` / `model` / `token`），`rangeDates()` 按本地日展开快捷范围，日期选择器只表达自定义区间、清空退回 7d；分布表新增「查看日志」列（合成行无 id 不给链接），链接带当前时间范围与筛选 + 行自身的渠道 / 模型 / 令牌；`Dashboard.tsx` 今日请求 / 成功率 / 今日 Token 三张 KPI 卡改为 `/usage?range=today` 链接，onboarding 下方加数据位置与备份提示
+  - 2026-12-04 验证 `usagePage.test.tsx` 新增 URL 用例（`?range=today&channel=1` → 报表 start / end 为本地今天、渠道行链接 `/logs?range=today&channel=N`；`?range=30d&model=gpt-4o` → 查询串保留），`unsavedChangesAndUsageFilter.test.tsx` 补「选模型后查询串含 model」，新建 `dashboardUsageLinks.test.tsx` 2 例（三卡链接 / 异常渠道卡不可点；首启备份提示）。jsdom 下 nuqs 的 react-router 适配器以 `window.location` 为准，测试按日志页既有写法用地址栏断言。全量 vitest 39 文件 164 用例、prettier / lint / tsc / `vite build` 通过，`web/dist` 重建；`make build` 通过。状态 → done
+
+#### T176: 卸载前备份（P1，数据安全，v0.15.0）
+
+- 目标：Windows 安装器卸载时在删除数据前提供「备份后删除」，不再在程序删完后只问「是否删除」且连自动备份一起清掉
+- 验收标准：
+  1. 交互卸载两步确认（仍在 `usPostUninstall`：`CloseApplications=yes` 已关闭托盘进程、数据库静止，此时复制才是可靠快照）：「是否删除配置和数据库」→ 选是再问「删除前是否先备份到桌面」；三种结果 = 备份后删除 / 直接删除 / 保留
+  2. 「备份后删除」把 `evergate.db`（及 `-wal` / `-shm`，如存在）与 `evergate.yml` 复制到 `{userdesktop}\EverGate-backup-<yyyyMMdd-HHmm>\` 后再删除，完成后提示备份路径
+  3. 静默卸载（`/SILENT`）行为不变：不提示、不删数据；升级安装路径不弹
+  4. `ISCC` 本地编译通过；真机验证（全新安装 → 建数据 → 卸载选「备份后删除」→ 备份目录存在且新装实例能经管理台「恢复备份」还原）**不得在本机 8787 真实实例上执行**（`ProgramRoot` 固定为 `{localappdata}\Programs\EverGate`），需虚拟机或另一 Windows 用户，由用户执行
+  5. `回滚与备份.md` / README 卸载说明同步
+- 边界：只做 Windows 安装器；npm（无卸载钩子）与 macOS（无安装器）不做；不自动恢复
+- 阻塞项：真机验证环境；类型：待复验；重启条件：具备虚拟机或另一 Windows 用户；复查日期：2026-12-15
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 由评审候选项「卸载前备份提示」保留（用户 2026-12-04 确认）
+  - 2026-12-04 决策 卡面从「移到 usUninstall 三选一」改为「usPostUninstall 两步确认」：读脚本发现 `CloseApplications=yes` 会在删文件前关闭托盘进程，usPostUninstall 时数据库静止；usUninstall 时进程可能仍在写 WAL，复制不是可靠快照。两步确认保留原有第一问的语义（老用户看到同样的「是否删除」），只在选删除后追加备份选项，比 MB_YESNOCANCEL 的「否 = 直接删除」更不易误选
+  - 2026-12-04 执行 `installer/evergate.iss`：选删除后追问是否先备份；备份把 `evergate.db`（及残留 `-wal` / `-shm`）与 `evergate.yml` 复制到 `{userdesktop}\EverGate-backup\<yyyyMMdd-HHmm>\`；备份目录创建或主库复制失败则**不删除**数据目录并弹窗说明；静默卸载不变。`回滚与备份.md` 新增「卸载时的备份」（含恢复步骤）、`运维配置.md` 卸载说明同步
+  - 2026-12-04 验证 本机 Inno Setup 6 `ISCC` 中英文两个语言包均编译通过（临时输出目录，未运行安装器）。真机卸载复验需在虚拟机或另一 Windows 用户下执行（安装器 `ProgramRoot` 固定为 `{localappdata}\Programs\EverGate`，即本机正在运行的 8787 实例），拆出 T176v。状态 → done
+
+#### T176v: 复验卸载前备份（真实安装 / 卸载）
+
+- 目标：在真实 Windows 环境验证 T176 的三种卸载结果：备份后删除 / 直接删除 / 保留数据，以及静默卸载不变
+- 验收标准：全新安装 → 创建渠道与令牌产生数据 → 卸载选「备份后删除」→ 桌面出现 `EverGate-backup-<时间>\`（含 `evergate.db` 与 `evergate.yml`）且数据目录已删 → 重新安装 → 用备份的 `evergate.yml` 与管理台「上传恢复」还原成功；选「直接删除」数据目录消失、无备份目录；选「保留」数据目录完整；`/SILENT` 卸载不提示、数据保留
+- 边界：不在本机 8787 真实实例上执行（安装器 `ProgramRoot` 固定，会覆盖真实安装）；复验需虚拟机或另一 Windows 用户
+- 阻塞项：需虚拟机或另一 Windows 用户；类型：待复验；重启条件：具备隔离环境；复查日期：2026-12-15
+- 状态：planned
+- 进度：
+  - 2026-12-04 计划 由 T176 拆出（实现与 ISCC 编译已完成，仅差真机复验）；安装器改动随 v0.15.0 发布后用正式安装包复验
+#### T177: 渠道别名链路审计（P0，用户要求，只审计不改动）
+
+- 目标：核查「渠道别名」从创建 / 校验 → 首启迁移 → 令牌授权 → 路由与协议过滤 → 熔断切换与恢复 → `/v1/models` 目录 → 日志与用量口径 → 配置导入导出 → 管理 API 与 UI 的整条业务是否完整可用
+- 验收标准：按链路环节逐项记录「设计意图 / 代码实现 / 测试覆盖 / 发现」；发现按 P0（数据错误或请求失败）/ P1（功能缺口）/ P2（体验）/ P3（文档）分级并附复现方式；修复另建卡，经用户确认后实施
+- 边界：只审计与记录，不在本卡改代码；不扩大到 `model_fallbacks`（与别名正交）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-04 计划 用户要求核查渠道别名整条链路是否完整可用；在 T174–T176 之后执行
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`
