@@ -14,6 +14,7 @@
 ## 能力概览
 
 - **统一入口**：OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 与 Gemini API 四种协议，见[协议接入](./docs/agents/运维配置.md#协议接入)
+- **协议边界明确**：每个渠道只绑定一个原生协议；Responses 可在无原生候选或原生明确不支持当前请求时回退 Chat Completions，Anthropic Messages 与 Gemini 仅原生直连，不做 M/G↔CC 转换
 - **高可用**：多渠道与 key 池调度，故障自动切换、按预算模型降级
 - **管理台**：渠道、下游令牌、请求日志（重试轨迹）、调试台、用量统计、系统设置与审计日志
 - **轻量交付**：单二进制 + SQLite，无需 Docker / Redis / 外部数据库
@@ -35,7 +36,7 @@
 
 1. 启动后管理台默认自动打开 `http://localhost:8787/`（服务器部署可设 `server.open_browser: false`）
 2. **首次启动进入初始化页面**（`/setup`）：设置管理员用户名与密码（至少 8 位、含三类字符），保存后回到登录页登录；自动化 / 容器场景可用环境变量 `EVERGATE_INITIAL_ADMIN_PASSWORD` 跳过向导自动创建（首登强制改密）
-3. 在管理台「渠道管理」选择供应商预设、填入上游 base_url 与 API key，保存后「从上游拉取」模型目录
+3. 在管理台「渠道管理」选择供应商与协议 profile（每个渠道只绑定一个原生协议；同一供应商需要多个协议时创建多个渠道），填入 API key，保存后「从上游拉取」模型目录
 4. 「令牌管理」创建下游令牌，复制生成的客户端配置片段
 5. 客户端把 base_url 指向 `http://localhost:8787/v1`，用该令牌作为 API key
 
@@ -83,7 +84,7 @@ export ANTHROPIC_MODEL="<渠道中的模型名>"
 
 **OpenCode**：在 `opencode.json` 的 `provider` 中添加 `{"type":"openai","baseURL":"http://localhost:8787/v1","apiKey":"<令牌>"}`，模型写作 `provider/model`。
 
-**列出可用模型** — `GET /v1/models` 返回启用渠道的对外模型（去重排序），并按令牌的「允许模型」过滤；带 `anthropic-version` 时返回 Anthropic 结构，Gemini 客户端用 `GET /v1beta/models`：
+**列出可用模型** — `GET /v1/models` 返回启用渠道的对外模型（去重排序），并按令牌的「允许模型」过滤；带 `anthropic-version` 时只列 Anthropic Messages 原生渠道可路由的模型并返回 Anthropic 结构，Gemini 客户端用 `GET /v1beta/models`（同样只列 Gemini 原生渠道）：
 
 ```bash
 curl http://localhost:8787/v1/models -H "Authorization: Bearer <令牌>"

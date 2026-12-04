@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EverGate Downstream API
-  version: 0.12.2
+  version: 0.13.0
   description: |
     EverGate 对客户端暴露的下游接口。四种协议共用同一套下游令牌鉴权、路由调度、key 池与重试链路。
     本文件描述公共边界（鉴权、路径、流式语义、错误体），请求/响应字段以各协议官方 schema 为准，
@@ -266,7 +266,7 @@ components:
               description: |
                 常见取值：`invalid_token`（401）、`token_disabled` / `token_expired`（401）、
                 `ip_not_allowed` / `model_not_allowed`（403）、`quota_exceeded`（429）、
-                `channel_exhausted`（503）、`*_native_required`（400，需渠道声明原生能力）、
+                `channel_exhausted`（503）、`messages_native_required` / `gemini_native_required`（400，无对应原生协议渠道；不再桥接为 Chat）、
                 `api_key_in_query`（400，Gemini 禁止 ?key=）
       example:
         error: { message: token disabled, type: invalid_request_error, code: token_disabled }

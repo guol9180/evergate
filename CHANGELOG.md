@@ -2,6 +2,14 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.13.0
+
+- 本版本为 `v0.13.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest；包含渠道×模型熔断、模型别名层、协议层收敛与单协议渠道四项
+- **渠道×模型熔断（T157）**：此前网络错误与 5xx 按上游 key 记账，单模型故障会冷却整把 key、牵连同渠道其他模型。现改为按 `(渠道, 上游模型)` 维度熔断：连续失败达阈值后只开路该组合（基础 60s，半开失败翻倍、封顶 30 分钟），到期放行 1 个半开探测；`401` / `403` / `429` 仍只驱动 key 状态机，`5xx` / `model_not_found` 只驱动熔断器。系统设置新增「模型熔断阈值」「模型熔断基础时长」并热生效；渠道详情展示每模型熔断状态，重试轨迹标注 `model_breaker_open`，只有全部模型开路时渠道才降为 degraded
+- **模型别名层（T158）**：把「对外模型名 → 上游模型名」从每渠道各写一份的 `model_mapping` 提升为系统级别名注册表。一个别名可绑定多个 (渠道, 上游名, 优先级, 权重)，某组合熔断时自动切下一个；令牌白名单按别名名授权；`/v1/models` 别名在前、与渠道同名模型去重；日志同时记录 `model`（对外名）与 `upstream_model`。首次启动把既有 `model_mapping` 中「上游名 ≠ 对外名」的项幂等归并为别名绑定。管理台新增「模型别名」页，渠道表单中已被别名取代的映射标灰提示「仅作兜底」。配置导入导出升到 v2 新增 `model_aliases` 段，v1 配置仍可导入
+- **协议层收敛（T167）**：跨协议转换只保留 Responses → Chat Completions 的受控回退。移除 Anthropic Messages / Gemini 与 Chat Completions 之间的双向桥接（含工具配对、图片映射、流式事件转换）；`/v1/messages` 与 Gemini 入口只路由到声明了对应原生能力的渠道，没有原生渠道时返回稳定错误码 `messages_native_required` / `gemini_native_required`，不再把请求转换成 Chat。依赖 Claude Code 指向非 Claude 模型等桥接用法的用户，需改用提供 Anthropic Messages 原生端点的上游
+- **一渠道一协议与协议 profile 预设（T170）**：每个渠道只绑定一个原生协议、一个协议基础地址和一套模型；供应商预设按官方原生协议拆成多个 profile（如 DeepSeek 提供 Chat Completions / Responses / Anthropic Messages 三个 profile），新建渠道时选供应商 → 选 profile → 自动填入协议、地址与推荐模型，同一供应商需要多个协议时创建多个渠道。Chat 请求只调度 Chat 渠道，Responses 优先原生渠道、无候选时才回退 Chat，别名绑定与 `/v1/models`（含 Anthropic / Gemini 形态）均按请求协议过滤。**升级兼容**：升级前创建的多协议渠道不会被删除或改写，渠道页标记「历史多协议渠道」并保留原调度行为；编辑该渠道时必须先选定一个协议再保存，其他协议请按对应 profile 另行创建独立渠道。配置导入导出带 `protocol` 字段，旧配置里的多协议渠道按历史形态原样导入
+- 管理台：渠道表单改为「供应商 → 协议 profile」两级选择，自定义渠道协议四选一；渠道列表类型列显示单一协议徽标；预设说明按 profile 拆分并如实标注能力边界
 ## v0.12.2
 
 - 本版本为 `v0.12.2` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest

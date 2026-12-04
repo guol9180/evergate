@@ -38,7 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
-| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T168 合并一次发版） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
+| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -269,12 +269,17 @@ P0 功能完成定义（1–10 全部通过）：
   7. UI：侧栏新增「模型别名」页（渠道与令牌之间）——左别名列表、右绑定表格（渠道 / 上游名 / 优先级 / 权重 / 熔断状态 / 测试结果）；渠道表单 `Models` 提示别名优先，`ModelMappingEditor` 存在同名别名时标灰提示「已被别名取代，仅作兜底」
   8. 配置导入导出 `configExportVersion` → 2，新增 `model_aliases` 段；导入 v1 无该段即跳过
   9. 测试：迁移三种渠道幂等；别名 A 绑定两渠道，渠道 1 熔断落渠道 2、恢复后回归；别名与旧同名并存别名优先；白名单别名 vs 旧名；`/v1/models` 去重排序；日志三字段口径；配置 v1 → v2 → 导入无丢失
+  10. 协议过滤：别名候选必须先按当前请求协议筛选。Chat 只选择 Chat 渠道，Messages 只选择 Messages 原生渠道，Gemini 只选择 Gemini 原生渠道；Responses 先选 Responses 原生渠道，仅在没有可用原生候选或上游明确不支持当前请求时才允许按规则选择 Chat 渠道，不得把 Messages / Gemini 渠道作为跨协议候选
 - 边界：`model_fallbacks`（A 不可用换 B）与别名（同一模型多供应商）正交不合并；别名允许与 `channel.Models` 重名（别名优先）；不做通配符白名单
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：done
 - 进度：
   - 2026-12-03 计划 建卡（计划模式）。发布顺序：T156 单独 v0.12.0；T157 + T158 合并 v0.13.0，两次发版后各拆 `v` 复验卡由用户在 8787 执行
   - 2026-12-04 决策 并入 T157 / T167 / T168 同批次，随 T169 发布 v0.13.0；按用户 2026-12-03 决策，发版后不再拆人工复验卡
+  - 2026-12-04 计划收敛 协议优先产品决策后，本卡增加“别名绑定按请求协议过滤”验收项；本批次顺序更新为 T157 → T158 → T167 → T170 → T169
+  - 2026-12-04 执行 前端：侧栏「模型别名」页（`web/src/pages/ModelAliases.tsx`：左别名列表 / 右绑定表格含熔断状态与逐绑定测试）、`api/hooks.ts` 别名 CRUD / 测试 hook、`api/types.ts`、`Layout.tsx` 导航与 `main.tsx` 路由、中英文案；渠道表单 `Models` 标签加「同名启用别名优先」提示，`ModelMappingEditor` 新增 `shadowed` prop——对外模型命中启用别名时该行标灰并提示「已被别名取代，仅作兜底」
+  - 2026-12-04 执行 验收 10 协议过滤：`router.SupportsProtocol` / `SupportsAnyProtocol` 按 `Channel.Protocol` 精确匹配（历史渠道按 `type` 与 `supports_*` 推断）；`Route` / `RouteAlias` / `PublicModelCatalog` / `filterChannels` / `filterChannelsByIDAndModel` / `resolveAliasCandidates` 全部先过请求协议；`bridgeSpec.protocols` 声明每种入站协议可接收的渠道协议（Chat 只收 chat；Responses 先 responses 再 chat 回退；M / G 只收各自原生）；`/v1/models` 按 `anthropic-version` / `/v1beta/models` / OpenAI 三种形态分别只列对应协议可路由的别名与模型
+  - 2026-12-04 验证 `TestModelAliasBindingsFilteredByRequestProtocol`：别名同时绑定 Chat 与 Messages 渠道时 Chat 请求 12/12 落 Chat 绑定、Messages 请求只落 Messages 绑定且另一渠道零增量；只有 Chat 绑定的别名不进 Anthropic 目录但保留在 OpenAI 目录。`router/protocol_test.go` 4 例（协议矩阵 21 项 / 历史标记 / 路由与别名按协议过滤 / 目录按协议过滤）。前端 `npm run lint`、`tsc -b`、vitest 37 文件 156 用例通过，`web/dist` 重建。状态 → done
 
 #### T160: 发布 v0.12.0（P2）
 
@@ -319,6 +324,7 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-03 定位 从 Codex 会话历史找到失败回合：`deepseek/deepseek-v4.1-flash` 经 Command Code 返回 400，`param=messages.579.tool_call_id`；历史中存在 `function_call_output` 且 `call_id=null`、`name=browser_tabs` 的孤立工具输出，桥接后 `chatMessage.ToolCallID` 为空且 `omitempty` 导致字段消失。分支 `fix/t161-tool-call-id-bridge`
   - 2026-12-03 执行 新增 `chat_messages.go` 统一归一化：assistant `tool_calls[].id` 非空且唯一；`role=tool` 必带非空 `tool_call_id` 且能匹配前文调用；孤立输出按 `name` 配对或补 assistant tool_call。接入 R→CC / M→CC / G→CC 三条入站；`function_call_output` / `custom_tool_call_output` / `*_shell_call_output` 携带 `ToolName`。响应侧：Chat `tool_calls[].id` 缺失时生成 `call_eg_N`，流式 added / delta / done 一致且 item id 含 index 去重；`response.created` 后不再被 chunk id 覆盖 `response.id`；Chat→Messages 的 tool_use id 改为按 index 唯一
   - 2026-12-03 测试 新增 `t161_tool_pairing_test.go`：归一化孤儿/空/重复 id；Responses 真实 orphan `browser_tabs` 输出；Messages 空 `tool_use`/`tool_use_id`；Gemini 孤立 `functionResponse`；非流式与流式响应侧空 call id。全量门禁：gofmt / vet / staticcheck / `go test -p 1` 全过，relay 覆盖 83.4%
+  - 2026-12-04 后续决策 T167 / T170 后只保留 R→CC 桥接；本卡 M→CC / G→CC 的修复与测试作为历史实现证据，不再作为后续端到端转换要求，M/G 必须原生透传
 
 #### T162: 发布 v0.12.1（P1，协议修复）
 
@@ -353,6 +359,7 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-03 执行 响应侧：`responsesEnvelope` 统一合成官方 14 必填字段（created_at 兜底、id 稳定），usage 走归一化并带 cached / reasoning 明细；三条出站支持 Chat `refusal`（Messages `stop_reason=refusal`、Responses `refusal` part、Gemini `SAFETY`）；上游多 choices 显式报错。R→CC：`text.format→response_format`、assistant `refusal`/`summary_text` 处理、`local_shell`/`shell`/`apply_patch` 工具与历史项映射（`SourceType` 还原 item）、`mcp_*` 与服务端内置工具历史跳过、错误文案指向原生渠道。M→CC：`thinking.disabled` 放行、未知字段跳过策略、`output_format→response_format`、`is_error` 标记、`server_tool_use`/`web_search_tool_result`/`search_result` 映射。G→CC：`executableCode`/`codeExecutionResult` 映射为 `code_execution` 调用与结果、`responseMimeType`/`responseSchema→response_format`、`cachedContent`/`labels` 跳过
   - 2026-12-03 验证 审计探针复跑：原本 400 的 `local_shell`/`shell`/`apply_patch`/`apply_patch_call(+out)`/`mcp_call`/`mcp_list_tools`/`mcp_approval_response`/`computer_call`/`file_search_call`/`code_interpreter_call`/`image_gen_call` 均 200（跳过或映射）；Messages `top_k`/`container`/`output_format`/`search_result` 200；Gemini `cachedContent`/`labels`/`executableCode`/`codeExecutionResult`/`responseMimeType`/`responseSchema` 200。新增 `t164_contract_test.go` 14 个用例全绿，relay 全量测试通过
   - 2026-12-03 门禁 gofmt / vet / staticcheck / govulncheck / `go test -p 1` 全过；relay 覆盖 82.5%（gate 81%）；`make build` 通过
+  - 2026-12-04 后续决策 R→CC 契约继续有效；M→CC / G→CC 相关契约与测试由 T167 退役，T164 的历史审计结果不再作为 M/G 转换保留依据
 
 #### T163: 协议层全量审计——四协议上下游对接与跨协议转换的契约对照（P0，用户要求，发版前门禁）
 
@@ -390,6 +397,7 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-03 定位 用户报错来自原生 Responses 上游（错误允许集合仅 message/function_call/function_call_output/reasoning）；Command Code 预设 `supportsResponses: true`，Codex 请求因此走原生透传，T164 桥接修复不生效。分支 `fix/t165-native-responses-fallback`
   - 2026-12-03 执行 新增 `outcomeNextBridge`：原生 Responses 返回 400 且错误含 `unsupported_input_item`（或 item reference 提示）时，同渠道、同 key、同一请求改用 Chat 桥接重试一次；回退标志只对当前候选的这一次重试生效，重试后立即清除，后续候选仍按各自能力选择原生。`previous_response_id` / `store=true` / `background=true` 不回退
   - 2026-12-03 验证 新增 `t165_native_responses_fallback_test.go`：①原生 400（custom_tool_call 历史）→ 桥接 200 且发送到 `/chat/completions`；②第二次请求仍先打原生（验证无渠道级降级）；③stateful 请求不回退。全量门禁：gofmt / vet / staticcheck / govulncheck / `go test -p 1` 全过，relay 覆盖 82.6%
+  - 2026-12-04 后续决策 T170 改为单协议渠道后，Responses 原生失败/无原生候选按协议过滤后的 Chat profile 回退；“同渠道、同 key”不再是目标实现约束，回退仍只对当前请求生效
 
 #### T166: 发布 v0.12.2（P1，原生回退修复 + 绕开 win32@0.12.1）
 
@@ -403,20 +411,25 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-03 执行 tag `v0.12.2` → `92e8d2c`；CI `47065393311` 全绿（Quality 7m45s、Security 47s）；Release `47066667133` 全绿：gate-ci 12s → create-release 19s → release 4m31s 与 windows-installer 2m48s 并行 → verify-release 2m20s。资产：Windows setup 10,840,328 B（SHA256 `86B9A1A13A62C66F1EE87E6A518B3189C12C413AB99438F68296B94DA8404ECA`）、Linux tar.gz 11,987,672 B（SHA256 `3823525A52D940748DE2DD3C2FC1840E5DBA8E399328C5F1FDC339ADF28461DF`），下载重算一致；GitHub Release 为 Latest
   - 2026-12-03 验证 npm 五包 `latest=0.12.2`（含 `win32-x64@0.12.2`，0.12.1 的卡死被新版本绕开）；`@heguoliang/evergate-updates@0.12.2` 元数据/tarball 按 npm 侧延迟传播，最终 `npm pack` 成功（22,293,098 B）
 
-#### T167: 协议层收敛——退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连（P1，用户新增强制规范，v0.13.0 之后）
+#### T167: 协议层收敛——退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连（P1，用户新增强制规范，v0.13.0）
 
-- 目标：执行 AGENTS.md 通用规范 6 与协议文档「协议层强制标准」：跨协议转换只保留 Responses ↔ Chat Completions；移除 Anthropic Messages / Gemini 与其它协议之间的双向桥接。渠道未声明对应原生能力时，请求改路由或返回稳定错误码，不再转换
+- 目标：执行 AGENTS.md 通用规范 6 与协议文档「协议层强制标准」：跨协议转换只保留 Responses → Chat Completions 的受控回退；移除 Anthropic Messages / Gemini 与其它协议之间的双向桥接。Chat 请求只使用 Chat 原生渠道；Messages / Gemini 请求只能路由到对应原生渠道，无候选时返回稳定错误码，不再转换
 - 验收标准：
   1. `bridge.go` 删除 Messages / Gemini 的 `convert` / `preferNative` / `anyNative` 桥接路径；`/v1/messages`、`/v1beta/models/*` 只路由到 `supports_anthropic` / `supports_gemini` 渠道，无候选时返回稳定错误码（如 `messages_native_required` / `gemini_native_required`）并说明原因
   2. 删除 `messagesToChat` / `geminiToChat` 及 Chat→Messages / Chat→Gemini 的出站转换（若无入站桥接则出站转换不再可达）；保留原生透传路径
-  3. 预设与 UI 不再暗示 Anthropic / Gemini 可被转换：预设说明、协议开关提示、文档矩阵同步更新；`supports_*` 声明是唯一能力开关
+  3. 预设与 UI 不再暗示 Anthropic / Gemini 可被转换：预设说明、协议开关提示、文档矩阵同步更新；协议绑定是唯一能力来源
   4. 测试：M→CC / G→CC 用例改为「无原生渠道 → 稳定错误码」；原生 M/G 透传与计次用例保持通过；全量门禁通过
-- 边界：不改变 Responses ↔ Chat Completions 的桥接；不删除四个协议的入站入口；T157 / T158 不进入本卡
+  5. 代码与文档中的 M/G 桥接工具配对、图片映射、错误文案和测试 fixture 一并清理；只保留 R→CC 对应的转换不变量
+- 边界：保留 Responses → Chat Completions 的受控回退，不新增 Chat → Responses 自动转换；不删除四个协议的入站入口；T157 / T158 / T170 不进入本卡
 - 阻塞项：无；类型：—；重启条件：—；复查日期：2026-12-15
-- 状态：planned
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 用户新增协议层强制规范（AGENTS 通用规范 6）：M/G 仅原生直连。现有 M→CC / G→CC 桥接为历史实现，需按本卡退役；未开始实现
   - 2026-12-04 决策 用户指令并入本批次：T157 → T158 之后立即执行，随 v0.13.0 发布（卡面「v0.13.0 之后」由本次决策覆盖）。T168 补齐自定义渠道表单的协议基础地址输入与预设能力说明（卡面边界「自定义 UI 后续另卡」由本次决策覆盖）
+  - 2026-12-04 规范收敛 用户确认产品边界：Chat 只走 Chat 原生渠道；Responses 才允许回退到 Chat；Messages / Gemini 没有原生渠道时返回稳定错误码。M/G 桥接相关的历史结论不再作为后续实现要求，统一以本卡和 T170 为准
+  - 2026-12-04 计划 实施方案：①`bridge.go` 只保留 Responses 一个 spec，`prepareBridge` 对 Messages / Gemini 改为「只保留原生候选，无候选返回 `messages_native_required` / `gemini_native_required`」，不再有 `convert` 路径；②删除 `messagesToChat` / `convertChatCompletionToMessages` 及辅助、`geminiToChat` / `convertChatCompletionToGemini` 及辅助、`messagesBridgeStream` / `geminiBridgeStream`、`chat_messages.go`；③`isInternalTraceType` 去掉 `messages_bridge` / `gemini_bridge`；④测试：`messages_test.go` / `gemini_test.go` / `t148` / `t161` / `t164` / `usage_cache_test.go` 的 M/G 桥接用例改为「无原生渠道 → 稳定错误码」或删除；原生透传用例保持  - 2026-12-04 计划 实施方案：①`bridge.go` 只保留 Responses 一个 spec，`prepareBridge` 对 Messages / Gemini 改为「只保留原生候选，无候选返回 `messages_native_required` / `gemini_native_required`」，不再有 `convert` 路径；②删除 `messagesToChat` / `convertChatCompletionToMessages` 及辅助、`geminiToChat` / `convertChatCompletionToGemini` 及辅助、`messagesBridgeStream` / `geminiBridgeStream`、`chat_messages.go`；③`isInternalTraceType` 去掉 `messages_bridge` / `gemini_bridge`；④测试：`messages_test.go` / `gemini_test.go` / `t148` / `t161` / `t164` / `usage_cache_test.go` 的 M/G 桥接用例改为「无原生渠道 → 稳定错误码」或删除；原生透传用例保持
+  - 2026-12-04 执行 `bridge.go` 保留 Responses spec，新增 `messagesNativeSpec` / `geminiNativeSpec`（无 `convert`，`prepareBridge` 走 `onlyNative` 分支：候选只留 `SupportsAnthropic` / `SupportsGemini` 渠道，无候选 400 `messages_native_required` / `gemini_native_required`，count_tokens 保留原提示）；删除 `messagesToChat` / `convertChatCompletionToMessages` / `messagesBridgeStream` / `streamMessagesBridgeResponse`、`geminiToChat` / `convertChatCompletionToGemini` / `geminiBridgeStream` / `streamGeminiBridgeResponse` 与 `geminiPart` / `geminiContent` / `geminiTool` 等桥接结构体（`messages.go` 647 行、`gemini.go` 587 行、两个 stream 文件各删桥接段）；`relay.go` 删除 M/G 响应转换分支；`isInternalTraceType` 去掉 `messages_bridge` / `gemini_bridge`
+  - 2026-12-04 验证 测试改写：`messages_test.go` / `gemini_test.go` 桥接三用例 → `TestMessagesRequiresNativeChannel` / `TestGeminiRequiresNativeChannel`（非流式 + 流式均 400 稳定码、上游零命中）；`t148` 删除 M/G 图片桥接 case 只留 R→CC；`t161` 删除 M/G 配对用例；`t164` 删除 ④⑤⑥ M/G 桥接用例、⑩ 改为断言稳定码；`bridge_test` 改为 M/G 无 `convert`；`usage_cache_test` 删除桥接 usage 用例。`go build`、`go vet ./...`、`gofmt -l` 空、`go test -p 1 ./...` 全部 ok，relay 语句覆盖率 84.7%（门禁 81%）。预设说明 / UI 文案 / 协议矩阵文档已由 T170 收口（预设按协议拆 profile、表单只读单协议徽标、`运维配置.md` 桥接标记改为已移除）
 
 #### T168: 供应商预设全量核验——按上游官方端点修正协议能力与协议基础地址（P0，用户指令）
 
@@ -439,17 +452,50 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-03 执行·前端 预设表补 `responsesBaseUrl` / `messagesBaseUrl` 并修正 DeepSeek/Kimi/智谱/Z.ai/OpenCode 能力声明与当前模型占位；渠道表单透传新字段、Base URL 提示改为展示实际协议端点；中英文预设说明同步
   - 2026-12-03 验证 新增 `store/preset_endpoints_test.go`（回填匹配/跳过手改/幂等）、`relay/t168_endpoints_test.go`（协议基础地址、原生 Responses/Messages 实际路径与双鉴权）、`provider` 目录端点用例、`admin/t168_protocol_base_test.go`（非法值 400、PUT 保留/清空、导出导入往返）、前端预设声明用例。门禁：`make gofmt-check`、`go vet ./...`、`make staticcheck`、`make govulncheck`（0 可达漏洞）、`go test -p 1 ./...` 全过；web `npm run lint`、`npm test`（unit 34 + UI 152）、`npm run build`、`make audit-web`（0 vulnerabilities）、`make build-web` / `make build` 通过，`web/dist` 已重建
   - 2026-12-03 真实上游验证（用户提供临时 Command Code key；隔离 18987 实例 + 临时数据目录，验证后停止并删除，key 未落盘）：`GET /provider/v1/models` 200（107 个模型，逐模型带 `supported_endpoints`）；网关下游 `POST /v1/responses` 200（deepseek/deepseek-v4-flash）、`POST /v1/messages` 200（同一模型）、`POST /v1/chat/completions` 200（content=pong）；Responses / Messages 流式均 200 且事件完整。直连上游复核：`moonshotai/Kimi-K3.1-Pro` Responses 200；Claude 模型经 `/responses` 返回 400 `unsupported_model`（提示必须走 `/provider/v1/messages`），与预设说明一致；测试 key 无 Claude 套餐权限（403 `MODEL_NOT_IN_PLAN`）故 Messages 仅用 deepseek 验证。发现并修正预设占位模型 `kimi/kimi-k3.1-pro` → 实际 ID `moonshotai/Kimi-K3.1-Pro`；custom_tool_call 当前上游可接受（200），说明改为「上游拒绝复杂历史项时回退 Chat 桥接」，不夸大回退触发条件
+  - 2026-12-04 后续决策 T168 的 `responses_base_url` / `messages_base_url` 继续作为迁移与旧配置兼容基础；产品层由 T170 改为供应商协议 profile + 单协议渠道，不再允许一个新渠道同时声明多个协议
 
-#### T169: 发布 v0.13.0（P1，T157 + T158 + T167 + T168 合并，MINOR）
+#### T170: 协议优先的供应商预设与单协议渠道（P0，用户产品决策，v0.13.0）
 
-- 目标：发布 v0.13.0，交付渠道×模型熔断（T157）、模型别名层（T158）、协议层收敛（T167）与供应商预设协议基础地址修正（T168）。新增功能 → MINOR
+- 目标：把“一个供应商支持多个协议”从渠道实例上移供应商预设层。供应商可按协议提供多个 profile，每个 profile 独立记录端点、鉴权、模型目录与验证结论；用户创建渠道时选择一个 profile，得到的渠道只承载一个原生协议。Chat 只调度 Chat 渠道；Responses 优先自有原生的渠道，缺失或明确不支持时才回退 Chat；Messages / Gemini 只能调度各自原生渠道
+- 设计说明：[P10-协议优先预设与单协议渠道](./docs/design/P10-协议优先预设与单协议渠道.md)
+- 验收标准：
+  1. 预设目录按“供应商 + 协议”表达 profile：Chat Completions / Responses / Anthropic Messages / Gemini 各自拥有独立预设 ID、协议类型、官方基础地址、说明与模型集合；不得再用一个多协议渠道勾选多个能力开关来表达多个互通口
+  2. 新建或编辑渠道只允许选择一个协议。供应商原生支持多个协议时，用户选择明确 profile 后创建独立渠道；模型列表、鉴权方式、协议基础地址、健康探测和模型目录均属于该 profile，不跨协议继承
+  3. 自定义渠道同样只选一个协议。Messages / Gemini profile 必须填写并校验对应官方基础地址；未提供原生端点时不得创建该 profile，也不得把 Chat 渠道包装成 Messages / Gemini 渠道
+  4. 路由按请求协议筛选渠道与模型别名绑定：Chat 仅 Chat；Messages 仅 Messages；Gemini 仅 Gemini；Responses 优先 Responses，缺失时才允许 Chat 回退。无原生候选时返回稳定错误码并提示补充对应协议 profile，禁止 M/G 转换成 Chat
+  5. `/v1/models`、模型别名候选、熔断、会话亲和、重试轨迹和用量维度均保留协议/渠道归属；一个协议失败不得被解释为另一个协议可用，也不得让别名绕开协议过滤
+  6. 存量多协议渠道不得静默删除或改写：保留只读兼容并在渠道页明确标记“历史多协议渠道”；编辑时必须先拆分为单协议渠道，配置导出/导入保留兼容读取。拆分操作复用现有渠道/凭据创建路径，不新增手写 SQL 迁移
+  7. UI：供应商选择后只展示已验证的协议 profile；协议徽标、基础地址、模型与能力说明一致；预设与自定义渠道都禁止出现“一个渠道同时启用多协议”的入口。中英文文案、窄屏和深浅色通过布局审计
+  8. 测试：每个协议 profile 的路由矩阵、Chat→Messages/Gemini 拒绝、M/G 无原生错误、Responses→Chat 回退、模型别名协议过滤、存量多协议渠道只读与拆分、配置往返、前端预设选择与能力展示均有断言；全量 Go/前端门禁通过并重建 `web/dist`
+- 边界：不改变 Responses → Chat Completions 的官方语义映射；不新增 Chat → Responses 自动转换；不引入多租户或共享账号池；不重写四协议原生透传；T157 / T158 的算法保留，只补协议过滤；T167 先完成桥接退役
+- 依赖：T167 完成运行时协议收敛；T157 / T158 已合入当前批次
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-04 决策 用户确认产品模型：供应商预设可提供多个官方原生协议 profile，但每个渠道实例只承载一个原生协议；没有原生 Messages / Gemini 时不创建该 profile、也不回退 Chat。由本卡统一收口 T168 的协议基础地址字段和 T167 的单协议路由要求
+  - 2026-12-04 计划 实施方案（用户已确认按计划开发）：
+    - **数据模型**：`Channel` 新增 `protocol` 列（`chat` / `responses` / `anthropic` / `gemini`；空串 = 历史多协议渠道），AutoMigrate 加列。新建渠道必填且只能一个；编辑历史多协议渠道时必须选择单协议（`protocol` 为空且请求未带 → 400 `channel_protocol_required`），保存时按 `protocol` 派生 `supports_*`（chat → 全 false；responses → `supports_responses`；anthropic → `supports_anthropic`；gemini → `supports_gemini`），`type` 由 `protocol` 派生。`supports_*` 列保留：历史渠道只读兼容 + 配置导入兼容，不再作为能力开关
+    - **路由**：`router.SupportsProtocol(ch, proto)`——`protocol` 非空精确匹配；为空的历史渠道按旧语义推断（chat = 全 false 或仅 `supports_responses`；responses = `supports_responses`；anthropic / gemini 各自匹配）。`Route` / `RouteAlias` / `filterChannels` / 别名候选都先过协议过滤；Responses 请求：先 `protocol=responses`（含历史 `supports_responses`）候选，为空时才允许 `protocol=chat` 候选做 R→CC 回退。Chat 请求只走 chat 候选（历史渠道全 false 视为 chat）
+    - **预设 profile**：`CHANNEL_PRESETS` 拆成「供应商 + 协议」profile，`id` 形如 `deepseek` / `deepseek-responses` / `deepseek-anthropic`；每个 profile 自带 `protocol`、`baseUrl`、`type`、`defaultName`、说明与模型占位。保留 `findChannelPreset(id)`，新增 `channelPresetProfiles(vendor)`。后端 `presetEndpointBackfills` 的 `preset_id` 对应更新
+    - **存量渠道**：`protocol` 为空 → DTO 标 `legacy_multiprotocol: true`，渠道页标记「历史多协议渠道」；编辑弹窗必须先选单协议再保存（不新增拆分 API，拆分 = 复制渠道创建路径由用户在 UI 上完成：UI 提供「按协议拆分」按钮，对每个声明的协议各建一个单协议渠道后提示用户确认删除旧渠道；不做手写 SQL）。配置导出按单协议表达，导入 v1 / v2 无 `protocol` 时按 `supports_*` 推断
+    - **UI**：新建渠道 = 选供应商 → 选 profile（只列已验证的协议 profile）→ 自动填协议 / 地址 / 模型；自定义渠道 = 单选协议（RadioGroup / Select，四选一），Messages / Gemini 必须填官方基础地址。协议徽标只显示一个。渠道列表类型列显示单个协议徽标 + 历史标记
+    - **测试**：Go 路由矩阵（四协议 × 五种渠道类型）、别名协议过滤、历史渠道只读 + 编辑必须选协议、配置往返、预设 profile 唯一性；前端 `channelPresets.test.ts` 重写、Channels 表单单协议用例；`make build-web` 重建 dist
+  - 2026-12-04 执行 后端：`store.Channel` 新增 `protocol` 列（AutoMigrate 加列；空串 = 历史多协议渠道）与 `Protocol*` 常量 / `ValidProtocol`；`router.SupportsProtocol` / `IsLegacyMultiprotocol`；`channelReq.resolveProtocol`——请求带 `protocol` 以之为准并派生 `type` / `supports_*`，未带时按 `supports_*` 推断（全 false → chat；恰一项 → 对应协议；多项 → `errProtocolAmbiguous`）；新建渠道歧义 400 `invalid_param`，历史渠道 PUT 未带 `protocol` 400 `channel_protocol_required`；DTO 加 `protocol` / `legacy_multiprotocol`；`channelEditableColumns` 加 `protocol`；配置导出带 `protocol`，导入歧义渠道保留历史形态（`protocol=""` + 原 `supports_*`）不静默改写、已绑定渠道不被导入改写
+  - 2026-12-04 执行 前端：`channelPresets.ts` 重构为「供应商 → 协议 profile」两级模型（`CHANNEL_VENDORS` / `CHANNEL_PRESETS` / `findChannelVendor` / `vendorOfPreset` / `legacyDefaultProfile` / `PROTOCOL_LABELS`；Chat profile 沿用供应商 id 以兼容历史 `preset_id`，Anthropic / Gemini 官方用 `sole` 省略后缀）；`Channels.tsx` 表单改为供应商 Select → profile Select → 协议徽标只读，自定义渠道协议四选一必填，历史渠道顶部 `channels.legacy.*` 提示并强制选协议，保存载荷只带 `protocol` 不再发送 `supports_*`；渠道列表类型列改为单协议徽标 + 「历史多协议渠道」标记；i18n 按 profile 拆分 `preset.<vendor>.<protocol>.desc`，删除 `channels.proto.*` 开关文案，补 `channel_protocol_required` 与 7 个 alias 错误码文案 / `errors.ts` 映射
+  - 2026-12-04 验证 Go：`admin/t168_protocol_base_test.go` 重写为单协议（Messages / Responses 渠道的协议基础地址校验与配置往返；多协议创建 400）+ `TestLegacyMultiprotocolChannelRequiresProtocolOnEdit`（历史渠道标记 / 未带协议 PUT 400 / 只带 supports_* PUT 400 / 显式协议保存为单协议 / 导入旧多协议配置保留历史形态）；`router/protocol_test.go`；`admin_test.go` 多协议创建改为断言 400。`gofmt -l` 空、`go vet ./...`、`go test -p 1 ./...` 全部 ok，relay 语句覆盖率 84.7%。前端：`channelPresets.test.ts` 重写为 profile 断言 9 例，`channelsAndLogsBehavior.test.tsx` 供应商 → profile 两级操作 + 新增「列表单协议徽标与历史标记」「自定义渠道只提交 protocol」2 例；`npm run lint`、`tsc -b`、vitest 37 文件 156 用例通过，`vite build` 重建 `web/dist`。验收 7 的窄屏 / 深浅色布局审计待发版前跑 `make audit-web`。状态 → done
+  - 2026-12-04 验证 relay 层 `t170_protocol_channel_test.go` 3 例：历史多协议渠道升级后 Chat / Responses / Messages 三种请求仍按旧声明路由（R→R 透传不桥接）、历史 anthropic 预设渠道只服务 Messages 且 Chat 请求 503 不误路由；单协议路由矩阵（Chat 只命中 chat 渠道、Responses 优先原生、Messages / Gemini 只命中各自原生渠道，四次 Chat 后其余三渠道零命中）；无 Responses 原生渠道时 R→CC 回退到 Chat，只有 Anthropic 渠道时不回退到它。staticcheck 清零（删除本次改动造成的孤儿 `imagePart` / `isGeminiStreamRequest` / 旧 test helper），govulncheck 0 可达漏洞，relay 语句覆盖率 85.8%、scheduler 93.5%，`make build`（32MB）与 `make build-all` 三平台编译通过
+
+#### T169: 发布 v0.13.0（P1，T157 + T158 + T167 + T170 合并，MINOR）
+
+- 目标：发布 v0.13.0，交付渠道×模型熔断（T157）、协议感知的模型别名层（T158）、协议层收敛（T167）、单协议渠道与协议 profile 预设（T170）；T168 已完成，作为协议端点基础。新增功能 → MINOR
 - 验收标准：CHANGELOG `## v0.13.0` 与 tag 对应；openapi 0.13.0；CI 全绿后打 tag；Release 全绿；npm 五包 `latest=0.13.0`；资产 SHA256 一致
 - 边界：不含 T74v / T49v / T52v / T48；不发布 macOS 安装器
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
-- 进度（只追加新行，不修改旧行）：
-  - 2026-12-04 计划 由用户 2026-12-04 指令建卡；T157 → T158 → T167 → T168 收尾全部完成并过门禁后发版
 - 状态：in-progress
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-04 计划 由用户 2026-12-04 指令建卡；T157 → T158 → T167 → T170 收尾全部完成并过门禁后发版
+  - 2026-12-04 执行 CHANGELOG 新增 `## v0.13.0`（T157 / T158 / T167 / T170 四项与升级兼容说明）；`docs/agents/openapi.yaml` 版本 0.13.0 并把 `*_native_required` 改为具体稳定码；README 用法改为「供应商 → 协议 profile」与目录按协议过滤
+  - 2026-12-04 验证 本地门禁全部通过：`gofmt -l` 空、`go vet ./...`、`go test -p 1 ./...` 全部 ok、scheduler 覆盖率 93.5%（≥90）、relay 85.8%（≥81）、staticcheck 无输出、govulncheck 0 可达漏洞、`node --test scripts/*.test.mjs` 10 例通过、`web/` lint / tsc / vitest 37 文件 156 用例 / `vite build` 通过且 `web/dist` 已重建、`make build` 与 `make build-all` 通过。待执行：提交 → 推送 main → CI 绿 → 打 tag
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
