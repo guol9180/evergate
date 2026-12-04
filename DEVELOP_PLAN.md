@@ -38,7 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
-| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）——T157 / T158 合并为 v0.13.0；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连，随 v0.13.0 之后） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
+| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T168 合并一次发版） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -250,6 +250,8 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：planned
 - 进度：
   - 2026-12-03 计划 建卡（计划模式）；与 T158 同批次发布，先于 T158 实施以便别名绑定直接复用 breaker 剔除
+  - 2026-12-04 决策 用户指令「除待外部条件或人工复验外，其余一次性开发完成然后发版」：T157 → T158 → T167 → T168 收尾 → 发布 v0.13.0 在同一分支 `feat/t169-v0.13.0-batch` 顺序执行。T157 WIP 自 `stash@{0}` 恢复（基于 v0.12.0，需与 T165 / T168 的 relay / store / 前端改动合并，`web/dist` 丢弃后重建）
+  - 2026-12-04 执行 `git stash branch feat/t157-restore "stash@{0}"` 恢复 WIP：跟踪文件改动 394 行 / 56 文件 + 未跟踪 `internal/breaker`（breaker.go 268 行 + 测试 154 行）、`admin/t157_breaker_test.go`、`relay/t157_breaker_test.go`。恢复点 `f06c8fb`（v0.12.0），rebase 到 T168 之后开始解冲突
 
 #### T158: 模型别名层——同一对外名绑定多供应商，按优先级 / 权重自动切换（P1，用户决策，v0.13.0）
 
@@ -269,6 +271,7 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：planned
 - 进度：
   - 2026-12-03 计划 建卡（计划模式）。发布顺序：T156 单独 v0.12.0；T157 + T158 合并 v0.13.0，两次发版后各拆 `v` 复验卡由用户在 8787 执行
+  - 2026-12-04 决策 并入 T157 / T167 / T168 同批次，随 T169 发布 v0.13.0；按用户 2026-12-03 决策，发版后不再拆人工复验卡
 
 #### T160: 发布 v0.12.0（P2）
 
@@ -410,6 +413,7 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：planned
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-03 计划 用户新增协议层强制规范（AGENTS 通用规范 6）：M/G 仅原生直连。现有 M→CC / G→CC 桥接为历史实现，需按本卡退役；未开始实现
+  - 2026-12-04 决策 用户指令并入本批次：T157 → T158 之后立即执行，随 v0.13.0 发布（卡面「v0.13.0 之后」由本次决策覆盖）。T168 补齐自定义渠道表单的协议基础地址输入与预设能力说明（卡面边界「自定义 UI 后续另卡」由本次决策覆盖）
 
 #### T168: 供应商预设全量核验——按上游官方端点修正协议能力与协议基础地址（P0，用户指令）
 
@@ -432,6 +436,16 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-03 执行·前端 预设表补 `responsesBaseUrl` / `messagesBaseUrl` 并修正 DeepSeek/Kimi/智谱/Z.ai/OpenCode 能力声明与当前模型占位；渠道表单透传新字段、Base URL 提示改为展示实际协议端点；中英文预设说明同步
   - 2026-12-03 验证 新增 `store/preset_endpoints_test.go`（回填匹配/跳过手改/幂等）、`relay/t168_endpoints_test.go`（协议基础地址、原生 Responses/Messages 实际路径与双鉴权）、`provider` 目录端点用例、`admin/t168_protocol_base_test.go`（非法值 400、PUT 保留/清空、导出导入往返）、前端预设声明用例。门禁：`make gofmt-check`、`go vet ./...`、`make staticcheck`、`make govulncheck`（0 可达漏洞）、`go test -p 1 ./...` 全过；web `npm run lint`、`npm test`（unit 34 + UI 152）、`npm run build`、`make audit-web`（0 vulnerabilities）、`make build-web` / `make build` 通过，`web/dist` 已重建
   - 2026-12-03 真实上游验证（用户提供临时 Command Code key；隔离 18987 实例 + 临时数据目录，验证后停止并删除，key 未落盘）：`GET /provider/v1/models` 200（107 个模型，逐模型带 `supported_endpoints`）；网关下游 `POST /v1/responses` 200（deepseek/deepseek-v4-flash）、`POST /v1/messages` 200（同一模型）、`POST /v1/chat/completions` 200（content=pong）；Responses / Messages 流式均 200 且事件完整。直连上游复核：`moonshotai/Kimi-K3.1-Pro` Responses 200；Claude 模型经 `/responses` 返回 400 `unsupported_model`（提示必须走 `/provider/v1/messages`），与预设说明一致；测试 key 无 Claude 套餐权限（403 `MODEL_NOT_IN_PLAN`）故 Messages 仅用 deepseek 验证。发现并修正预设占位模型 `kimi/kimi-k3.1-pro` → 实际 ID `moonshotai/Kimi-K3.1-Pro`；custom_tool_call 当前上游可接受（200），说明改为「上游拒绝复杂历史项时回退 Chat 桥接」，不夸大回退触发条件
+
+#### T169: 发布 v0.13.0（P1，T157 + T158 + T167 + T168 合并，MINOR）
+
+- 目标：发布 v0.13.0，交付渠道×模型熔断（T157）、模型别名层（T158）、协议层收敛（T167）与供应商预设协议基础地址修正（T168）。新增功能 → MINOR
+- 验收标准：CHANGELOG `## v0.13.0` 与 tag 对应；openapi 0.13.0；CI 全绿后打 tag；Release 全绿；npm 五包 `latest=0.13.0`；资产 SHA256 一致
+- 边界：不含 T74v / T49v / T52v / T48；不发布 macOS 安装器
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度（只追加新行，不修改旧行）：
+  - 2026-12-04 计划 由用户 2026-12-04 指令建卡；T157 → T158 → T167 → T168 收尾全部完成并过门禁后发版
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
