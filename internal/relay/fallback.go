@@ -121,7 +121,6 @@ func (r *Relay) dispatchWithFallbacks(c *gin.Context, hit *hitRecord, body []byt
 // 这类文案不得回显给下游；上游返回的错误消息则允许透出。
 func isInternalTraceType(errType string) bool {
 	switch errType {
-<<<<<<< HEAD
 	case "internal", "decrypt", "responses_bridge", "responses_bridge_fallback", "messages_bridge", "gemini_bridge", traceModelBreakerOpen:
 		return true
 	}
