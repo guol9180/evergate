@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -124,148 +123,28 @@ func TestGeminiNativeStreamDoesNotRetryAfterFirstFrame(t *testing.T) {
 	}
 }
 
-func TestGeminiBridgeNonStreamWithTools(t *testing.T) {
-	env := newEnv(t)
-	var gotPath, gotAuthorization, gotBody string
-	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		gotAuthorization = r.Header.Get("Authorization")
-		gotBody = body
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"checking","tool_calls":[{"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{\"q\":\"x\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":9,"completion_tokens":4,"total_tokens":13}}`))
-	})
-	env.addChannel(t, "chat", up.server.URL, 0, []string{"gemini-alias"}, nil, "sk-chat")
-	_, plain := env.addToken(t, "gemini-bridge", nil)
-	gateway := env.authGateway(t)
-
-	request := `{"contents":[{"role":"model","parts":[{"functionCall":{"name":"lookup","args":{"q":"x"}}}]},{"role":"user","parts":[{"functionResponse":{"name":"lookup","response":{"result":"ok"}}},{"text":"now"}]}],"systemInstruction":{"parts":[{"text":"sys"}]},"tools":[{"functionDeclarations":[{"name":"lookup","description":"d","parameters":{"type":"object","properties":{"q":{"type":"string"}}}}]}],"toolConfig":{"functionCallingConfig":{"mode":"AUTO"}}}`
-	resp, body := postWithHeaders(t, gateway, "/v1beta/models/gemini-alias:generateContent", plain, nil, request)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-	}
-	if gotPath != "/chat/completions" || gotAuthorization != "Bearer sk-chat" {
-		t.Fatalf("bridge upstream = %s / %q", gotPath, gotAuthorization)
-	}
-	for _, want := range []string{`"role":"system"`, `"tool_calls"`, `"tool_call_id":"call_1_lookup"`, `"role":"tool"`, `"lookup"`} {
-		if !strings.Contains(gotBody, want) {
-			t.Fatalf("bridge request missing %q: %s", want, gotBody)
-		}
-	}
-	var response struct {
-		Candidates []struct {
-			Content struct {
-				Role  string `json:"role"`
-				Parts []struct {
-					Text         string `json:"text"`
-					FunctionCall *struct {
-						Name string         `json:"name"`
-						Args map[string]any `json:"args"`
-					} `json:"functionCall"`
-				} `json:"parts"`
-			} `json:"content"`
-			FinishReason string `json:"finishReason"`
-		} `json:"candidates"`
-		Usage struct {
-			PromptTokenCount     int64 `json:"promptTokenCount"`
-			CandidatesTokenCount int64 `json:"candidatesTokenCount"`
-		} `json:"usageMetadata"`
-	}
-	if err := json.Unmarshal([]byte(body), &response); err != nil {
-		t.Fatalf("decode gemini response: %v body=%s", err, body)
-	}
-	if len(response.Candidates) != 1 || response.Candidates[0].FinishReason != "STOP" {
-		t.Fatalf("gemini candidates = %#v", response.Candidates)
-	}
-	parts := response.Candidates[0].Content.Parts
-	if len(parts) != 2 || parts[0].Text != "checking" || parts[1].FunctionCall == nil || parts[1].FunctionCall.Args["q"] != "x" {
-		t.Fatalf("gemini parts = %#v", parts)
-	}
-	if response.Usage.PromptTokenCount != 9 || response.Usage.CandidatesTokenCount != 4 {
-		t.Fatalf("gemini usage = %#v", response.Usage)
-	}
-}
-
-func TestGeminiBridgeStream(t *testing.T) {
+// T167：Gemini 只做原生直连。只有 Chat 渠道时不桥接，返回稳定错误码且不打上游。
+func TestGeminiRequiresNativeChannel(t *testing.T) {
 	env := newEnv(t)
 	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		writeSSEEvents(w,
-			"data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"q\\\":\"}}]}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"x\\\"}\"}}]}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":4,\"total_tokens\":12}}\n\n",
-			"data: [DONE]\n\n",
-		)
+		t.Errorf("Gemini request must not be bridged to a Chat channel")
 	})
 	env.addChannel(t, "chat", up.server.URL, 0, []string{"gemini-alias"}, nil, "sk-chat")
-	token, plain := env.addToken(t, "gemini-bridge-stream", nil)
+	_, plain := env.addToken(t, "gemini-native-required", nil)
 	gateway := env.authGateway(t)
 
-	resp, body := postWithHeaders(t, gateway, "/v1beta/models/gemini-alias:streamGenerateContent", plain, nil,
+	resp, body := postWithHeaders(t, gateway, "/v1beta/models/gemini-alias:generateContent", plain, nil,
 		`{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}`)
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `"code":"gemini_native_required"`) {
 		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
 	}
-	for _, want := range []string{`"text":"Hel"`, `"text":"lo"`, `"functionCall"`, `"name":"lookup"`, `"q":"x"`, `"finishReason":"STOP"`, `"usageMetadata"`} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("bridge stream missing %q: %s", want, body)
-		}
+	resp, body = postWithHeaders(t, gateway, "/v1beta/models/gemini-alias:streamGenerateContent", plain, nil,
+		`{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}`)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `"code":"gemini_native_required"`) {
+		t.Fatalf("stream status = %d body = %s", resp.StatusCode, body)
 	}
-	if strings.Contains(body, "[DONE]") || strings.Contains(body, `"object":"chat.completion.chunk"`) {
-		t.Fatalf("bridge stream leaked Chat chunks: %s", body)
-	}
-	logs := logsForToken(t, env, token.ID)
-	if len(logs) != 1 || logs[0].PromptTokens != 8 || logs[0].CompletionTokens != 4 {
-		t.Fatalf("gemini bridge usage log = %#v", logs)
-	}
-}
-
-func TestGeminiBridgeRejectsUnsupportedFields(t *testing.T) {
-	cases := []struct {
-		name string
-		body string
-		want string
-	}{
-		{
-			name: "safetySettings",
-			body: `{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"safetySettings":[{"category":"HARM_CATEGORY_HATE_SPEECH","threshold":"BLOCK_NONE"}]}`,
-			want: "safetySettings",
-		},
-		{
-			name: "thinkingConfig",
-			body: `{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":1024}}}`,
-			want: "thinkingConfig",
-		},
-		{
-			name: "inlineData video",
-			body: `{"contents":[{"role":"user","parts":[{"inlineData":{"mimeType":"video/mp4","data":"aGk="}}]}]}`,
-			want: "video/mp4",
-		},
-		{
-			name: "fileData in model content",
-			body: `{"contents":[{"role":"model","parts":[{"fileData":{"mimeType":"image/png","fileUri":"https://example.com/a.png"}}]}]}`,
-			want: "fileData can only appear in user content",
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			env := newEnv(t)
-			up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-				t.Errorf("unsupported bridge field must not reach upstream")
-			})
-			env.addChannel(t, "chat", up.server.URL, 0, []string{"gemini-alias"}, nil, "sk-chat")
-			_, plain := env.addToken(t, "gemini-unsupported", nil)
-			gateway := env.authGateway(t)
-
-			resp, body := postWithHeaders(t, gateway, "/v1beta/models/gemini-alias:generateContent", plain, nil, tc.body)
-			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, tc.want) {
-				t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-			}
-			if hits := up.hits.Load(); hits != 0 {
-				t.Fatalf("upstream hits = %d", hits)
-			}
-		})
+	if hits := up.hits.Load(); hits != 0 {
+		t.Fatalf("upstream hits = %d, want 0", hits)
 	}
 }
 
@@ -357,7 +236,7 @@ func TestGeminiUpstreamErrorUsesOpenAIEnvelope(t *testing.T) {
 	}
 }
 
-func TestGeminiUsageAndFinishReasonMapping(t *testing.T) {
+func TestGeminiUsageNormalization(t *testing.T) {
 	usage := geminiUsage{
 		PromptTokenCount: 10, ToolUsePromptTokenCount: 2,
 		CandidatesTokenCount: 4, ThoughtsTokenCount: 3, TotalTokenCount: 19,
@@ -370,11 +249,5 @@ func TestGeminiUsageAndFinishReasonMapping(t *testing.T) {
 	cached := (geminiUsage{PromptTokenCount: 12, CandidatesTokenCount: 4, CachedContentTokenCount: 5}).normalize().withTotal()
 	if cached.Prompt != 12 || cached.CacheRead != 5 || cached.regularInput() != 7 || cached.Total != 16 {
 		t.Fatalf("gemini cached usage = %+v", cached)
-	}
-	cases := map[string]string{"stop": "STOP", "length": "MAX_TOKENS", "content_filter": "SAFETY"}
-	for input, want := range cases {
-		if got := geminiFinishReason(input); got != want {
-			t.Fatalf("finish reason %q = %q, want %q", input, got, want)
-		}
 	}
 }

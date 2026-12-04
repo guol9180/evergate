@@ -1,6 +1,8 @@
 package relay
 
 import (
+	"github.com/gin-gonic/gin"
+
 	"evergate/internal/router"
 	"evergate/internal/store"
 )
@@ -49,8 +51,8 @@ func (r *Relay) loadAliases() (router.AliasRegistry, error) {
 	return registry, nil
 }
 
-// resolveAliasCandidates 命中启用别名时返回绑定候选；未命中返回 nil（调用方回落到渠道路由）。
-func (r *Relay) resolveAliasCandidates(model string, channels []*store.Channel) ([]router.Candidate, error) {
+// resolveAliasCandidates 命中启用别名时返回绑定候选（先按请求协议过滤）；未命中返回 nil（调用方回落到渠道路由）。
+func (r *Relay) resolveAliasCandidates(c *gin.Context, model string, channels []*store.Channel) ([]router.Candidate, error) {
 	registry, err := r.loadAliases()
 	if err != nil {
 		return nil, err
@@ -59,18 +61,40 @@ func (r *Relay) resolveAliasCandidates(model string, channels []*store.Channel) 
 	if !ok {
 		return nil, nil
 	}
+	protocols := requestProtocols(c)
 	byID := make(map[int64]*store.Channel, len(channels))
 	for _, ch := range channels {
-		byID[ch.ID] = ch
+		if router.SupportsAnyProtocol(ch, protocols) {
+			byID[ch.ID] = ch
+		}
 	}
-	return r.opt.Router.RouteAlias(bindings, byID), nil
+	return r.opt.Router.RouteAlias(bindings, byID, protocols...), nil
 }
 
 // aliasCatalog 返回启用别名列表，供 /v1/models 与白名单判断使用。
-func (r *Relay) aliasCatalog() ([]string, error) {
+// 传入 protocols 时只保留至少一个绑定渠道能服务该协议的别名（Messages / Gemini 目录不得列出只有 Chat 绑定的别名）。
+func (r *Relay) aliasCatalog(protocols []string, channels []*store.Channel) ([]string, error) {
 	registry, err := r.loadAliases()
 	if err != nil {
 		return nil, err
 	}
-	return registry.Names(), nil
+	names := registry.Names()
+	if len(protocols) == 0 {
+		return names, nil
+	}
+	byID := make(map[int64]*store.Channel, len(channels))
+	for _, ch := range channels {
+		byID[ch.ID] = ch
+	}
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		bindings, _ := registry.Lookup(name)
+		for _, b := range bindings {
+			if ch := byID[b.ChannelID]; ch != nil && ch.Enabled && router.SupportsAnyProtocol(ch, protocols) {
+				out = append(out, name)
+				break
+			}
+		}
+	}
+	return out, nil
 }

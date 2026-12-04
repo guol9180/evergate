@@ -187,10 +187,13 @@ func (a *API) playground(c *gin.Context) {
 var adminUsernamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{3,32}$`)
 
 type channelDTO struct {
-	PresetID            string                `json:"preset_id"`
-	ID                  int64                 `json:"id"`
-	Name                string                `json:"name"`
-	Type                string                `json:"type"`
+	PresetID string `json:"preset_id"`
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Protocol string `json:"protocol"`
+	// LegacyMultiprotocol 标记 T170 之前未绑定单一协议的渠道：只读兼容，编辑前必须先选定协议。
+	LegacyMultiprotocol bool                  `json:"legacy_multiprotocol"`
 	BaseURL             string                `json:"base_url"`
 	Priority            int                   `json:"priority"`
 	Weight              int                   `json:"weight"`
@@ -221,9 +224,11 @@ type channelDTO struct {
 }
 
 type channelReq struct {
-	Name              string                `json:"name" binding:"required"`
-	Type              string                `json:"type" binding:"required"`
-	PresetID          *string               `json:"preset_id"`
+	Name     string  `json:"name" binding:"required"`
+	Type     string  `json:"type" binding:"required"`
+	PresetID *string `json:"preset_id"`
+	// Protocol 是渠道绑定的单一原生协议（T170）；空值按 supports_* 推断，推断歧义时管理台拒绝、配置导入保留历史形态。
+	Protocol          *string               `json:"protocol"`
 	BaseURL           string                `json:"base_url" binding:"required,url"`
 	Priority          *int                  `json:"priority"`
 	Weight            *int                  `json:"weight"`
@@ -236,6 +241,8 @@ type channelReq struct {
 	ResponsesBaseURL  *string               `json:"responses_base_url"`
 	MessagesBaseURL   *string               `json:"messages_base_url"`
 	Timeouts          store.ChannelTimeouts `json:"timeout_config"`
+	// resolvedProtocol 由 normalize 按请求 protocol 或 supports_* 推断出的单一协议。
+	resolvedProtocol string
 }
 
 type modelPreviewItem struct {

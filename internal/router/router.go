@@ -66,11 +66,43 @@ func (s *aliasSnapshot) Lookup(alias string) ([]AliasBinding, bool) {
 
 func (s *aliasSnapshot) Names() []string { return s.names }
 
+// SupportsProtocol 判断渠道能否接收指定协议的请求（T170 一渠道一协议）。
+// protocol 非空时精确匹配；历史多协议渠道（protocol 为空）按旧能力声明推断：
+// Chat 由渠道类型排除 anthropic / gemini，其余三者按 supports_* 开关。
+func SupportsProtocol(ch *store.Channel, protocol string) bool {
+	if ch == nil {
+		return false
+	}
+	if ch.Protocol != "" {
+		return ch.Protocol == protocol
+	}
+	switch protocol {
+	case store.ProtocolChat:
+		return ch.Type != "anthropic" && ch.Type != "gemini"
+	case store.ProtocolResponses:
+		return ch.SupportsResponses
+	case store.ProtocolAnthropic:
+		return ch.SupportsAnthropic
+	case store.ProtocolGemini:
+		return ch.SupportsGemini
+	}
+	return false
+}
+
+// IsLegacyMultiprotocol 判断渠道是否为待拆分的历史多协议渠道：未绑定协议且声明了 Chat 以外的能力。
+func IsLegacyMultiprotocol(ch *store.Channel) bool {
+	if ch == nil || ch.Protocol != "" {
+		return false
+	}
+	return ch.SupportsResponses || ch.SupportsAnthropic || ch.SupportsGemini
+}
+
 // Route 返回候选渠道列表（顺序即尝试顺序）。
-func (r *Router) Route(model string, channels []*store.Channel) []Candidate {
+// protocols 列出本次请求可接收的协议；Chat 只传 chat，Responses 传 responses + chat 作为回退。
+func (r *Router) Route(model string, channels []*store.Channel, protocols ...string) []Candidate {
 	matched := make([]*store.Channel, 0, len(channels))
 	for _, ch := range channels {
-		if ch.Enabled && SupportsModel(ch, model) {
+		if ch.Enabled && SupportsModel(ch, model) && SupportsAnyProtocol(ch, protocols) {
 			matched = append(matched, ch)
 		}
 	}
@@ -93,9 +125,22 @@ func (r *Router) Route(model string, channels []*store.Channel) []Candidate {
 	return out
 }
 
+// SupportsAnyProtocol 判断渠道能否接收给定协议之一；protocols 为空视为不过滤。
+func SupportsAnyProtocol(ch *store.Channel, protocols []string) bool {
+	if len(protocols) == 0 {
+		return true
+	}
+	for _, protocol := range protocols {
+		if SupportsProtocol(ch, protocol) {
+			return true
+		}
+	}
+	return false
+}
+
 // RouteAlias 把别名绑定解析为候选：只保留启用且存在的渠道，按绑定 priority 升序分组、组内按绑定 weight 加权。
 // 调用方必须先确认该别名已启用；本函数不做别名存在性判断。
-func (r *Router) RouteAlias(bindings []AliasBinding, channelsByID map[int64]*store.Channel) []Candidate {
+func (r *Router) RouteAlias(bindings []AliasBinding, channelsByID map[int64]*store.Channel, protocols ...string) []Candidate {
 	type ranked struct {
 		candidate Candidate
 		priority  int
@@ -103,7 +148,7 @@ func (r *Router) RouteAlias(bindings []AliasBinding, channelsByID map[int64]*sto
 	matched := make([]ranked, 0, len(bindings))
 	for _, b := range bindings {
 		ch := channelsByID[b.ChannelID]
-		if ch == nil || !ch.Enabled {
+		if ch == nil || !ch.Enabled || !SupportsAnyProtocol(ch, protocols) {
 			continue
 		}
 		matched = append(matched, ranked{
@@ -197,11 +242,11 @@ func UpstreamModel(mapping map[string]string, model string) string {
 	return model
 }
 
-// PublicModelCatalog 返回启用渠道的对外模型目录，按名称排序并去重。
-func PublicModelCatalog(channels []*store.Channel) []string {
+// PublicModelCatalog 返回启用渠道的对外模型目录，按名称排序并去重；protocols 为空时不过滤。
+func PublicModelCatalog(channels []*store.Channel, protocols ...string) []string {
 	seen := make(map[string]bool)
 	for _, ch := range channels {
-		if ch == nil || !ch.Enabled {
+		if ch == nil || !ch.Enabled || !SupportsAnyProtocol(ch, protocols) {
 			continue
 		}
 		for _, model := range ch.Models {

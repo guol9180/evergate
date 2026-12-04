@@ -90,33 +90,58 @@ func newEnv(t *testing.T) *testEnv {
 	return &testEnv{Relay: rel, db: db, masterKey: master, engine: e, pool: pl, clock: clock, gateway: gw, logWriter: logs}
 }
 
+// addChannel 建一个单协议 Chat 渠道（T170 后渠道必须绑定协议）。
 func (e *testEnv) addChannel(t *testing.T, name, baseURL string, priority int, models []string, mapping map[string]string, keys ...string) {
-	e.addProtocolChannel(t, name, baseURL, priority, false, models, mapping, keys...)
+	e.addBoundChannel(t, name, baseURL, priority, store.ProtocolChat, models, mapping, keys...)
 }
 
 func (e *testEnv) addResponsesChannel(t *testing.T, name, baseURL string, priority int, models []string, mapping map[string]string, keys ...string) {
-	e.addProtocolChannel(t, name, baseURL, priority, true, models, mapping, keys...)
+	e.addBoundChannel(t, name, baseURL, priority, store.ProtocolResponses, models, mapping, keys...)
 }
 
 func (e *testEnv) addAnthropicChannel(t *testing.T, name, baseURL string, priority int, models []string, mapping map[string]string, keys ...string) {
-	e.addChannelCaps(t, name, baseURL, priority, false, true, false, models, mapping, keys...)
+	e.addBoundChannel(t, name, baseURL, priority, store.ProtocolAnthropic, models, mapping, keys...)
 }
 
 func (e *testEnv) addGeminiChannel(t *testing.T, name, baseURL string, priority int, models []string, mapping map[string]string, keys ...string) {
-	e.addChannelCaps(t, name, baseURL, priority, false, false, true, models, mapping, keys...)
+	e.addBoundChannel(t, name, baseURL, priority, store.ProtocolGemini, models, mapping, keys...)
 }
 
-func (e *testEnv) addProtocolChannel(t *testing.T, name, baseURL string, priority int, supportsResponses bool, models []string, mapping map[string]string, keys ...string) {
-	e.addChannelCaps(t, name, baseURL, priority, supportsResponses, false, false, models, mapping, keys...)
+// addBoundChannel 按单协议建渠道，type / supports_* 与协议一致。
+func (e *testEnv) addBoundChannel(t *testing.T, name, baseURL string, priority int, protocol string, models []string, mapping map[string]string, keys ...string) {
+	t.Helper()
+	ch := &store.Channel{
+		Name: name, Type: protocolChannelType(protocol), Protocol: protocol, BaseURL: baseURL, Priority: priority, Weight: 1,
+		Models: models, ModelMapping: mapping, Enabled: true, Status: store.ChannelStatusActive,
+		SupportsResponses: protocol == store.ProtocolResponses, SupportsAnthropic: protocol == store.ProtocolAnthropic, SupportsGemini: protocol == store.ProtocolGemini,
+	}
+	e.createChannelWithKeys(t, ch, keys...)
 }
 
-func (e *testEnv) addChannelCaps(t *testing.T, name, baseURL string, priority int, supportsResponses, supportsAnthropic, supportsGemini bool, models []string, mapping map[string]string, keys ...string) {
+// addLegacyChannel 建未绑定协议的历史渠道（T170 之前的 openai-compatible + 可选 supports_*），只用于存量兼容用例。
+func (e *testEnv) addLegacyChannel(t *testing.T, name, baseURL string, priority int, supportsResponses, supportsAnthropic bool, models []string, mapping map[string]string, keys ...string) {
 	t.Helper()
 	ch := &store.Channel{
 		Name: name, Type: "openai-compatible", BaseURL: baseURL, Priority: priority, Weight: 1,
 		Models: models, ModelMapping: mapping, Enabled: true, Status: store.ChannelStatusActive,
-		SupportsResponses: supportsResponses, SupportsAnthropic: supportsAnthropic, SupportsGemini: supportsGemini,
+		SupportsResponses: supportsResponses, SupportsAnthropic: supportsAnthropic,
 	}
+	e.createChannelWithKeys(t, ch, keys...)
+}
+
+// addLegacyTypedChannel 建带指定 type 的历史渠道（anthropic / gemini 预设的存量形态）。
+func (e *testEnv) addLegacyTypedChannel(t *testing.T, name, typ, baseURL string, priority int, supportsAnthropic, supportsGemini bool, models []string, keys ...string) {
+	t.Helper()
+	ch := &store.Channel{
+		Name: name, Type: typ, BaseURL: baseURL, Priority: priority, Weight: 1,
+		Models: models, Enabled: true, Status: store.ChannelStatusActive,
+		SupportsAnthropic: supportsAnthropic, SupportsGemini: supportsGemini,
+	}
+	e.createChannelWithKeys(t, ch, keys...)
+}
+
+func (e *testEnv) createChannelWithKeys(t *testing.T, ch *store.Channel, keys ...string) {
+	t.Helper()
 	if err := e.db.Create(ch).Error; err != nil {
 		t.Fatalf("create channel: %v", err)
 	}
@@ -131,6 +156,16 @@ func (e *testEnv) addChannelCaps(t *testing.T, name, baseURL string, priority in
 		}
 	}
 	e.InvalidateConfig() // 测试直接建库，模拟管理台写操作后的失效
+}
+
+func protocolChannelType(protocol string) string {
+	switch protocol {
+	case store.ProtocolAnthropic:
+		return "anthropic"
+	case store.ProtocolGemini:
+		return "gemini"
+	}
+	return "openai-compatible"
 }
 
 func (e *testEnv) chat(t *testing.T, body string) (*http.Response, string) {
@@ -724,7 +759,7 @@ func TestChatCompletionsNativePassthrough(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"id":"chatcmpl-native","object":"chat.completion","vendor_state":"response-preserve","choices":[{"message":{"role":"assistant","content":"cc ok"}}]}`))
 	})
-	env.addResponsesChannel(t, "cc-native", up.server.URL, 0, []string{"gateway-model"}, map[string]string{"gateway-model": "upstream-model"}, "sk-good")
+	env.addChannel(t, "cc-native", up.server.URL, 0, []string{"gateway-model"}, map[string]string{"gateway-model": "upstream-model"}, "sk-good")
 
 	resp, body := env.chat(t, `{"model":"gateway-model","messages":[{"role":"user","content":"cc"}],"vendor_state":"cc-preserve","tools":[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}]}`)
 	if resp.StatusCode != http.StatusOK {

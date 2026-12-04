@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"evergate/internal/store"
 )
@@ -60,25 +59,6 @@ func TestUsageNormalizationSplitsBillableInput(t *testing.T) {
 				t.Fatalf("normalize() = %+v, want %+v", got, tc.want)
 			}
 		})
-	}
-}
-
-// 桥接回写给 Anthropic 客户端的 usage 必须遵循 Anthropic 口径：input_tokens 不含缓存读。
-func TestMessagesBridgeUsageExcludesCacheReadFromInput(t *testing.T) {
-	data := []byte(`{"id":"chatcmpl-x","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],` +
-		`"usage":{"prompt_tokens":100,"completion_tokens":5,"total_tokens":105,"prompt_tokens_details":{"cached_tokens":80}}}`)
-	out, err := convertChatCompletionToMessages(data, "m", time.Unix(0, 0))
-	if err != nil {
-		t.Fatalf("convert: %v", err)
-	}
-	var resp struct {
-		Usage map[string]int64 `json:"usage"`
-	}
-	if err := json.Unmarshal(out, &resp); err != nil {
-		t.Fatalf("unmarshal response: %v", err)
-	}
-	if resp.Usage["input_tokens"] != 20 || resp.Usage["cache_read_input_tokens"] != 80 || resp.Usage["output_tokens"] != 5 {
-		t.Fatalf("bridged usage = %#v, want input 20 / cache read 80 / output 5", resp.Usage)
 	}
 }
 

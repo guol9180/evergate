@@ -218,3 +218,70 @@ func TestModelAliasRespectsRequestChannelOverride(t *testing.T) {
 		t.Fatalf("白名单内的绑定应命中 6 次，hits=%d", hits)
 	}
 }
+
+// 验收 10：别名候选必须先按请求协议过滤。同一别名绑定 Chat 与 Messages 两个渠道时，
+// Chat 请求只命中 Chat 绑定，Messages 请求只命中 Messages 绑定；只有 Chat 绑定的别名不得出现在 Messages 目录。
+func TestModelAliasBindingsFilteredByRequestProtocol(t *testing.T) {
+	env := newEnv(t)
+	chatUp := aliasOKUpstream(t)
+	msgUp := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/v1/messages") {
+			t.Errorf("messages upstream path = %q", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"msg_1","type":"message","role":"assistant","model":"claude-x","content":[{"type":"text","text":"native"}],"usage":{"input_tokens":1,"output_tokens":1}}`))
+	})
+	env.addChannel(t, "alias-chat", chatUp.server.URL, 0, []string{"vendor-chat"}, nil, "sk-c")
+	env.addAnthropicChannel(t, "alias-msg", msgUp.server.URL, 0, []string{"vendor-claude"}, nil, "sk-m")
+	createAlias(t, env, "gpt-4o", []store.ModelAliasBinding{
+		{ChannelID: channelIDByName(t, env, "alias-chat"), UpstreamModel: "vendor-chat", Priority: 0},
+		{ChannelID: channelIDByName(t, env, "alias-msg"), UpstreamModel: "vendor-claude", Priority: 0},
+	})
+	_, plain := env.addToken(t, "alias-protocol", nil)
+	gateway := env.authGateway(t)
+
+	// Chat 请求：12 次全部落 Chat 绑定，Messages 渠道零命中
+	for i := 0; i < 12; i++ {
+		if resp, body := env.chat(t, `{"model":"gpt-4o","messages":[]}`); resp.StatusCode != http.StatusOK {
+			t.Fatalf("chat alias request %d: %d %s", i, resp.StatusCode, body)
+		}
+	}
+	if hits, _, _ := msgUp.snapshot(); hits != 0 {
+		t.Fatalf("Messages channel must not receive Chat requests: hits=%d", hits)
+	}
+	chatHitsBefore, _, _ := chatUp.snapshot()
+	if chatHitsBefore != 12 {
+		t.Fatalf("chat channel hits = %d, want 12", chatHitsBefore)
+	}
+
+	// Messages 请求：只落 Messages 绑定，Chat 渠道零增量
+	resp, body := postWithHeaders(t, gateway, "/v1/messages", plain, nil,
+		`{"model":"gpt-4o","max_tokens":32,"messages":[{"role":"user","content":"hi"}]}`)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"type":"message"`) {
+		t.Fatalf("messages alias request: %d %s", resp.StatusCode, body)
+	}
+	if hits, _, _ := msgUp.snapshot(); hits != 1 {
+		t.Fatalf("messages channel hits = %d, want 1", hits)
+	}
+	if hits, _, _ := chatUp.snapshot(); hits != chatHitsBefore {
+		t.Fatalf("chat channel must not receive Messages requests: before=%d after=%d", chatHitsBefore, hits)
+	}
+
+	// 只有 Chat 绑定的别名不得出现在 Anthropic / Gemini 形态的目录
+	env.addChannel(t, "chat-only", chatUp.server.URL, 0, []string{"chat-only-model"}, nil, "sk-x")
+	createAlias(t, env, "chat-only-alias", []store.ModelAliasBinding{
+		{ChannelID: channelIDByName(t, env, "chat-only"), UpstreamModel: "chat-only-model", Priority: 0},
+	})
+	modelsGw := env.modelsGateway(t)
+	resp, body = getWithHeaders(t, modelsGw.URL+"/v1/models", map[string]string{"x-api-key": plain, "anthropic-version": "2023-06-01"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("anthropic catalog: %d %s", resp.StatusCode, body)
+	}
+	if strings.Contains(body, "chat-only-alias") || !strings.Contains(body, `"gpt-4o"`) {
+		t.Fatalf("anthropic catalog must only list aliases with Messages bindings: %s", body)
+	}
+	_, body = getWithHeaders(t, modelsGw.URL+"/v1/models", map[string]string{"x-api-key": plain})
+	if !strings.Contains(body, "chat-only-alias") {
+		t.Fatalf("openai catalog must keep chat-only aliases: %s", body)
+	}
+}

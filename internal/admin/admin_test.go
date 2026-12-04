@@ -293,9 +293,14 @@ func TestChannelAndKeyManagement(t *testing.T) {
 	env.req(t, "PUT", "/admin/api/auth/password", cookie, `{"old_password":"admin123","new_password":"newpass123"}`)
 	cookie, _ = login(t, env, "admin", "newpass123")
 
-	// 创建渠道
-	code, body, _ := env.req(t, "POST", "/admin/api/channels", cookie, `{"name":"test-ch","type":"openai-compatible","base_url":"https://api.example.com/v1/","models":["gpt-x","gpt-y"],"priority":1,"weight":2,"supports_responses":true,"supports_anthropic":true,"supports_gemini":true}`)
-	if code != 200 || !strings.Contains(body, `"id":1`) {
+	// T170：一个渠道只能绑定一个协议；同时声明多个能力必须被拒绝。
+	code, body, _ := env.req(t, "POST", "/admin/api/channels", cookie, `{"name":"multi","type":"openai-compatible","base_url":"https://api.example.com/v1/","models":["gpt-x"],"supports_responses":true,"supports_anthropic":true,"supports_gemini":true}`)
+	if code != http.StatusBadRequest || !strings.Contains(body, "只能绑定一个协议") {
+		t.Fatalf("multi-protocol channel must be rejected: %d %s", code, body)
+	}
+	// 创建单协议渠道：protocol 为唯一事实源，supports_anthropic 由它派生
+	code, body, _ = env.req(t, "POST", "/admin/api/channels", cookie, `{"name":"test-ch","type":"openai-compatible","protocol":"anthropic","base_url":"https://api.example.com/v1/","models":["gpt-x","gpt-y"],"priority":1,"weight":2}`)
+	if code != 200 || !strings.Contains(body, `"id":1`) || !strings.Contains(body, `"protocol":"anthropic"`) {
 		t.Fatalf("create channel: %d %s", code, body)
 	}
 	// 预设渠道：preset_id 原样落库并回传；模型列表允许留空（保存后拉取）
@@ -306,14 +311,8 @@ func TestChannelAndKeyManagement(t *testing.T) {
 	if pcode, pbody, _ = env.req(t, "PUT", "/admin/api/channels/2", cookie, `{"name":"preset-ch","type":"openai-compatible","preset_id":"","base_url":"https://api.example.com/v1","models":["m"]}`); pcode != 200 || !strings.Contains(pbody, `"preset_id":""`) {
 		t.Fatalf("switch preset channel to custom: %d %s", pcode, pbody)
 	}
-	if !strings.Contains(body, `"supports_responses":true`) {
-		t.Fatalf("create channel should expose Responses capability: %s", body)
-	}
-	if !strings.Contains(body, `"supports_anthropic":true`) {
-		t.Fatalf("create channel should expose Anthropic capability: %s", body)
-	}
-	if !strings.Contains(body, `"supports_gemini":true`) {
-		t.Fatalf("create channel should expose Gemini capability: %s", body)
+	if !strings.Contains(body, `"supports_anthropic":true`) || strings.Contains(body, `"supports_responses":true`) || strings.Contains(body, `"supports_gemini":true`) {
+		t.Fatalf("anthropic channel must only expose the Messages capability: %s", body)
 	}
 	// 批量导入 key（多行）
 	code, body, _ = env.req(t, "POST", "/admin/api/channels/1/keys", cookie, `{"keys":"sk-plaintext-aaa\r\nsk-plaintext-bbb\n\n  \r\nsk-plaintext-ccc"}`)

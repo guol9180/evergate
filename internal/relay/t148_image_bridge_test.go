@@ -38,7 +38,7 @@ func contentParts(content any) []chatContentPart {
 	return parts
 }
 
-// 三条入站桥接都把图片转成 Chat image_url part；文本与图片按出现顺序保留。
+// R→CC 入站桥接把图片转成 Chat image_url part；文本与图片按出现顺序保留。
 func TestImageBridgedToChatImageURL(t *testing.T) {
 	cases := []struct {
 		name string
@@ -62,27 +62,6 @@ func TestImageBridgedToChatImageURL(t *testing.T) {
 			body: `{"model":"m","input":[{"type":"message","role":"user","content":[{"type":"input_image","file_id":"file-abc"}]}]}`,
 			wantParts: []chatContentPart{
 				{Type: "image_url", ImageURL: &chatImageURL{URL: "file_id:file-abc"}},
-			},
-		},
-		{
-			name: "messages image base64 then url",
-			path: "/v1/messages",
-			body: `{"model":"m","max_tokens":16,"messages":[{"role":"user","content":[{"type":"text","text":"compare"},{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"QUJD"}},{"type":"image","source":{"type":"url","url":"https://example.com/b.png"}}]}]}`,
-			wantParts: []chatContentPart{
-				{Type: "text", Text: "compare"},
-				{Type: "image_url", ImageURL: &chatImageURL{URL: "data:image/jpeg;base64,QUJD"}},
-				{Type: "image_url", ImageURL: &chatImageURL{URL: "https://example.com/b.png"}},
-			},
-		},
-		{
-			name: "gemini inlineData and fileData",
-			path: "/v1beta/models/m:generateContent",
-			body: `{"contents":[{"role":"user","parts":[{"text":"look"},{"inlineData":{"mimeType":"image/webp","data":"aGk="}},{"fileData":{"mimeType":"image/png","fileUri":"https://example.com/c.png"}},{"fileData":{"fileUri":"files/xyz"}}]}]}`,
-			wantParts: []chatContentPart{
-				{Type: "text", Text: "look"},
-				{Type: "image_url", ImageURL: &chatImageURL{URL: "data:image/webp;base64,aGk="}},
-				{Type: "image_url", ImageURL: &chatImageURL{URL: "https://example.com/c.png"}},
-				{Type: "image_url", ImageURL: &chatImageURL{URL: "file_id:files/xyz"}},
 			},
 		},
 	}
@@ -149,48 +128,6 @@ func TestImageBridgeStillRejectsOtherMedia(t *testing.T) {
 			body: `{"model":"m","input":[{"type":"message","role":"user","content":[{"type":"input_image"}]}]}`,
 			want: "image_url or file_id",
 		},
-		{
-			name: "messages document",
-			path: "/v1/messages",
-			body: `{"model":"m","max_tokens":16,"messages":[{"role":"user","content":[{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"QUJD"}}]}]}`,
-			want: "document",
-		},
-		{
-			name: "messages image with file_id source",
-			path: "/v1/messages",
-			body: `{"model":"m","max_tokens":16,"messages":[{"role":"user","content":[{"type":"image","source":{"type":"file","file_id":"f"}}]}]}`,
-			want: `image block source.type \"file\" cannot be bridged`,
-		},
-		{
-			name: "messages image in assistant history",
-			path: "/v1/messages",
-			body: `{"model":"m","max_tokens":16,"messages":[{"role":"assistant","content":[{"type":"image","source":{"type":"url","url":"https://example.com/a.png"}}]}]}`,
-			want: "image content block can only appear in user messages",
-		},
-		{
-			name: "messages image inside tool_result",
-			path: "/v1/messages",
-			body: `{"model":"m","max_tokens":16,"messages":[{"role":"user","content":[{"type":"tool_result","tool_use_id":"x","content":[{"type":"image","source":{"type":"url","url":"https://example.com/a.png"}}]}]}]}`,
-			want: "tool_result contains an unsupported content block type",
-		},
-		{
-			name: "gemini video inlineData",
-			path: "/v1beta/models/m:generateContent",
-			body: `{"contents":[{"role":"user","parts":[{"inlineData":{"mimeType":"video/mp4","data":"aGk="}}]}]}`,
-			want: "video/mp4 video cannot be bridged",
-		},
-		{
-			name: "gemini fileData in model content",
-			path: "/v1beta/models/m:generateContent",
-			body: `{"contents":[{"role":"model","parts":[{"fileData":{"fileUri":"https://example.com/a.png"}}]}]}`,
-			want: "inlineData/fileData can only appear in user content",
-		},
-		{
-			name: "gemini fileData without fileUri",
-			path: "/v1beta/models/m:generateContent",
-			body: `{"contents":[{"role":"user","parts":[{"fileData":{"mimeType":"image/png"}}]}]}`,
-			want: "fileData requires fileUri",
-		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -213,7 +150,7 @@ func TestImageBridgeStillRejectsOtherMedia(t *testing.T) {
 	}
 }
 
-// 上游 Chat 响应的 content 为数组且含非文本 part 时，三条出站桥接只取文本、不让整请求失败（与流式口径一致）。
+// 上游 Chat 响应的 content 为数组且含非文本 part 时，R→CC 出站桥接只取文本、不让整请求失败（与流式口径一致）。
 func TestBridgeResponseSkipsNonTextParts(t *testing.T) {
 	upstream := `{"id":"chatcmpl-1","created":1700000000,"choices":[{"index":0,"message":{"role":"assistant","content":[{"type":"text","text":"hello "},{"type":"image_url","image_url":{"url":"data:image/png;base64,aGk="}},{"type":"output_text","text":"world"}]},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":1,"total_tokens":6}}`
 
@@ -224,24 +161,6 @@ func TestBridgeResponseSkipsNonTextParts(t *testing.T) {
 		}
 		if !strings.Contains(string(out), `"text":"hello world"`) || strings.Contains(string(out), "image_url") {
 			t.Fatalf("responses output = %s", out)
-		}
-	})
-	t.Run("chat to messages", func(t *testing.T) {
-		out, err := convertChatCompletionToMessages([]byte(upstream), "m", time.Now())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(string(out), `"text":"hello world"`) || strings.Contains(string(out), "image_url") {
-			t.Fatalf("messages output = %s", out)
-		}
-	})
-	t.Run("chat to gemini", func(t *testing.T) {
-		out, err := convertChatCompletionToGemini([]byte(upstream), "m")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(string(out), `"text":"hello world"`) || strings.Contains(string(out), "image_url") {
-			t.Fatalf("gemini output = %s", out)
 		}
 	})
 	t.Run("plain string content is unchanged", func(t *testing.T) {
@@ -255,7 +174,7 @@ func TestBridgeResponseSkipsNonTextParts(t *testing.T) {
 	})
 }
 
-// 纯文本请求经三条入站桥接后，content 仍是 string（与改前字节级一致），不因引入 content 数组而变形。
+// 纯文本请求经 R→CC 入站桥接后，content 仍是 string（与改前字节级一致），不因引入 content 数组而变形。
 func TestTextOnlyBridgeKeepsStringContent(t *testing.T) {
 	cases := []struct {
 		name string
@@ -273,12 +192,6 @@ func TestTextOnlyBridgeKeepsStringContent(t *testing.T) {
 				return nil, err
 			}
 			return req.Messages, nil
-		}},
-		{"messages", func() ([]chatMessage, error) {
-			return bridgeMessagesMessage(messagesMessage{Role: "user", Content: json.RawMessage(`[{"type":"text","text":"a"},{"type":"text","text":"b"}]`)})
-		}},
-		{"gemini", func() ([]chatMessage, error) {
-			return bridgeGeminiContent(geminiContent{Role: "user", Parts: []geminiPart{{Text: "a"}, {Text: "b"}}}, "user", map[string][]string{}, new(int))
 		}},
 	}
 	for _, tc := range cases {

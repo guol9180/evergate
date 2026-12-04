@@ -122,7 +122,7 @@ func (r *Relay) dispatchWithFallbacks(c *gin.Context, hit *hitRecord, body []byt
 // 这类文案不得回显给下游；上游返回的错误消息则允许透出。
 func isInternalTraceType(errType string) bool {
 	switch errType {
-	case "internal", "decrypt", "responses_bridge", "responses_bridge_fallback", "messages_bridge", "gemini_bridge", traceModelBreakerOpen:
+	case "internal", "decrypt", "responses_bridge", "responses_bridge_fallback", traceModelBreakerOpen:
 		return true
 	}
 	return false
@@ -174,7 +174,7 @@ func (r *Relay) dispatchModel(
 	}
 
 	// 别名优先于渠道自身的同名模型 / mapping：命中启用别名时候选全部来自绑定。
-	aliasCandidates, err := r.resolveAliasCandidates(model, channels)
+	aliasCandidates, err := r.resolveAliasCandidates(c, model, channels)
 	if err != nil {
 		return modelDispatchResult{status: http.StatusInternalServerError, errType: "server_error", errMsg: "failed to load model aliases"}
 	}
@@ -189,18 +189,19 @@ func (r *Relay) dispatchModel(
 	}
 
 	modelChannels := channels
+	protocols := requestProtocols(c)
 	if len(override.ChannelIDs) > 0 {
 		if model == originalModel {
-			filtered, err := filterChannels(channels, model, override.ChannelIDs)
+			filtered, err := filterChannels(channels, model, protocols, override.ChannelIDs)
 			if err != nil {
 				return modelDispatchResult{status: http.StatusBadRequest, errType: "invalid_request_config", errMsg: err.Error()}
 			}
 			modelChannels = filtered
 		} else {
-			modelChannels = filterChannelsByIDAndModel(channels, model, override.ChannelIDs)
+			modelChannels = filterChannelsByIDAndModel(channels, model, protocols, override.ChannelIDs)
 		}
 	}
-	candidates := r.opt.Router.Route(model, modelChannels)
+	candidates := r.opt.Router.Route(model, modelChannels, protocols...)
 	return r.dispatchCandidates(c, hit, originalBody, originalModel, model, stream, channels, d, deadline, override, trace, candidates)
 }
 
@@ -348,14 +349,14 @@ loop:
 	return modelDispatchResult{}
 }
 
-func filterChannelsByIDAndModel(channels []*store.Channel, model string, ids []int64) []*store.Channel {
+func filterChannelsByIDAndModel(channels []*store.Channel, model string, protocols []string, ids []int64) []*store.Channel {
 	byID := make(map[int64]*store.Channel, len(channels))
 	for _, ch := range channels {
 		byID[ch.ID] = ch
 	}
 	out := make([]*store.Channel, 0, len(ids))
 	for _, id := range ids {
-		if ch, ok := byID[id]; ok && router.SupportsModel(ch, model) {
+		if ch, ok := byID[id]; ok && router.SupportsModel(ch, model) && router.SupportsAnyProtocol(ch, protocols) {
 			out = append(out, ch)
 		}
 	}

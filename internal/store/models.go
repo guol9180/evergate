@@ -18,12 +18,30 @@ const (
 	KeyStateDisabled = "disabled"
 )
 
+// 渠道绑定的单一原生协议（T170）。空串表示历史多协议渠道：只读兼容，编辑前必须选定一个协议。
+const (
+	ProtocolChat      = "chat"
+	ProtocolResponses = "responses"
+	ProtocolAnthropic = "anthropic"
+	ProtocolGemini    = "gemini"
+)
+
+// ValidProtocol 判断是否为可绑定的协议值（不含空串）。
+func ValidProtocol(protocol string) bool {
+	switch protocol {
+	case ProtocolChat, ProtocolResponses, ProtocolAnthropic, ProtocolGemini:
+		return true
+	}
+	return false
+}
+
 // Channel 是上游渠道（任务书 4.3 channels 表）。
 type Channel struct {
 	ID                  int64             `gorm:"primaryKey;autoIncrement" json:"id"`
 	Name                string            `gorm:"size:100;not null;uniqueIndex" json:"name"`
 	Type                string            `gorm:"size:32;not null" json:"type"`                 // openai / openai-compatible / deepseek / vllm / anthropic / gemini ...
 	PresetID            string            `gorm:"size:64;not null;default:''" json:"preset_id"` // 供应商预设 id；自定义为空（T91）
+	Protocol            string            `gorm:"size:16;not null;default:''" json:"protocol"`  // 绑定的单一原生协议；空 = 历史多协议渠道
 	BaseURL             string            `gorm:"column:base_url;not null" json:"base_url"`
 	Priority            int               `gorm:"not null;default:0;index" json:"priority"` // 越小越优先
 	Weight              int               `gorm:"not null;default:1" json:"weight"`         // 同优先级内加权随机

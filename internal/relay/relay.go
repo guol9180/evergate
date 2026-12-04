@@ -304,9 +304,9 @@ func promoteSticky(candidates []router.Candidate, entry affinity.Entry) []router
 	return candidates
 }
 
-// filterChannels 按请求级渠道白名单过滤候选，并校验每个 id 存在、启用且支持当前模型。
+// filterChannels 按请求级渠道白名单过滤候选，并校验每个 id 存在、启用、支持当前模型与协议。
 // 任何不合法 id 都返回带 channels[i] 路径的错误，避免静默缩小候选导致难以排查。
-func filterChannels(channels []*store.Channel, model string, ids []int64) ([]*store.Channel, error) {
+func filterChannels(channels []*store.Channel, model string, protocols []string, ids []int64) ([]*store.Channel, error) {
 	byID := make(map[int64]*store.Channel, len(channels))
 	for _, ch := range channels {
 		byID[ch.ID] = ch
@@ -320,27 +320,31 @@ func filterChannels(channels []*store.Channel, model string, ids []int64) ([]*st
 		if !router.SupportsModel(ch, model) {
 			return nil, fmt.Errorf("channels[%d]: channel %d does not support model %q", i, id, model)
 		}
+		if !router.SupportsAnyProtocol(ch, protocols) {
+			return nil, fmt.Errorf("channels[%d]: channel %d does not serve protocol %q", i, id, protocols[0])
+		}
 		out = append(out, ch)
 	}
 	return out, nil
 }
 
 // modelCatalog 返回对外模型目录：启用别名 ∪ 启用渠道模型，去重；别名在前。
+// 只列出能经 protocols 之一路由的模型：Anthropic / Gemini 形态的目录不得混入只有 Chat 绑定的模型。
 // 令牌白名单按名字精确匹配：写别名名按别名授权、写旧模型名按旧逻辑。
-func (r *Relay) modelCatalog(c *gin.Context) ([]string, bool) {
+func (r *Relay) modelCatalog(c *gin.Context, protocols ...string) ([]string, bool) {
 	channels, err := r.enabledChannels()
 	if err != nil {
 		r.logInternalError("load model catalog failed", err)
 		writeOpenAIError(c, http.StatusInternalServerError, "server_error", "channels_unavailable", "failed to load enabled channels")
 		return nil, false
 	}
-	aliases, err := r.aliasCatalog()
+	aliases, err := r.aliasCatalog(protocols, channels)
 	if err != nil {
 		r.logInternalError("load model aliases failed", err)
 		writeOpenAIError(c, http.StatusInternalServerError, "server_error", "channels_unavailable", "failed to load model aliases")
 		return nil, false
 	}
-	models := router.PublicModelCatalog(channels)
+	models := router.PublicModelCatalog(channels, protocols...)
 	seen := make(map[string]bool, len(aliases)+len(models))
 	merged := make([]string, 0, len(aliases)+len(models))
 	for _, name := range aliases {
@@ -373,23 +377,18 @@ func (r *Relay) modelCatalog(c *gin.Context) ([]string, bool) {
 }
 
 // HandleModels 处理 GET /v1/models：启用渠道模型去重排序，按令牌允许模型过滤；
-// 携带 anthropic-version 时返回 Anthropic 模型列表结构，其余按 OpenAI 结构返回。
+// 携带 anthropic-version 时只列 Messages 原生渠道可路由的模型并返回 Anthropic 结构，其余按 OpenAI 结构（Chat + Responses 可达）返回。
 func (r *Relay) HandleModels(c *gin.Context) {
-	models, ok := r.modelCatalog(c)
-	if !ok {
+	if c.GetHeader("anthropic-version") != "" {
+		models, ok := r.modelCatalog(c, store.ProtocolAnthropic)
+		if !ok {
+			return
+		}
+		r.writeAnthropicModels(c, models)
 		return
 	}
-	if c.GetHeader("anthropic-version") != "" {
-		// 网关不记录模型创建时间，用固定 epoch 占位，避免编造日期
-		data := make([]gin.H, 0, len(models))
-		for _, m := range models {
-			data = append(data, gin.H{"type": "model", "id": m, "display_name": m, "created_at": "1970-01-01T00:00:00Z"})
-		}
-		payload := gin.H{"data": data, "has_more": false}
-		if len(models) > 0 {
-			payload["first_id"], payload["last_id"] = models[0], models[len(models)-1]
-		}
-		c.JSON(http.StatusOK, payload)
+	models, ok := r.modelCatalog(c, store.ProtocolChat, store.ProtocolResponses)
+	if !ok {
 		return
 	}
 	data := make([]gin.H, 0, len(models))
@@ -399,9 +398,22 @@ func (r *Relay) HandleModels(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"object": "list", "data": data})
 }
 
-// HandleGeminiModels 处理 GET /v1beta/models：Gemini 风格模型列表，名称为 models/<对外模型>。
+func (r *Relay) writeAnthropicModels(c *gin.Context, models []string) {
+	// 网关不记录模型创建时间，用固定 epoch 占位，避免编造日期
+	data := make([]gin.H, 0, len(models))
+	for _, m := range models {
+		data = append(data, gin.H{"type": "model", "id": m, "display_name": m, "created_at": "1970-01-01T00:00:00Z"})
+	}
+	payload := gin.H{"data": data, "has_more": false}
+	if len(models) > 0 {
+		payload["first_id"], payload["last_id"] = models[0], models[len(models)-1]
+	}
+	c.JSON(http.StatusOK, payload)
+}
+
+// HandleGeminiModels 处理 GET /v1beta/models：Gemini 风格模型列表，名称为 models/<对外模型>；只列 Gemini 原生渠道可路由的模型。
 func (r *Relay) HandleGeminiModels(c *gin.Context) {
-	models, ok := r.modelCatalog(c)
+	models, ok := r.modelCatalog(c, store.ProtocolGemini)
 	if !ok {
 		return
 	}
@@ -740,14 +752,8 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 			if nativeGemini {
 				return r.streamNativeGeminiResponse(c, resp, key, cand, firstToken, cancel, trace, hit, start)
 			}
-			if isGeminiRequest(c) {
-				return r.streamGeminiBridgeResponse(c, resp, key, cand, firstToken, cancel, trace, hit, model, start)
-			}
 			if nativeMessages {
 				return r.streamNativeMessagesResponse(c, resp, key, cand, firstToken, cancel, trace, hit, start)
-			}
-			if isMessagesRequest(c) {
-				return r.streamMessagesBridgeResponse(c, resp, key, cand, firstToken, cancel, trace, hit, model, start)
 			}
 			if nativeResponses {
 				return r.streamNativeResponsesResponse(c, resp, key, cand, firstToken, cancel, trace, hit, start)
@@ -781,30 +787,6 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 				r.logInternalError("convert chat completion to responses response failed", cerr)
 				writeOpenAIError(c, http.StatusBadGateway, "server_error", "responses_conversion_failed",
 					"failed to convert upstream response to the Responses format")
-				return outcomeDone
-			}
-			data = converted
-			ct = "application/json"
-		}
-		if isMessagesRequest(c) && !nativeMessages {
-			converted, cerr := convertChatCompletionToMessages(data, model, r.opt.Now())
-			if cerr != nil {
-				appendTrace(0, "internal", "转换 Messages 响应失败: "+cerr.Error(), start)
-				r.logInternalError("convert chat completion to messages response failed", cerr)
-				writeOpenAIError(c, http.StatusBadGateway, "server_error", "messages_conversion_failed",
-					"failed to convert upstream response to the Messages format")
-				return outcomeDone
-			}
-			data = converted
-			ct = "application/json"
-		}
-		if isGeminiRequest(c) && !nativeGemini {
-			converted, cerr := convertChatCompletionToGemini(data, model)
-			if cerr != nil {
-				appendTrace(0, "internal", "转换 Gemini 响应失败: "+cerr.Error(), start)
-				r.logInternalError("convert chat completion to gemini response failed", cerr)
-				writeOpenAIError(c, http.StatusBadGateway, "server_error", "gemini_conversion_failed",
-					"failed to convert upstream response to the Gemini format")
 				return outcomeDone
 			}
 			data = converted

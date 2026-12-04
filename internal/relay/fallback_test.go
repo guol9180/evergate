@@ -9,7 +9,7 @@ import (
 )
 
 func TestIsInternalTraceType(t *testing.T) {
-	for _, typ := range []string{"internal", "decrypt", "responses_bridge", "messages_bridge", "gemini_bridge"} {
+	for _, typ := range []string{"internal", "decrypt", "responses_bridge", "responses_bridge_fallback", traceModelBreakerOpen} {
 		if !isInternalTraceType(typ) {
 			t.Fatalf("%q should be treated as internal", typ)
 		}
@@ -27,7 +27,7 @@ func TestFilterChannelsByIDAndModel(t *testing.T) {
 		{ID: 2, Models: []string{"b"}},
 		{ID: 3, Models: []string{"a"}},
 	}
-	got := filterChannelsByIDAndModel(channels, "a", []int64{1, 2, 3, 99})
+	got := filterChannelsByIDAndModel(channels, "a", []string{store.ProtocolChat}, []int64{1, 2, 3, 99})
 	if len(got) != 2 || got[0].ID != 1 || got[1].ID != 3 {
 		t.Fatalf("filtered channels = %+v, want ids [1 3]", got)
 	}

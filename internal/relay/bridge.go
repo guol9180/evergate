@@ -15,6 +15,8 @@ import (
 type bridgeSpec struct {
 	// match 判断当前请求是否属于该协议；同一请求最多命中一项。
 	match func(*gin.Context) bool
+	// protocols 列出本次请求可接收的渠道协议（按优先级）：Chat 只收 chat；Responses 先 responses 再 chat 回退。
+	protocols []string
 	// prepare 在路由前写入协议原始请求体等一次性状态。
 	prepare func(c *gin.Context, body []byte)
 	// nativeKey 标记本次尝试是否走原生协议，供响应转换阶段读取。
@@ -38,6 +40,7 @@ type bridgeSpec struct {
 	onlyNative        func([]router.Candidate) []router.Candidate
 	nativeErrType     string
 	nativeErrMsg      string
+	countTokensErrMsg string
 	nativeRequired    func(body []byte) bool
 	skipOnConvertFail bool
 	convertErrType    string
@@ -46,6 +49,7 @@ type bridgeSpec struct {
 var bridgeSpecs = []bridgeSpec{
 	{
 		match:        isResponsesRequest,
+		protocols:    []string{store.ProtocolResponses, store.ProtocolChat},
 		prepare:      setResponsesOriginalBody,
 		nativeKey:    responsesNativeKey,
 		originalBody: responsesOriginalBody,
@@ -68,44 +72,6 @@ var bridgeSpecs = []bridgeSpec{
 		skipOnConvertFail: true,
 		convertErrType:    "responses_bridge",
 	},
-	{
-		match:        isMessagesRequest,
-		nativeKey:    messagesNativeKey,
-		originalBody: messagesOriginalBody,
-		clearBridge:  clearMessagesBridgeBody,
-		bridgeBody:   messagesBridgeBody,
-		setBridge:    setMessagesBridgeBody,
-		convert: func(_ *gin.Context, body []byte, _ string) ([]byte, error) {
-			return messagesToChat(body)
-		},
-		preferNative:   preferAnthropicNative,
-		anyNative:      anyAnthropicNative,
-		supports:       func(ch *store.Channel) bool { return ch.SupportsAnthropic },
-		countTokens:    isMessagesCountTokens,
-		onlyNative:     filterAnthropicNative,
-		nativeErrType:  "messages_native_required",
-		nativeErrMsg:   "count_tokens can only be routed to channels with native Anthropic support",
-		convertErrType: "messages_bridge",
-	},
-	{
-		match:        isGeminiRequest,
-		nativeKey:    geminiNativeKey,
-		originalBody: geminiOriginalBody,
-		clearBridge:  clearGeminiBridgeBody,
-		bridgeBody:   geminiBridgeBody,
-		setBridge:    setGeminiBridgeBody,
-		convert: func(c *gin.Context, body []byte, model string) ([]byte, error) {
-			return geminiToChat(body, model, isGeminiStreamRequest(c))
-		},
-		preferNative:   preferGeminiNative,
-		anyNative:      anyGeminiNative,
-		supports:       func(ch *store.Channel) bool { return ch.SupportsGemini },
-		countTokens:    isGeminiCountTokens,
-		onlyNative:     filterGeminiNative,
-		nativeErrType:  "gemini_native_required",
-		nativeErrMsg:   "countTokens can only be routed to channels with native Gemini support",
-		convertErrType: "gemini_bridge",
-	},
 }
 
 func bridgeSpecFor(c *gin.Context) *bridgeSpec {
@@ -114,7 +80,51 @@ func bridgeSpecFor(c *gin.Context) *bridgeSpec {
 			return &bridgeSpecs[i]
 		}
 	}
+	if isMessagesRequest(c) {
+		return messagesNativeSpec
+	}
+	if isGeminiRequest(c) {
+		return geminiNativeSpec
+	}
 	return nil
+}
+
+// requestProtocols 返回本次请求可接收的渠道协议；Chat 请求没有 spec，只收 Chat 渠道。
+func requestProtocols(c *gin.Context) []string {
+	if spec := bridgeSpecFor(c); spec != nil {
+		return spec.protocols
+	}
+	return []string{store.ProtocolChat}
+}
+
+// messagesNativeSpec / geminiNativeSpec：Anthropic Messages 与 Gemini 只做原生直连（AGENTS 通用规范 6）。
+// 没有 convert 路径：候选只保留声明了对应原生能力的渠道，无候选时返回稳定错误码。
+var messagesNativeSpec = &bridgeSpec{
+	match:             isMessagesRequest,
+	protocols:         []string{store.ProtocolAnthropic},
+	nativeKey:         messagesNativeKey,
+	originalBody:      messagesOriginalBody,
+	clearBridge:       func(*gin.Context) {},
+	supports:          func(ch *store.Channel) bool { return ch.SupportsAnthropic },
+	onlyNative:        filterAnthropicNative,
+	countTokens:       isMessagesCountTokens,
+	nativeErrType:     "messages_native_required",
+	nativeErrMsg:      "Anthropic Messages requests require a channel with native Messages support; add a Messages profile channel instead of bridging",
+	countTokensErrMsg: "count_tokens can only be routed to channels with native Anthropic support",
+}
+
+var geminiNativeSpec = &bridgeSpec{
+	match:             isGeminiRequest,
+	protocols:         []string{store.ProtocolGemini},
+	nativeKey:         geminiNativeKey,
+	originalBody:      geminiOriginalBody,
+	clearBridge:       func(*gin.Context) {},
+	supports:          func(ch *store.Channel) bool { return ch.SupportsGemini },
+	onlyNative:        filterGeminiNative,
+	countTokens:       isGeminiCountTokens,
+	nativeErrType:     "gemini_native_required",
+	nativeErrMsg:      "Gemini requests require a channel with native Gemini support; add a Gemini profile channel instead of bridging",
+	countTokensErrMsg: "countTokens can only be routed to channels with native Gemini support",
 }
 
 type bridgePrep struct {
@@ -130,7 +140,22 @@ func (r *Relay) prepareBridge(c *gin.Context, spec *bridgeSpec, candidates []rou
 		spec.prepare(c, body)
 	}
 	spec.clearBridge(c)
-	prep := bridgePrep{candidates: spec.preferNative(candidates)}
+	prep := bridgePrep{candidates: candidates}
+	if spec.preferNative != nil {
+		prep.candidates = spec.preferNative(prep.candidates)
+	}
+	if spec.onlyNative != nil && spec.convert == nil {
+		// 仅原生协议：没有桥接体可退，候选必须全部声明原生能力。
+		prep.candidates = spec.onlyNative(prep.candidates)
+		if len(prep.candidates) == 0 {
+			msg := spec.nativeErrMsg
+			if spec.countTokens != nil && spec.countTokens(c) {
+				msg = spec.countTokensErrMsg
+			}
+			prep.failure = &modelDispatchResult{status: http.StatusBadRequest, errType: spec.nativeErrType, errMsg: msg}
+		}
+		return prep
+	}
 
 	if spec.countTokens != nil && spec.countTokens(c) {
 		prep.candidates = spec.onlyNative(prep.candidates)

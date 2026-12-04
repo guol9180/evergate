@@ -97,52 +97,6 @@ func TestResponsesBridgeRepairsOrphanToolOutput(t *testing.T) {
 	}
 }
 
-func TestMessagesBridgeRepairsMissingToolIDs(t *testing.T) {
-	env := newEnv(t)
-	var gotBody string
-	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		gotBody = body
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"c1","choices":[{"message":{"role":"assistant","content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
-	})
-	env.addChannel(t, "chat", up.server.URL, 0, []string{"m"}, nil, "sk-1")
-	_, plain := env.addToken(t, "t161-messages", nil)
-	gateway := env.authGateway(t)
-
-	request := `{"model":"m","max_tokens":16,"messages":[
-		{"role":"assistant","content":[{"type":"tool_use","id":"","name":"lookup","input":{}}]},
-		{"role":"user","content":[{"type":"tool_result","tool_use_id":"","content":"ok"}]}
-	]}`
-	resp, body := postWithHeaders(t, gateway, "/v1/messages", plain, nil, request)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-	}
-	assertChatToolPairing(t, gotBody)
-}
-
-func TestGeminiBridgeRepairsOrphanFunctionResponse(t *testing.T) {
-	env := newEnv(t)
-	var gotBody string
-	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		gotBody = body
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
-	})
-	env.addChannel(t, "chat", up.server.URL, 0, []string{"gemini-alias"}, nil, "sk-1")
-	_, plain := env.addToken(t, "t161-gemini", nil)
-	gateway := env.authGateway(t)
-
-	request := `{"contents":[{"role":"user","parts":[{"functionResponse":{"name":"lookup","response":{"result":"ok"}}}]}]}`
-	resp, body := postWithHeaders(t, gateway, "/v1beta/models/gemini-alias:generateContent", plain, nil, request)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-	}
-	assertChatToolPairing(t, gotBody)
-	if !strings.Contains(gotBody, `"name":"lookup"`) {
-		t.Fatalf("orphan functionResponse should synthesize a matching functionCall: %s", gotBody)
-	}
-}
-
 func TestChatToolCallWithoutIDGetsStableCallIDInResponsesBridge(t *testing.T) {
 	env := newEnv(t)
 	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {

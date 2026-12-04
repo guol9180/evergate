@@ -25,9 +25,11 @@ const configExportVersion = 2
 
 // configChannelEntry 渠道导出项：与 channelReq 同构，便于导入时复用 normalize 校验；绝不含 key。
 type configChannelEntry struct {
-	Name              string                `json:"name"`
-	Type              string                `json:"type"`
-	PresetID          string                `json:"preset_id"`
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	PresetID string `json:"preset_id"`
+	// Protocol 是单协议渠道绑定的协议；空串 = T170 之前的历史多协议渠道（导出保留原样，导入不强制拆分）。
+	Protocol          string                `json:"protocol"`
 	BaseURL           string                `json:"base_url"`
 	Priority          int                   `json:"priority"`
 	Weight            int                   `json:"weight"`
@@ -131,8 +133,8 @@ func (a *API) exportConfig(c *gin.Context) {
 		channelName[ch.ID] = ch.Name
 		out.Channels = append(out.Channels, configChannelEntry{
 			Name: ch.Name, Type: ch.Type, BaseURL: ch.BaseURL, Priority: ch.Priority, Weight: ch.Weight,
-			PresetID: ch.PresetID,
-			Models:   ch.Models, ModelMapping: ch.ModelMapping, Enabled: ch.Enabled,
+			PresetID: ch.PresetID, Protocol: ch.Protocol,
+			Models: ch.Models, ModelMapping: ch.ModelMapping, Enabled: ch.Enabled,
 			SupportsResponses: ch.SupportsResponses, SupportsAnthropic: ch.SupportsAnthropic, SupportsGemini: ch.SupportsGemini,
 			MessagesPath: ch.MessagesPath, ResponsesBaseURL: ch.ResponsesBaseURL, MessagesBaseURL: ch.MessagesBaseURL,
 			Timeouts: ch.Timeouts,
@@ -201,15 +203,20 @@ func (a *API) importConfig(c *gin.Context) {
 	for i, ch := range in.Channels {
 		req := channelReq{
 			Name: ch.Name, Type: ch.Type, BaseURL: ch.BaseURL,
-			PresetID: &ch.PresetID,
+			PresetID: &ch.PresetID, Protocol: &ch.Protocol,
 			Priority: &ch.Priority, Weight: &ch.Weight, Models: ch.Models, ModelMapping: ch.ModelMapping,
 			SupportsResponses: &ch.SupportsResponses, SupportsAnthropic: &ch.SupportsAnthropic, SupportsGemini: &ch.SupportsGemini,
 			MessagesPath: &ch.MessagesPath, ResponsesBaseURL: &ch.ResponsesBaseURL, MessagesBaseURL: &ch.MessagesBaseURL,
 			Timeouts: ch.Timeouts,
 		}
 		if err := req.normalize(); err != nil {
-			fail(c, http.StatusBadRequest, "config_channels_invalid", fmt.Sprintf("channels[%d]: %v", i, err))
-			return
+			// 旧配置的多协议渠道：保留历史形态（protocol 为空 + 原 supports_*），由渠道页引导拆分，不在导入时静默改写。
+			if errors.Is(err, errProtocolAmbiguous) {
+				req.resolvedProtocol = ""
+			} else {
+				fail(c, http.StatusBadRequest, "config_channels_invalid", fmt.Sprintf("channels[%d]: %v", i, err))
+				return
+			}
 		}
 		if err := a.validateEffectiveChannelTimeouts(req.Timeouts); err != nil {
 			fail(c, http.StatusBadRequest, "config_channels_invalid", fmt.Sprintf("channels[%d]: %v", i, err))
@@ -251,7 +258,7 @@ func (a *API) importConfig(c *gin.Context) {
 			switch {
 			case errors.Is(ferr, gorm.ErrRecordNotFound):
 				ch := &store.Channel{
-					Name: req.Name, Type: req.Type, BaseURL: req.BaseURL,
+					Name: req.Name, Type: req.Type, Protocol: req.resolvedProtocol, BaseURL: req.BaseURL,
 					PresetID: derefString(req.PresetID, ""),
 					Priority: derefInt(req.Priority, 0), Weight: derefInt(req.Weight, 1),
 					Models: req.Models, ModelMapping: req.ModelMapping,
@@ -270,6 +277,10 @@ func (a *API) importConfig(c *gin.Context) {
 				return fmt.Errorf("查询渠道失败: %w", ferr)
 			default:
 				existing.Type, existing.BaseURL = req.Type, req.BaseURL
+				// 导入只补齐未绑定协议的历史渠道，不改写已绑定的单协议渠道。
+				if existing.Protocol == "" && req.resolvedProtocol != "" {
+					existing.Protocol = req.resolvedProtocol
+				}
 				existing.PresetID = derefString(req.PresetID, existing.PresetID)
 				existing.Priority, existing.Weight = derefInt(req.Priority, existing.Priority), derefInt(req.Weight, existing.Weight)
 				existing.Models, existing.ModelMapping, existing.Timeouts = req.Models, req.ModelMapping, req.Timeouts

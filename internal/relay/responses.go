@@ -173,10 +173,6 @@ func textPart(text string) chatContentPart {
 	return chatContentPart{Type: "text", Text: text}
 }
 
-func imagePart(url string) chatContentPart {
-	return chatContentPart{Type: "image_url", ImageURL: &chatImageURL{URL: url}}
-}
-
 // joinParts 全文本时退回 string（与改前输出形态字节级一致），否则给 content 数组。
 func joinParts(parts []chatContentPart) any {
 	for i := range parts {

@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -163,149 +162,31 @@ func TestMessagesPreamblePingSurvivesFailover(t *testing.T) {
 	}
 }
 
-func TestMessagesBridgeNonStreamWithTools(t *testing.T) {
-	env := newEnv(t)
-	var gotPath, gotAuthorization, gotBody string
-	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		gotAuthorization = r.Header.Get("Authorization")
-		gotBody = body
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"chatcmpl-1","choices":[{"message":{"role":"assistant","content":"let me check","tool_calls":[{"id":"call_1","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"SF\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}`))
-	})
-	env.addChannel(t, "chat", up.server.URL, 0, []string{"gpt-x"}, nil, "sk-chat")
-	_, plain := env.addToken(t, "messages-bridge", nil)
-	gateway := env.authGateway(t)
-
-	request := `{"model":"gpt-x","max_tokens":128,"system":"sys","messages":[{"role":"assistant","content":[{"type":"tool_use","id":"call_0","name":"get_weather","input":{"city":"LA"}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"call_0","content":"sunny"},{"type":"text","text":"now SF"}]}],"tools":[{"name":"get_weather","description":"weather","input_schema":{"type":"object","properties":{"city":{"type":"string"}}}}],"tool_choice":{"type":"auto"}}`
-	resp, body := postWithHeaders(t, gateway, "/v1/messages", plain, nil, request)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-	}
-	if gotPath != "/chat/completions" || gotAuthorization != "Bearer sk-chat" {
-		t.Fatalf("bridge upstream = path %s authorization %q", gotPath, gotAuthorization)
-	}
-	for _, want := range []string{`"tool_calls"`, `"tool_call_id":"call_0"`, `"role":"tool"`, `"get_weather"`} {
-		if !strings.Contains(gotBody, want) {
-			t.Fatalf("bridge request missing %q: %s", want, gotBody)
-		}
-	}
-	var response struct {
-		Type       string `json:"type"`
-		StopReason string `json:"stop_reason"`
-		Content    []struct {
-			Type  string         `json:"type"`
-			Text  string         `json:"text"`
-			ID    string         `json:"id"`
-			Name  string         `json:"name"`
-			Input map[string]any `json:"input"`
-		} `json:"content"`
-		Usage struct {
-			InputTokens  int64 `json:"input_tokens"`
-			OutputTokens int64 `json:"output_tokens"`
-		} `json:"usage"`
-	}
-	if err := json.Unmarshal([]byte(body), &response); err != nil {
-		t.Fatalf("decode bridge response: %v body = %s", err, body)
-	}
-	if response.Type != "message" || response.StopReason != "tool_use" {
-		t.Fatalf("bridge response envelope = %#v", response)
-	}
-	if len(response.Content) != 2 || response.Content[0].Text != "let me check" || response.Content[1].Type != "tool_use" || response.Content[1].Input["city"] != "SF" {
-		t.Fatalf("bridge response content = %#v", response.Content)
-	}
-	if response.Usage.InputTokens != 10 || response.Usage.OutputTokens != 5 {
-		t.Fatalf("bridge response usage = %#v", response.Usage)
-	}
-}
-
-func TestMessagesBridgeStreamEmitsAnthropicEvents(t *testing.T) {
+// T167：Messages 只做原生直连。只有 Chat 渠道时不桥接，返回稳定错误码且不打上游。
+func TestMessagesRequiresNativeChannel(t *testing.T) {
 	env := newEnv(t)
 	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		writeSSEEvents(w,
-			"data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{\"content\":\" world\"}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"q\\\":\"}}]}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"x\\\"}\"}}]}}]}\n\n",
-			"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":4,\"total_tokens\":12}}\n\n",
-			"data: [DONE]\n\n",
-		)
+		t.Errorf("Messages request must not be bridged to a Chat channel")
 	})
 	env.addChannel(t, "chat", up.server.URL, 0, []string{"gpt-x"}, nil, "sk-chat")
-	token, plain := env.addToken(t, "messages-bridge-stream", nil)
+	_, plain := env.addToken(t, "messages-native-required", nil)
 	gateway := env.authGateway(t)
 
 	resp, body := postWithHeaders(t, gateway, "/v1/messages", plain, nil,
-		`{"model":"gpt-x","max_tokens":64,"messages":[{"role":"user","content":"hi"}],"stream":true}`)
-	if resp.StatusCode != http.StatusOK {
+		`{"model":"gpt-x","max_tokens":64,"messages":[{"role":"user","content":"hi"}]}`)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `"code":"messages_native_required"`) {
 		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
 	}
-	ordered := []string{
-		"event: message_start",
-		"event: content_block_start",
-		"text_delta",
-		"event: content_block_stop",
-		"\"type\":\"tool_use\"",
-		"input_json_delta",
-		"\"stop_reason\":\"tool_use\"",
-		"event: message_stop",
+	if !strings.Contains(body, "native Messages support") {
+		t.Fatalf("error should explain the Messages profile requirement: %s", body)
 	}
-	offset := 0
-	for _, want := range ordered {
-		index := strings.Index(body[offset:], want)
-		if index < 0 {
-			t.Fatalf("stream missing %q after offset %d: %s", want, offset, body)
-		}
-		offset += index + len(want)
+	resp, body = postWithHeaders(t, gateway, "/v1/messages", plain, nil,
+		`{"model":"gpt-x","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"hi"}]}`)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `"code":"messages_native_required"`) {
+		t.Fatalf("stream status = %d body = %s", resp.StatusCode, body)
 	}
-	if strings.Contains(body, "[DONE]") || strings.Contains(body, `"object":"chat.completion.chunk"`) {
-		t.Fatalf("bridge stream leaked Chat chunks: %s", body)
-	}
-	logs := logsForToken(t, env, token.ID)
-	if len(logs) != 1 || logs[0].PromptTokens != 8 || logs[0].CompletionTokens != 4 {
-		t.Fatalf("bridge stream usage log = %#v", logs)
-	}
-}
-
-func TestMessagesBridgeRejectsUnsupportedStateFields(t *testing.T) {
-	cases := []struct {
-		name string
-		body string
-		want string
-	}{
-		{
-			name: "thinking",
-			body: `{"model":"gpt-x","max_tokens":32,"messages":[{"role":"user","content":"hi"}],"thinking":{"type":"enabled","budget_tokens":1024}}`,
-			want: "thinking",
-		},
-		{
-			name: "cache_control",
-			body: `{"model":"gpt-x","max_tokens":32,"messages":[{"role":"user","content":[{"type":"text","text":"hi","cache_control":{"type":"ephemeral"}}]}]}`,
-			want: "cache_control",
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			env := newEnv(t)
-			up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-				t.Errorf("unsupported bridge field must not reach upstream")
-			})
-			env.addChannel(t, "chat", up.server.URL, 0, []string{"gpt-x"}, nil, "sk-chat")
-			_, plain := env.addToken(t, "messages-unsupported", nil)
-			gateway := env.authGateway(t)
-
-			resp, body := postWithHeaders(t, gateway, "/v1/messages", plain, nil, tc.body)
-			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, tc.want) {
-				t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-			}
-			if !strings.Contains(body, `"code":"invalid_request_error"`) {
-				t.Fatalf("error body = %s", body)
-			}
-			if hits := up.hits.Load(); hits != 0 {
-				t.Fatalf("upstream hits = %d, want 0", hits)
-			}
-		})
+	if hits := up.hits.Load(); hits != 0 {
+		t.Fatalf("upstream hits = %d, want 0", hits)
 	}
 }
 

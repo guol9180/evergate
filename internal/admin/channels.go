@@ -24,7 +24,7 @@ import (
 
 func (a *API) toChannelDTO(ch *store.Channel, keyCount, availableKeyCount int64, status string) channelDTO {
 	return channelDTO{
-		ID: ch.ID, Name: ch.Name, Type: ch.Type, BaseURL: ch.BaseURL,
+		ID: ch.ID, Name: ch.Name, Type: ch.Type, Protocol: ch.Protocol, LegacyMultiprotocol: router.IsLegacyMultiprotocol(ch), BaseURL: ch.BaseURL,
 		PresetID: ch.PresetID,
 		Priority: ch.Priority, Weight: ch.Weight, Models: ch.Models, ModelMapping: ch.ModelMapping,
 		Enabled: ch.Enabled, Status: status, SupportsResponses: ch.SupportsResponses,
@@ -206,8 +206,56 @@ func (r *channelReq) normalize() error {
 	}
 	r.Models = models
 	r.ModelMapping = mapping
+	protocol, err := r.resolveProtocol()
+	if err != nil {
+		return err
+	}
+	r.resolvedProtocol = protocol
 	return nil
 }
+
+// resolveProtocol 决定渠道绑定的单一协议并以之派生 supports_*（能力开关不再由客户端自由勾选）。
+// 请求带 protocol 时以之为准；未带时按 supports_* 推断：全 false → chat，恰一项 → 对应协议；
+// 多项同时声明无法映射为单协议，返回 errProtocolAmbiguous 由调用方决定拒绝（管理台）还是保留历史形态（配置导入）。
+func (r *channelReq) resolveProtocol() (string, error) {
+	if r.Protocol != nil && strings.TrimSpace(*r.Protocol) != "" {
+		protocol := strings.TrimSpace(*r.Protocol)
+		if !store.ValidProtocol(protocol) {
+			return "", errors.New("protocol 必须是 chat / responses / anthropic / gemini 之一")
+		}
+		r.Protocol = &protocol
+		r.applyProtocol(protocol)
+		return protocol, nil
+	}
+	responses, anthropic, gemini := derefBool(r.SupportsResponses, false), derefBool(r.SupportsAnthropic, false), derefBool(r.SupportsGemini, false)
+	switch {
+	case anthropic && !responses && !gemini:
+		r.applyProtocol(store.ProtocolAnthropic)
+		return store.ProtocolAnthropic, nil
+	case gemini && !responses && !anthropic:
+		r.applyProtocol(store.ProtocolGemini)
+		return store.ProtocolGemini, nil
+	case responses && !anthropic && !gemini:
+		r.applyProtocol(store.ProtocolResponses)
+		return store.ProtocolResponses, nil
+	case !responses && !anthropic && !gemini:
+		r.applyProtocol(store.ProtocolChat)
+		return store.ProtocolChat, nil
+	}
+	return "", errProtocolAmbiguous
+}
+
+// applyProtocol 按单一协议回写 supports_*，三个开关与 protocol 保持一致。
+func (r *channelReq) applyProtocol(protocol string) {
+	r.SupportsResponses = boolPtr(protocol == store.ProtocolResponses)
+	r.SupportsAnthropic = boolPtr(protocol == store.ProtocolAnthropic)
+	r.SupportsGemini = boolPtr(protocol == store.ProtocolGemini)
+}
+
+// errProtocolAmbiguous：请求同时声明多个协议能力，无法映射为单协议渠道。
+var errProtocolAmbiguous = errors.New("渠道只能绑定一个协议：请按协议拆分为多个渠道（历史多协议渠道在渠道页按协议拆分）")
+
+func boolPtr(v bool) *bool { return &v }
 
 // normalizeProtocolBaseURL 校验协议端点与 Chat 不同根时的基础地址；空值表示沿用 base_url。
 func normalizeProtocolBaseURL(raw string) (string, error) {
@@ -287,7 +335,7 @@ func (a *API) createChannel(c *gin.Context) {
 		return
 	}
 	ch := &store.Channel{
-		Name: req.Name, Type: req.Type, BaseURL: req.BaseURL,
+		Name: req.Name, Type: req.Type, Protocol: req.resolvedProtocol, BaseURL: req.BaseURL,
 		PresetID: derefString(req.PresetID, ""),
 		Priority: derefInt(req.Priority, 0), Weight: derefInt(req.Weight, 1),
 		Models: req.Models, ModelMapping: req.ModelMapping,
@@ -385,9 +433,15 @@ func (a *API) updateChannel(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_param", err.Error())
 		return
 	}
+	// 历史多协议渠道：编辑时必须明确选定一个协议（T170 验收 6）；未带 protocol 的请求无法完成拆分。
+	if ch.Protocol == "" && (req.Protocol == nil || strings.TrimSpace(*req.Protocol) == "") {
+		fail(c, http.StatusBadRequest, "channel_protocol_required", "该渠道是历史多协议渠道，请先选择一个协议再保存；其他协议请另行创建独立渠道")
+		return
+	}
 	// 只写可编辑列：整行 Save 会把加载时的 last_probe_* / status / catalog_diff 旧值回写，覆盖并发探测的结果。
 	// 用结构体 + Select 而不是 map：map 更新不经过 serializer，models / timeout_config 会原样写坏。
 	ch.Name, ch.Type, ch.BaseURL = req.Name, req.Type, req.BaseURL
+	ch.Protocol = req.resolvedProtocol
 	ch.PresetID = derefString(req.PresetID, "")
 	ch.Priority, ch.Weight = derefInt(req.Priority, ch.Priority), derefInt(req.Weight, ch.Weight)
 	ch.Models, ch.ModelMapping, ch.Timeouts = req.Models, req.ModelMapping, req.Timeouts
@@ -416,7 +470,7 @@ func (a *API) updateChannel(c *gin.Context) {
 
 // channelEditableColumns 渠道表单可写的列；last_probe_* / status / catalog_diff 归后台探测所有。
 var channelEditableColumns = []string{
-	"name", "type", "base_url", "preset_id", "priority", "weight", "models", "model_mapping",
+	"name", "type", "protocol", "base_url", "preset_id", "priority", "weight", "models", "model_mapping",
 	"supports_responses", "supports_anthropic", "supports_gemini", "timeout_config",
 	"messages_path", "responses_base_url", "messages_base_url",
 }

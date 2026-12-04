@@ -96,9 +96,11 @@ func TestModelsEndpointFiltersByTokenModels(t *testing.T) {
 	}
 }
 
+// T170：Anthropic 形态的 /v1/models 只列 Messages 原生渠道的模型；OpenAI 形态只列 Chat / Responses 可达的模型。
 func TestModelsEndpointAnthropicShape(t *testing.T) {
 	env := newEnv(t)
-	env.addChannel(t, "a", "http://127.0.0.1:1", 0, []string{"claude-a", "claude-b"}, nil, "sk-a")
+	env.addAnthropicChannel(t, "a", "http://127.0.0.1:1", 0, []string{"claude-a", "claude-b"}, nil, "sk-a")
+	env.addChannel(t, "chat-only", "http://127.0.0.1:1", 0, []string{"gpt-chat"}, nil, "sk-c")
 	gw := newCatalogGateway(t, env, "eg-anthropic-token")
 
 	resp, body := getWithHeaders(t, gw.URL+"/v1/models", map[string]string{
@@ -127,11 +129,26 @@ func TestModelsEndpointAnthropicShape(t *testing.T) {
 	if out.Data[0].Type != "model" || out.Data[0].ID != "claude-a" || out.Data[0].DisplayName != "claude-a" || out.Data[0].CreatedAt == "" {
 		t.Fatalf("Anthropic 模型项不正确: %s", body)
 	}
+
+	resp, body = getWithHeaders(t, gw.URL+"/v1/models", map[string]string{"x-api-key": "eg-anthropic-token"})
+	var openai struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(body), &openai); err != nil {
+		t.Fatalf("decode openai catalog: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK || len(openai.Data) != 1 || openai.Data[0].ID != "gpt-chat" {
+		t.Fatalf("OpenAI 形态应只列 Chat 模型: %d %s", resp.StatusCode, body)
+	}
 }
 
+// T170：/v1beta/models 只列 Gemini 原生渠道的模型。
 func TestGeminiModelsEndpoint(t *testing.T) {
 	env := newEnv(t)
-	env.addChannel(t, "a", "http://127.0.0.1:1", 0, []string{"gemini-b", "gemini-a"}, nil, "sk-a")
+	env.addGeminiChannel(t, "a", "http://127.0.0.1:1", 0, []string{"gemini-b", "gemini-a"}, nil, "sk-a")
+	env.addChannel(t, "chat-only", "http://127.0.0.1:1", 0, []string{"gpt-chat"}, nil, "sk-c")
 	gw := newCatalogGateway(t, env, "eg-gemini-token")
 
 	resp, body := getWithHeaders(t, gw.URL+"/v1beta/models", map[string]string{"x-goog-api-key": "eg-gemini-token"})

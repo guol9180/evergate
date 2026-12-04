@@ -250,133 +250,6 @@ func TestT164_ResponsesClientSideToolsRestoredInOutput(t *testing.T) {
 	}
 }
 
-// ④ M→CC：thinking.disabled 放行、top_k/container 跳过、output_format 映射、is_error 标记、服务端工具块映射。
-func TestT164_MessagesRequestPolicy(t *testing.T) {
-	got, plain, gw := t164Env(t, t164Reply)
-	status, body := t164Post(t, gw, "/v1/messages", plain,
-		`{"model":"m","max_tokens":16,"thinking":{"type":"disabled"},"top_k":5,"container":"c","output_format":{"type":"json_schema","schema":{"type":"object","properties":{}}},"messages":[{"role":"user","content":"hi"}]}`)
-	if status != http.StatusOK {
-		t.Fatalf("status = %d body = %s", status, body)
-	}
-	if strings.Contains(*got, "top_k") || strings.Contains(*got, "container") {
-		t.Fatalf("top_k/container must be dropped: %s", *got)
-	}
-	var bridged struct {
-		ResponseFormat struct {
-			Type       string `json:"type"`
-			JSONSchema struct {
-				Strict bool           `json:"strict"`
-				Schema map[string]any `json:"schema"`
-			} `json:"json_schema"`
-		} `json:"response_format"`
-	}
-	if err := json.Unmarshal([]byte(*got), &bridged); err != nil {
-		t.Fatalf("upstream body invalid: %v", err)
-	}
-	if bridged.ResponseFormat.Type != "json_schema" || !bridged.ResponseFormat.JSONSchema.Strict {
-		t.Fatalf("output_format must map to strict response_format: %s", *got)
-	}
-	// thinking enabled 仍 400
-	status, body = t164Post(t, gw, "/v1/messages", plain, `{"model":"m","max_tokens":16,"thinking":{"type":"enabled","budget_tokens":1024},"messages":[{"role":"user","content":"hi"}]}`)
-	if status != http.StatusBadRequest || !strings.Contains(body, "native Anthropic") {
-		t.Fatalf("thinking enabled should 400 with native hint: %d %s", status, body)
-	}
-	// cache_control 仍 400
-	status, _ = t164Post(t, gw, "/v1/messages", plain, `{"model":"m","max_tokens":16,"system":[{"type":"text","text":"s","cache_control":{"type":"ephemeral"}}],"messages":[{"role":"user","content":"hi"}]}`)
-	if status != http.StatusBadRequest {
-		t.Fatalf("cache_control should still 400: %d", status)
-	}
-	// mcp_servers 仍 400（改变语义）
-	status, _ = t164Post(t, gw, "/v1/messages", plain, `{"model":"m","max_tokens":16,"mcp_servers":[{"type":"url","url":"https://x","name":"m"}],"messages":[{"role":"user","content":"hi"}]}`)
-	if status != http.StatusBadRequest {
-		t.Fatalf("mcp_servers should 400: %d", status)
-	}
-}
-
-func TestT164_MessagesToolResultIsErrorAndServerTools(t *testing.T) {
-	got, plain, gw := t164Env(t, t164Reply)
-	status, body := t164Post(t, gw, "/v1/messages", plain,
-		`{"model":"m","max_tokens":16,"messages":[{"role":"user","content":[{"type":"tool_result","tool_use_id":"c1","content":"boom","is_error":true}]}]}`)
-	if status != http.StatusOK {
-		t.Fatalf("status = %d body = %s", status, body)
-	}
-	if !strings.Contains(*got, "[tool error] boom") {
-		t.Fatalf("is_error must be marked: %s", *got)
-	}
-	*got = ""
-	status, body = t164Post(t, gw, "/v1/messages", plain,
-		`{"model":"m","max_tokens":16,"messages":[{"role":"assistant","content":[{"type":"server_tool_use","id":"s1","name":"web_search","input":{"query":"x"}}]},{"role":"user","content":[{"type":"web_search_tool_result","tool_use_id":"s1","content":[{"type":"web_search_result","title":"T","url":"https://x","encrypted_content":"e"}]}]}]}`)
-	if status != http.StatusOK {
-		t.Fatalf("status = %d body = %s", status, body)
-	}
-	assertChatToolPairing(t, *got)
-	if !strings.Contains(*got, `"name":"web_search"`) || !strings.Contains(*got, "https://x") {
-		t.Fatalf("server tool result must be preserved: %s", *got)
-	}
-}
-
-// ④ M→CC 出站：refusal → stop_reason=refusal
-func TestT164_MessagesRefusalStopReason(t *testing.T) {
-	env := newEnv(t)
-	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"c1","choices":[{"message":{"role":"assistant","content":null,"refusal":"I cannot"},"finish_reason":"stop"}]}`))
-	})
-	env.addChannel(t, "chat", up.server.URL, 0, []string{"m"}, nil, "sk-1")
-	_, plain := env.addToken(t, "t164", nil)
-	resp, body := postWithHeaders(t, env.authGateway(t), "/v1/messages", plain, nil, `{"model":"m","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-	}
-	if !strings.Contains(body, `"stop_reason":"refusal"`) || !strings.Contains(body, "I cannot") {
-		t.Fatalf("refusal not mapped: %s", body)
-	}
-}
-
-// ⑤ G→CC：executableCode / codeExecutionResult 配对；cachedContent / labels 跳过。
-func TestT164_GeminiCodeExecutionAndSkipFields(t *testing.T) {
-	env := newEnv(t)
-	got := new(string)
-	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		*got = body
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(t164Reply))
-	})
-	env.addChannel(t, "chat", up.server.URL, 0, []string{"m"}, nil, "sk-1")
-	_, plain := env.addToken(t, "t164", nil)
-	gateway := env.authGateway(t)
-	resp, body := postWithHeaders(t, gateway, "/v1beta/models/m:generateContent", plain, nil,
-		`{"cachedContent":"cachedContents/x","labels":{"k":"v"},"contents":[{"role":"model","parts":[{"executableCode":{"language":"PYTHON","code":"print(1)"}}]},{"role":"user","parts":[{"codeExecutionResult":{"output":"1","outcome":"OUTCOME_OK"}}]}]}`)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-	}
-	assertChatToolPairing(t, *got)
-	if !strings.Contains(*got, `"name":"code_execution"`) || !strings.Contains(*got, "print(1)") || !strings.Contains(*got, `"content":"1"`) {
-		t.Fatalf("code execution not bridged: %s", *got)
-	}
-	if strings.Contains(*got, "cachedContent") || strings.Contains(*got, "labels") {
-		t.Fatalf("cachedContent/labels must be dropped: %s", *got)
-	}
-}
-
-// ⑥ G→CC 出站：refusal → finishReason=SAFETY
-func TestT164_GeminiRefusalFinishReason(t *testing.T) {
-	env := newEnv(t)
-	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"c1","choices":[{"message":{"role":"assistant","content":null,"refusal":"no"},"finish_reason":"stop"}]}`))
-	})
-	env.addChannel(t, "chat", up.server.URL, 0, []string{"m"}, nil, "sk-1")
-	_, plain := env.addToken(t, "t164", nil)
-	resp, body := postWithHeaders(t, env.authGateway(t), "/v1beta/models/m:generateContent", plain, nil, `{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}`)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d body = %s", resp.StatusCode, body)
-	}
-	if !strings.Contains(body, `"finishReason":"SAFETY"`) || !strings.Contains(body, "no") {
-		t.Fatalf("refusal not mapped: %s", body)
-	}
-}
-
 // ⑥ R→CC 出站：refusal → output_text 带 refusal 字段
 func TestT164_ResponsesRefusalOutput(t *testing.T) {
 	env := newEnv(t)
@@ -410,7 +283,7 @@ func TestT164_MultipleChoicesRejected(t *testing.T) {
 	}
 }
 
-// ⑩ 文案：无法桥接的类型指向原生渠道
+// ⑩ 文案：无法桥接的类型指向原生渠道；Messages / Gemini 无原生渠道时返回稳定错误码（T167）。
 func TestT164_UnsupportedMessagesMentionNativeChannel(t *testing.T) {
 	_, plain, gw := t164Env(t, t164Reply)
 	status, body := t164Post(t, gw, "/v1/responses", plain, `{"model":"m","input":"hi","tools":[{"type":"file_search","vector_store_ids":["vs"]}]}`)
@@ -422,12 +295,12 @@ func TestT164_UnsupportedMessagesMentionNativeChannel(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("server-side tool history should be skipped: %d %s", status, body)
 	}
-	status, body = t164Post(t, gw, "/v1/messages", plain, `{"model":"m","max_tokens":16,"messages":[{"role":"user","content":[{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"AA=="}}]}]}`)
-	if status != http.StatusBadRequest || !strings.Contains(body, "native Anthropic support") {
-		t.Fatalf("messages block error should mention native channel: %d %s", status, body)
+	status, body = t164Post(t, gw, "/v1/messages", plain, `{"model":"m","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`)
+	if status != http.StatusBadRequest || !strings.Contains(body, `"code":"messages_native_required"`) || !strings.Contains(body, "native Messages support") {
+		t.Fatalf("messages without native channel should return stable code: %d %s", status, body)
 	}
-	status, body = t164Post(t, gw, "/v1beta/models/m:generateContent", plain, `{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"tools":[{"googleSearch":{}}]}`)
-	if status != http.StatusBadRequest || !strings.Contains(body, "native Gemini") {
-		t.Fatalf("gemini tool error should mention native channel: %d %s", status, body)
+	status, body = t164Post(t, gw, "/v1beta/models/m:generateContent", plain, `{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}`)
+	if status != http.StatusBadRequest || !strings.Contains(body, `"code":"gemini_native_required"`) || !strings.Contains(body, "native Gemini support") {
+		t.Fatalf("gemini without native channel should return stable code: %d %s", status, body)
 	}
 }
