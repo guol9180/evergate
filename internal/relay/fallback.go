@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
@@ -172,6 +173,21 @@ func (r *Relay) dispatchModel(
 		return modelDispatchResult{}
 	}
 
+	// 别名优先于渠道自身的同名模型 / mapping：命中启用别名时候选全部来自绑定。
+	aliasCandidates, err := r.resolveAliasCandidates(model, channels)
+	if err != nil {
+		return modelDispatchResult{status: http.StatusInternalServerError, errType: "server_error", errMsg: "failed to load model aliases"}
+	}
+	if len(aliasCandidates) > 0 {
+		if len(override.ChannelIDs) > 0 {
+			aliasCandidates, err = filterAliasCandidates(aliasCandidates, override.ChannelIDs)
+			if err != nil {
+				return modelDispatchResult{status: http.StatusBadRequest, errType: "invalid_request_config", errMsg: err.Error()}
+			}
+		}
+		return r.dispatchCandidates(c, hit, originalBody, originalModel, model, stream, channels, d, deadline, override, trace, aliasCandidates)
+	}
+
 	modelChannels := channels
 	if len(override.ChannelIDs) > 0 {
 		if model == originalModel {
@@ -185,7 +201,39 @@ func (r *Relay) dispatchModel(
 		}
 	}
 	candidates := r.opt.Router.Route(model, modelChannels)
+	return r.dispatchCandidates(c, hit, originalBody, originalModel, model, stream, channels, d, deadline, override, trace, candidates)
+}
 
+// filterAliasCandidates 按请求级渠道白名单过滤别名候选；白名单里出现别名未绑定的渠道时显式报错。
+func filterAliasCandidates(candidates []router.Candidate, ids []int64) ([]router.Candidate, error) {
+	allowed := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		allowed[id] = true
+	}
+	bound := make(map[int64]bool, len(candidates))
+	out := make([]router.Candidate, 0, len(candidates))
+	for _, cand := range candidates {
+		bound[cand.Channel.ID] = true
+		if allowed[cand.Channel.ID] {
+			out = append(out, cand)
+		}
+	}
+	for _, id := range ids {
+		if !bound[id] {
+			return nil, fmt.Errorf("channels: channel %d is not bound to this model alias", id)
+		}
+	}
+	return out, nil
+}
+
+// dispatchCandidates 在给定候选上执行 key 轮询、熔断剔除与同渠道桥接重试；候选来源（渠道路由或别名绑定）在此无关。
+func (r *Relay) dispatchCandidates(
+	c *gin.Context,
+	hit *hitRecord, originalBody []byte, originalModel, model string, stream bool,
+	channels []*store.Channel, d config.Defaults, deadline time.Time, override *reqconfig.Config,
+	trace *[]store.RetryAttempt,
+	candidates []router.Candidate,
+) modelDispatchResult {
 	tokenID, _ := tokenFromContext(c)
 	session := affinity.NormalizeSession(c.GetHeader("X-Session-Id"))
 	var sticky affinity.Entry

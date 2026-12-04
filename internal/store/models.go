@@ -189,6 +189,28 @@ type ModelFallback struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
+// ModelAlias 是对外模型别名：一个名字绑定多个 (渠道, 上游模型)，调度时按绑定优先级 / 权重选择。
+// 与 ModelFallback（A 不可用换 B）正交：别名表达「同一个模型的多供应商」。
+type ModelAlias struct {
+	ID        int64     `gorm:"primaryKey;autoIncrement" json:"id"`
+	Name      string    `gorm:"size:100;not null;uniqueIndex" json:"name"`
+	Enabled   bool      `gorm:"not null;default:true" json:"enabled"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ModelAliasBinding 是别名在某个渠道上的上游模型；Priority / Weight 语义与渠道自身一致。
+type ModelAliasBinding struct {
+	ID            int64     `gorm:"primaryKey;autoIncrement" json:"id"`
+	AliasID       int64     `gorm:"not null;uniqueIndex:idx_model_alias_binding_uq" json:"alias_id"`
+	ChannelID     int64     `gorm:"not null;uniqueIndex:idx_model_alias_binding_uq" json:"channel_id"`
+	UpstreamModel string    `gorm:"size:100;not null;uniqueIndex:idx_model_alias_binding_uq" json:"upstream_model"`
+	Priority      int       `gorm:"not null;default:0" json:"priority"`
+	Weight        int       `gorm:"not null;default:1" json:"weight"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
 // RuntimeSetting 是安全运行时配置的 SQLite 单例（ID 固定为 1）。
 // YAML 只在首次初始化该行时提供种子；此后 SQLite 是唯一事实源。
 type RuntimeSetting struct {

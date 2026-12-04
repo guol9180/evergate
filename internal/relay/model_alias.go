@@ -1,0 +1,76 @@
+package relay
+
+import (
+	"evergate/internal/router"
+	"evergate/internal/store"
+)
+
+// aliasSnapshot 是启用的别名 → 绑定快照；与 channels / fallbacks 一样懒加载，配置变更时整体失效。
+type aliasSnapshot struct {
+	registry router.AliasRegistry
+	loaded   bool
+}
+
+// loadAliases 返回别名注册表快照（只含启用别名）。
+func (r *Relay) loadAliases() (router.AliasRegistry, error) {
+	r.cfgMu.RLock()
+	loaded, registry := r.aliases.loaded, r.aliases.registry
+	r.cfgMu.RUnlock()
+	if loaded {
+		return registry, nil
+	}
+	if r.opt.DB == nil {
+		return router.NewAliasRegistry(nil), nil
+	}
+	var aliases []*store.ModelAlias
+	if err := r.opt.DB.Where("enabled = ?", true).Order("name asc").Find(&aliases).Error; err != nil {
+		return nil, err
+	}
+	var bindings []*store.ModelAliasBinding
+	if err := r.opt.DB.Find(&bindings).Error; err != nil {
+		return nil, err
+	}
+	byAlias := make(map[int64][]router.AliasBinding, len(aliases))
+	for _, b := range bindings {
+		byAlias[b.AliasID] = append(byAlias[b.AliasID], router.AliasBinding{
+			ChannelID: b.ChannelID, UpstreamModel: b.UpstreamModel, Priority: b.Priority, Weight: b.Weight,
+		})
+	}
+	byName := make(map[string][]router.AliasBinding, len(aliases))
+	for _, alias := range aliases {
+		if len(byAlias[alias.ID]) > 0 {
+			byName[alias.Name] = byAlias[alias.ID]
+		}
+	}
+	registry = router.NewAliasRegistry(byName)
+	r.cfgMu.Lock()
+	r.aliases.registry, r.aliases.loaded = registry, true
+	r.cfgMu.Unlock()
+	return registry, nil
+}
+
+// resolveAliasCandidates 命中启用别名时返回绑定候选；未命中返回 nil（调用方回落到渠道路由）。
+func (r *Relay) resolveAliasCandidates(model string, channels []*store.Channel) ([]router.Candidate, error) {
+	registry, err := r.loadAliases()
+	if err != nil {
+		return nil, err
+	}
+	bindings, ok := registry.Lookup(model)
+	if !ok {
+		return nil, nil
+	}
+	byID := make(map[int64]*store.Channel, len(channels))
+	for _, ch := range channels {
+		byID[ch.ID] = ch
+	}
+	return r.opt.Router.RouteAlias(bindings, byID), nil
+}
+
+// aliasCatalog 返回启用别名列表，供 /v1/models 与白名单判断使用。
+func (r *Relay) aliasCatalog() ([]string, error) {
+	registry, err := r.loadAliases()
+	if err != nil {
+		return nil, err
+	}
+	return registry.Names(), nil
+}

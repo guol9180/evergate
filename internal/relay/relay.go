@@ -79,6 +79,7 @@ type Relay struct {
 	channelsRead bool
 	fallbacks    []store.ModelFallback
 	fallbackRead bool
+	aliases      aliasSnapshot
 
 	// keyStats 异步合并 key 成功 / 失败统计，避免首 token 路径同步写库。
 	keyStats *keyStatsWriter
@@ -324,7 +325,8 @@ func filterChannels(channels []*store.Channel, model string, ids []int64) ([]*st
 	return out, nil
 }
 
-// modelCatalog 返回启用渠道的对外模型，并按令牌允许模型过滤（令牌未限制或未鉴权时返回全部）。
+// modelCatalog 返回对外模型目录：启用别名 ∪ 启用渠道模型，去重；别名在前。
+// 令牌白名单按名字精确匹配：写别名名按别名授权、写旧模型名按旧逻辑。
 func (r *Relay) modelCatalog(c *gin.Context) ([]string, bool) {
 	channels, err := r.enabledChannels()
 	if err != nil {
@@ -332,17 +334,37 @@ func (r *Relay) modelCatalog(c *gin.Context) ([]string, bool) {
 		writeOpenAIError(c, http.StatusInternalServerError, "server_error", "channels_unavailable", "failed to load enabled channels")
 		return nil, false
 	}
+	aliases, err := r.aliasCatalog()
+	if err != nil {
+		r.logInternalError("load model aliases failed", err)
+		writeOpenAIError(c, http.StatusInternalServerError, "server_error", "channels_unavailable", "failed to load model aliases")
+		return nil, false
+	}
 	models := router.PublicModelCatalog(channels)
+	seen := make(map[string]bool, len(aliases)+len(models))
+	merged := make([]string, 0, len(aliases)+len(models))
+	for _, name := range aliases {
+		if !seen[name] {
+			seen[name] = true
+			merged = append(merged, name)
+		}
+	}
+	for _, name := range models {
+		if !seen[name] {
+			seen[name] = true
+			merged = append(merged, name)
+		}
+	}
 	token := tokenSnapshotFromContext(c)
 	if token == nil || len(token.AllowedModels) == 0 {
-		return models, true
+		return merged, true
 	}
 	allowed := make(map[string]bool, len(token.AllowedModels))
 	for _, model := range token.AllowedModels {
 		allowed[model] = true
 	}
-	filtered := make([]string, 0, len(models))
-	for _, model := range models {
+	filtered := make([]string, 0, len(merged))
+	for _, model := range merged {
 		if allowed[model] {
 			filtered = append(filtered, model)
 		}

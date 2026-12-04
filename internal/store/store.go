@@ -72,7 +72,10 @@ func Migrate(db *gorm.DB) error {
 	if err := db.AutoMigrate(AllModels()...); err != nil {
 		return err
 	}
-	return BackfillPresetEndpoints(db)
+	if err := BackfillPresetEndpoints(db); err != nil {
+		return err
+	}
+	return MigrateModelAliases(db)
 }
 
 // MigrateWithBackup 在 AutoMigrate 前按应用版本变化备份 SQLite 主文件，再执行迁移并记录版本（T75）。
@@ -107,6 +110,8 @@ func AllModels() []any {
 		&RuntimeSetting{},
 		&AuditLog{},
 		&SchemaMeta{},
+		&ModelAlias{},
+		&ModelAliasBinding{},
 		&AlertSetting{},
 		&AlertRecord{},
 	}

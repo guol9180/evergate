@@ -210,7 +210,7 @@ func TestConfigExportImportRoundTrip(t *testing.T) {
 			t.Fatalf("export leaked %q", forbidden)
 		}
 	}
-	for _, want := range []string{`"version":1`, `"name":"export-me"`, `"preset_id":"bigmodel"`, `"model_mapping":{"pub":"up"}`, `"connect_sec":5`, `"name":"exported-token"`, `"quota":1000`, `"budget_threshold":10`} {
+	for _, want := range []string{`"version":2`, `"name":"export-me"`, `"preset_id":"bigmodel"`, `"model_mapping":{"pub":"up"}`, `"connect_sec":5`, `"name":"exported-token"`, `"quota":1000`, `"budget_threshold":10`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("export missing %s: %s", want, body)
 		}

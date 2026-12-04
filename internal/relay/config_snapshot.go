@@ -7,6 +7,7 @@ func (r *Relay) InvalidateConfig() {
 	r.cfgMu.Lock()
 	r.channels, r.channelsRead = nil, false
 	r.fallbacks, r.fallbackRead = nil, false
+	r.aliases = aliasSnapshot{}
 	r.cfgMu.Unlock()
 }
 

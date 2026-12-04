@@ -26,7 +26,45 @@ func New(seed int64) *Router {
 type Candidate struct {
 	Channel       *store.Channel
 	UpstreamModel string
+	// Weight 是候选在所属优先级组内的权重；渠道路由取渠道 Weight，别名路由取绑定 Weight。
+	Weight int
 }
+
+// AliasBinding 是别名解析器需要的最小绑定视图；由 store.ModelAliasBinding 投影而来，router 不依赖 DB。
+type AliasBinding struct {
+	ChannelID     int64
+	UpstreamModel string
+	Priority      int
+	Weight        int
+}
+
+// AliasRegistry 是别名 → 绑定的只读快照提供者；relay 在配置变更时重建。
+type AliasRegistry interface {
+	Lookup(alias string) ([]AliasBinding, bool)
+	Names() []string
+}
+
+type aliasSnapshot struct {
+	byName map[string][]AliasBinding
+	names  []string
+}
+
+// NewAliasRegistry 用给定映射构建不可变快照。
+func NewAliasRegistry(bindings map[string][]AliasBinding) AliasRegistry {
+	names := make([]string, 0, len(bindings))
+	for name := range bindings {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return &aliasSnapshot{byName: bindings, names: names}
+}
+
+func (s *aliasSnapshot) Lookup(alias string) ([]AliasBinding, bool) {
+	b, ok := s.byName[alias]
+	return b, ok
+}
+
+func (s *aliasSnapshot) Names() []string { return s.names }
 
 // Route 返回候选渠道列表（顺序即尝试顺序）。
 func (r *Router) Route(model string, channels []*store.Channel) []Candidate {
@@ -48,36 +86,94 @@ func (r *Router) Route(model string, channels []*store.Channel) []Candidate {
 		group := matched[i:j]
 		r.shuffleWeighted(group)
 		for _, ch := range group {
-			out = append(out, Candidate{Channel: ch, UpstreamModel: UpstreamModel(ch.ModelMapping, model)})
+			out = append(out, Candidate{Channel: ch, UpstreamModel: UpstreamModel(ch.ModelMapping, model), Weight: ch.Weight})
 		}
 		i = j
 	}
 	return out
 }
 
+// RouteAlias 把别名绑定解析为候选：只保留启用且存在的渠道，按绑定 priority 升序分组、组内按绑定 weight 加权。
+// 调用方必须先确认该别名已启用；本函数不做别名存在性判断。
+func (r *Router) RouteAlias(bindings []AliasBinding, channelsByID map[int64]*store.Channel) []Candidate {
+	type ranked struct {
+		candidate Candidate
+		priority  int
+	}
+	matched := make([]ranked, 0, len(bindings))
+	for _, b := range bindings {
+		ch := channelsByID[b.ChannelID]
+		if ch == nil || !ch.Enabled {
+			continue
+		}
+		matched = append(matched, ranked{
+			candidate: Candidate{Channel: ch, UpstreamModel: b.UpstreamModel, Weight: b.Weight},
+			priority:  b.Priority,
+		})
+	}
+	sort.SliceStable(matched, func(i, j int) bool { return matched[i].priority < matched[j].priority })
+	out := make([]Candidate, 0, len(matched))
+	for i := 0; i < len(matched); {
+		j := i + 1
+		for j < len(matched) && matched[j].priority == matched[i].priority {
+			j++
+		}
+		group := make([]Candidate, 0, j-i)
+		for _, item := range matched[i:j] {
+			group = append(group, item.candidate)
+		}
+		r.shuffleCandidates(group)
+		out = append(out, group...)
+		i = j
+	}
+	return out
+}
+
+// shuffleCandidates 候选组内按 Weight 加权随机排序。
+func (r *Router) shuffleCandidates(group []Candidate) {
+	weights := make([]float64, len(group))
+	for i := range group {
+		weights[i] = float64(group[i].Weight)
+	}
+	reorderBy(group, r.weightedOrder(weights))
+}
+
 // shuffleWeighted 同优先级组内加权随机排序（Efraimidis–Spirakis：key = u^(1/w)，降序）。
 func (r *Router) shuffleWeighted(group []*store.Channel) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	type weightedChannel struct {
-		channel *store.Channel
-		key     float64
+	weights := make([]float64, len(group))
+	for i := range group {
+		weights[i] = float64(group[i].Weight)
 	}
-	weighted := make([]weightedChannel, len(group))
-	for i, ch := range group {
-		w := float64(ch.Weight)
+	reorderBy(group, r.weightedOrder(weights))
+}
+
+// weightedOrder 返回按 Efraimidis–Spirakis key（u^(1/w)）降序排列的下标；同 key 保持原相对顺序。
+func (r *Router) weightedOrder(weights []float64) []int {
+	keys := make([]float64, len(weights))
+	r.mu.Lock()
+	for i := range weights {
+		w := weights[i]
 		if w <= 0 {
 			w = 1
 		}
-		weighted[i] = weightedChannel{
-			channel: ch,
-			key:     math.Pow(r.rand.Float64(), 1/w),
-		}
+		keys[i] = math.Pow(r.rand.Float64(), 1/w)
 	}
-	sort.SliceStable(weighted, func(i, j int) bool { return weighted[i].key > weighted[j].key })
-	for i := range weighted {
-		group[i] = weighted[i].channel
+	r.mu.Unlock()
+	order := make([]int, len(weights))
+	for i := range order {
+		order[i] = i
 	}
+	sort.SliceStable(order, func(a, b int) bool { return keys[order[a]] > keys[order[b]] })
+	return order
+}
+
+// reorderBy 按 order 给出的下标顺序原地重排 slice（order[i] = 新位置 i 应放原下标）。
+func reorderBy[T any](slice []T, order []int) {
+	out := make([]T, len(slice))
+	for i, idx := range order {
+		out[i] = slice[idx]
+	}
+	copy(slice, out)
 }
 
 // SupportsModel 判断渠道声明的模型列表是否包含 model。

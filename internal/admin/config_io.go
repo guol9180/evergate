@@ -20,7 +20,8 @@ import (
 )
 
 // configExportVersion 导出文件结构版本；导入端据此拒绝未知版本。
-const configExportVersion = 1
+// v2 新增 model_aliases 段；导入 v1 时该段缺省即跳过。
+const configExportVersion = 2
 
 // configChannelEntry 渠道导出项：与 channelReq 同构，便于导入时复用 normalize 校验；绝不含 key。
 type configChannelEntry struct {
@@ -48,6 +49,20 @@ type configFallbackEntry struct {
 	Fallbacks       []string `json:"fallbacks"`
 }
 
+// configAliasEntry 别名导出项：绑定按 (channel name, upstream model) 导出，导入时按渠道名重新解析 id。
+type configAliasEntry struct {
+	Name     string                  `json:"name"`
+	Enabled  bool                    `json:"enabled"`
+	Bindings []configAliasBindingEnt `json:"bindings"`
+}
+
+type configAliasBindingEnt struct {
+	ChannelName   string `json:"channel_name"`
+	UpstreamModel string `json:"upstream_model"`
+	Priority      int    `json:"priority"`
+	Weight        int    `json:"weight"`
+}
+
 type configTokenEntry struct {
 	Name            string   `json:"name"`
 	Enabled         bool     `json:"enabled"`
@@ -66,6 +81,7 @@ type configExport struct {
 	ExportedAt     string                `json:"exported_at"`
 	Channels       []configChannelEntry  `json:"channels"`
 	ModelFallbacks []configFallbackEntry `json:"model_fallbacks"`
+	ModelAliases   []configAliasEntry    `json:"model_aliases"`
 	Settings       *settings.Values      `json:"settings"`
 	Tokens         []configTokenEntry    `json:"tokens"`
 	Note           string                `json:"note"`
@@ -125,6 +141,31 @@ func (a *API) exportConfig(c *gin.Context) {
 	for _, f := range fallbacks {
 		out.ModelFallbacks = append(out.ModelFallbacks, configFallbackEntry{Model: f.Model, BudgetThreshold: f.BudgetThreshold, Fallbacks: f.Fallbacks})
 	}
+	var aliases []*store.ModelAlias
+	if err := a.opt.DB.Order("name asc").Find(&aliases).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "alias_query_failed", "查询模型别名失败")
+		return
+	}
+	var aliasBindings []*store.ModelAliasBinding
+	if err := a.opt.DB.Order("priority asc, id asc").Find(&aliasBindings).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "alias_query_failed", "查询模型别名绑定失败")
+		return
+	}
+	bindingsByAlias := make(map[int64][]configAliasBindingEnt, len(aliases))
+	for _, b := range aliasBindings {
+		name := channelName[b.ChannelID]
+		if name == "" {
+			continue // 渠道已删除的悬空绑定不导出
+		}
+		bindingsByAlias[b.AliasID] = append(bindingsByAlias[b.AliasID], configAliasBindingEnt{
+			ChannelName: name, UpstreamModel: b.UpstreamModel, Priority: b.Priority, Weight: b.Weight,
+		})
+	}
+	for _, alias := range aliases {
+		out.ModelAliases = append(out.ModelAliases, configAliasEntry{
+			Name: alias.Name, Enabled: alias.Enabled, Bindings: bindingsByAlias[alias.ID],
+		})
+	}
 	if a.opt.Settings != nil {
 		values := a.opt.Settings.Snapshot().Values
 		out.Settings = &values
@@ -151,7 +192,7 @@ func (a *API) importConfig(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_param", "参数错误："+err.Error())
 		return
 	}
-	if in.Version != configExportVersion {
+	if in.Version != 1 && in.Version != configExportVersion {
 		fail(c, http.StatusBadRequest, "unsupported_config_version", fmt.Sprintf("不支持的配置版本 %d", in.Version))
 		return
 	}
@@ -260,6 +301,15 @@ func (a *API) importConfig(c *gin.Context) {
 			}
 			result.Updated += int64(len(fallbackRows))
 		}
+		// 别名：v2 文件携带 model_aliases（含空数组）时整体替换；v1 文件无该段则保留现有别名。
+		if in.ModelAliases != nil {
+			if err := a.importModelAliasesTx(tx, in.ModelAliases, &result); err != nil {
+				if failure, ok := err.(*importFailure); ok {
+					return failure
+				}
+				return fmt.Errorf("导入模型别名失败: %w", err)
+			}
+		}
 		// 设置：复用管理台同一校验，事务内写入，提交后再发布快照。
 		if in.Settings != nil {
 			if err := a.opt.Settings.SaveTx(tx, *in.Settings); err != nil {
@@ -345,4 +395,73 @@ func (a *API) importConfig(c *gin.Context) {
 		}
 	}
 	ok(c, gin.H{"result": result})
+}
+
+// importModelAliasesTx 整体替换别名表：绑定按渠道名解析为 id，任一渠道不存在即整体拒绝（importFailure → 400）。
+// 调用方已保证 in.ModelAliases 非 nil。
+func (a *API) importModelAliasesTx(tx *gorm.DB, entries []configAliasEntry, result *configImportResult) error {
+	var channels []*store.Channel
+	if err := tx.Find(&channels).Error; err != nil {
+		return err
+	}
+	channelID := make(map[string]int64, len(channels))
+	for _, ch := range channels {
+		channelID[ch.Name] = ch.ID
+	}
+	seenNames := make(map[string]bool, len(entries))
+	for i, entry := range entries {
+		name := strings.TrimSpace(entry.Name)
+		if err := store.ValidateAliasName(name); err != nil {
+			return &importFailure{status: http.StatusBadRequest, code: "config_aliases_invalid", message: fmt.Sprintf("model_aliases[%d]: %v", i, err)}
+		}
+		if seenNames[name] {
+			return &importFailure{status: http.StatusBadRequest, code: "config_aliases_invalid", message: fmt.Sprintf("model_aliases[%d]: 别名 %q 重复", i, name)}
+		}
+		seenNames[name] = true
+		if len(entry.Bindings) == 0 {
+			return &importFailure{status: http.StatusBadRequest, code: "config_aliases_invalid", message: fmt.Sprintf("model_aliases[%d]: 别名至少需要一个绑定", i)}
+		}
+		seenBindings := make(map[string]bool, len(entry.Bindings))
+		for j, b := range entry.Bindings {
+			id, ok := channelID[b.ChannelName]
+			if !ok {
+				return &importFailure{status: http.StatusBadRequest, code: "config_aliases_invalid", message: fmt.Sprintf("model_aliases[%d].bindings[%d]: 渠道 %q 不存在", i, j, b.ChannelName)}
+			}
+			upstream := strings.TrimSpace(b.UpstreamModel)
+			if upstream == "" || len(upstream) > 200 {
+				return &importFailure{status: http.StatusBadRequest, code: "config_aliases_invalid", message: fmt.Sprintf("model_aliases[%d].bindings[%d]: 上游模型名不能为空且不超过 200 字符", i, j)}
+			}
+			key := fmt.Sprintf("%d\x00%s", id, upstream)
+			if seenBindings[key] {
+				return &importFailure{status: http.StatusBadRequest, code: "config_aliases_invalid", message: fmt.Sprintf("model_aliases[%d].bindings[%d]: 渠道与上游模型重复", i, j)}
+			}
+			seenBindings[key] = true
+		}
+	}
+	if err := tx.Where("1 = 1").Delete(&store.ModelAliasBinding{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("1 = 1").Delete(&store.ModelAlias{}).Error; err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		alias := store.ModelAlias{Name: strings.TrimSpace(entry.Name), Enabled: entry.Enabled}
+		if err := tx.Create(&alias).Error; err != nil {
+			return err
+		}
+		for _, b := range entry.Bindings {
+			row := store.ModelAliasBinding{
+				AliasID: alias.ID, ChannelID: channelID[b.ChannelName], UpstreamModel: strings.TrimSpace(b.UpstreamModel),
+				Priority: b.Priority, Weight: b.Weight,
+			}
+			if row.Weight < 1 {
+				row.Weight = 1
+			}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+		}
+		result.Created++
+	}
+	return nil
 }
