@@ -326,6 +326,12 @@ func trayWindowProc(hwnd windows.Handle, msg uint32, wParam, lParam uintptr) uin
 		return 0
 	case wmClose:
 		_ = destroyTrayWindow(hwnd)
+		// 安装器 / 卸载器的 Restart Manager 只发 WM_CLOSE：不触发退出会留下无图标的孤儿进程，
+		// 继续占着端口与 exe。走与托盘菜单「退出」相同的优雅排空；StopTray 自己发的 WM_CLOSE 也到这里，
+		// requestExit 是 sync.Once，重复触发无副作用。
+		if trayActions.Exit != nil {
+			go trayActions.Exit()
+		}
 		return 0
 	case wmDestroy:
 		_, _, _ = procPostQuitMessage.Call(0)

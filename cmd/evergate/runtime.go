@@ -153,6 +153,8 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		},
 	})
 	selfupdate.CleanupBackups(updater.Executable(), 1)
+	// 自更新进程退出后没人删临时安装包，启动时清理超过一天的残留（留宽限避免删掉仍在运行的安装器）
+	selfupdate.CleanupTempArtifacts(24 * time.Hour)
 	relayHandler := relay.New(relay.Options{
 		DB:        db,
 		Router:    routerInst,

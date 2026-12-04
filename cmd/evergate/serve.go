@@ -129,25 +129,31 @@ func serve(b *bootstrapped, rt *runtime) error {
 	}
 	shutdownServer(rt.server, 30*time.Second, logger)
 	b.releaseInstance()
+	workingDir, _ := os.Getwd()
+	current := selfupdate.LaunchSpec{Path: rt.updater.Executable(), Args: append([]string(nil), os.Args[1:]...), Dir: workingDir}
 	if spec, ok := rt.updater.PendingLaunch(); ok {
-		if err := selfupdate.Spawn(spec); err != nil {
-			logger.Error("launch new version failed", slog.Any("error", err), slog.String("path", spec.Path))
-		} else {
-			logger.Info("new version launched", slog.String("path", spec.Path))
-		}
+		launchOrRelaunch(logger, "new version", spec, current)
 	} else if manualRestartRequested {
-		workingDir, _ := os.Getwd()
-		spec := selfupdate.LaunchSpec{
-			Path: rt.updater.Executable(), Args: append([]string(nil), os.Args[1:]...), Dir: workingDir,
-		}
-		if err := selfupdate.Spawn(spec); err != nil {
-			logger.Error("restart from tray failed", slog.Any("error", err), slog.String("path", spec.Path))
-		} else {
-			logger.Info("tray restart launched", slog.String("path", spec.Path))
-		}
+		launchOrRelaunch(logger, "tray restart", current, current)
 	}
 	logger.Info("evergate stopped")
 	return nil
+}
+
+// launchOrRelaunch 拉起目标进程；失败时先重新拉起当前版本再弹窗说明；
+// 应用此时已排空退出，不兜底会让用户面对「应用消失、没有安装器、没有提示」。
+func launchOrRelaunch(logger *slog.Logger, what string, target, fallback selfupdate.LaunchSpec) {
+	if err := selfupdate.Spawn(target); err != nil {
+		logger.Error("launch failed, relaunching current version", slog.String("what", what), slog.Any("error", err), slog.String("path", target.Path))
+		if fbErr := selfupdate.Spawn(fallback); fbErr != nil {
+			logger.Error("relaunch current version failed", slog.Any("error", fbErr), slog.String("path", fallback.Path))
+		} else {
+			logger.Info("current version relaunched", slog.String("path", fallback.Path))
+		}
+		desktop.ShowError("EverGate 重启失败", fmt.Sprintf("%s 启动失败：%v\n\n目标：%s\n\n已尝试重新启动当前版本；若仍未启动，请手动运行上面的文件。", what, err, target.Path))
+		return
+	}
+	logger.Info(what+" launched", slog.String("path", target.Path))
 }
 
 // shutdownServer 优雅排空在途请求；超过 timeout 后强制关闭残留连接（长连接客户端可能永不返回），
