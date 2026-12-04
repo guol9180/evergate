@@ -38,7 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
-| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
+| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -491,11 +491,14 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.13.0` 与 tag 对应；openapi 0.13.0；CI 全绿后打 tag；Release 全绿；npm 五包 `latest=0.13.0`；资产 SHA256 一致
 - 边界：不含 T74v / T49v / T52v / T48；不发布 macOS 安装器
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度（只追加新行，不修改旧行）：
   - 2026-12-04 计划 由用户 2026-12-04 指令建卡；T157 → T158 → T167 → T170 收尾全部完成并过门禁后发版
   - 2026-12-04 执行 CHANGELOG 新增 `## v0.13.0`（T157 / T158 / T167 / T170 四项与升级兼容说明）；`docs/agents/openapi.yaml` 版本 0.13.0 并把 `*_native_required` 改为具体稳定码；README 用法改为「供应商 → 协议 profile」与目录按协议过滤
   - 2026-12-04 验证 本地门禁全部通过：`gofmt -l` 空、`go vet ./...`、`go test -p 1 ./...` 全部 ok、scheduler 覆盖率 93.5%（≥90）、relay 85.8%（≥81）、staticcheck 无输出、govulncheck 0 可达漏洞、`node --test scripts/*.test.mjs` 10 例通过、`web/` lint / tsc / vitest 37 文件 156 用例 / `vite build` 通过且 `web/dist` 已重建、`make build` 与 `make build-all` 通过。待执行：提交 → 推送 main → CI 绿 → 打 tag
+  - 2026-12-04 执行 首次推送 `e91e6e0` 后 CI `47270396500` 在 Prettier check 失败（本地门禁未覆盖 prettier；9 个前端文件需格式化，含 T158 遗留的 `main.tsx` / `ModelAliases.tsx`），`prettier --write` 修复后 lint / tsc / vitest 156 用例 / `vite build` 复验通过，重建 `web/dist`，以 `161480a` 推送
+  - 2026-12-04 执行 CI `47271171091` 全绿（Quality 8m9s、Security 33s、macOS cgo skipped）；tag `v0.13.0` → `161480a`；Release `47272282757` 全绿：gate-ci → create-release → release 与 windows-installer 并行 → verify-release 2m20s（quality 复用 main CI、macOS-installer 按开关 skipped）。GitHub Release `v0.13.0` 正式版（draft=false / prerelease=false，2026-12-04T05:13:54Z）：Windows setup 10,835,574 B（SHA256 `937F99B9027422CAD830DCC7E821C4FC45DE33BD1AA0021C006B017BBE529609`）、Linux tar.gz 11,982,413 B（SHA256 `F3E7977E51AEB87B5539E9BE19733D142AF1C7BD74CBCF1E8CE06DFE23027D78`）、checksums 207 B；下载重算一致（Windows 安装器首次下载遇 HTTP/2 PROTOCOL_ERROR 流错误致文件不完整，重试后一致）
+  - 2026-12-04 验证 npm 五包 `latest=0.13.0`（`@heguoliang/evergate`、`evergate-win32-x64`、`evergate-linux-amd64`、`evergate-darwin-arm64`、`evergate-updates`），npmmirror 主包已同步 0.13.0。发版检查清单第 4 节「真实升级一次 / 全新安装一次」需用户在 8787 环境执行，本会话未做（按用户 2026-12-03 决策不另拆复验卡）；T170 验收 7 的 `make audit-web` 布局审计同样待用户在本机 Chrome 环境执行。RISK #1：本次发版时 `NPM_TOKEN` 仍在有效期，下次发版（≥ 2026-12-13）前必须先轮换或切换 Trusted Publishing。状态 → done
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
