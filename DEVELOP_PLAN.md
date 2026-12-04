@@ -637,6 +637,7 @@ P0 功能完成定义（1–10 全部通过）：
   -   - **P3 别名测试只探测渠道可用性**，不校验上游模型在渠道目录中存在（UI 已如实提示）；可增强为目录可拉取时顺带校验
   -   - **P3 其它**：迁移跳过非法名无日志；概览「模型数」只数渠道模型不含别名；`model_alias_bindings.upstream_model` / `request_logs.upstream_model` 列宽 100 但校验允许 200（SQLite 不强制，仅声明不一致）
   - 2026-12-04 结论：核心链路（创建 → 路由 → 切换 → 目录 → 日志 → 导入导出）完整且有测试；**业务闭环的缺口在「别名的可达性」**——调试台与令牌目录两处看不到别名（P1 / P2），以及删 / 停渠道后的绑定维护（P2）。修复另建卡，待用户确认。状态 → done
+  - 2026-12-04 补充 T179 / T180 实施中由测试抓到、审计未覆盖的两处缺陷：① GORM 零值默认值覆盖 `enabled:false`（别名创建、渠道与别名导入）——比审计列出的「保存不了」更严重，已随 T180 修复；② 零绑定别名列表返回 `null`（级联删除后出现）——已随 T180 修复
 
 #### T178: 安装器 / 自更新 / 重启设计审查（P1，用户要求，只审查不改动）
 
@@ -661,6 +662,81 @@ P0 功能完成定义（1–10 全部通过）：
   -   - **P3 Windows 安装包未签名**：校验只有 SHA256（与资产同源，防损坏不防篡改）；购买代码签名证书后把 `EVERGATE_REQUIRE_AUTHENTICODE` 默认改为 true（RISK #9）
   -   - **P3 Linux 原位替换无自动回滚**：新版本启动失败时只弹「启动失败」，`.bak` 保留供手工回滚（回滚文档已有）
   - 2026-12-04 结论：主链路（检查 → 下载校验 → 替换 / 安装器 → 优雅退出 → 重启 → 迁移恢复）设计完整且经多次真实升级验收；缺口集中在**异常路径的用户可见性**——托盘 WM_CLOSE 孤儿进程、重启失败无兜底、临时包残留（三项均 P2，合计约 1 天）。优化另建卡，待用户确认。状态 → done
+
+#### T179: 别名可达性——调试台候选与令牌模型目录并入别名（P1，T177 修复，v0.15.0）
+
+- 目标：别名在管理台两处「看不见」的缺口补齐：调试台模型候选包含启用别名；令牌白名单的模型目录（`GET /admin/api/model-catalog`）包含启用别名并标注绑定渠道 / 上游名
+- 验收标准：
+  1. `model-catalog`：启用别名在前（与下游 `/v1/models` 顺序一致），每项 `channels` 列出该别名的绑定（渠道名 + 上游名 + 停用 / 悬空状态）；渠道同名模型仍按原逻辑；去重
+  2. 调试台模型候选 = 启用渠道 `models` ∪ 启用别名（按当前所选协议可路由的别名才进入候选），排序；无候选时提示不变
+  3. 令牌白名单选择器无需改动即可选到别名（复用目录接口）；`tokens.form.modelsHint` 文案补一句「含模型别名」
+  4. 测试：admin 目录接口含别名与绑定引用、停用别名不出现；UI 调试台候选含别名、切换协议时候选随协议过滤；lint / tsc / vitest / prettier / build 通过，重建 `web/dist`
+- 边界：不改别名路由；不改 `/v1/models`；不做通配符
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 由 T177 P1 / P2 发现建卡（用户 2026-12-04 确认）
+  - 2026-12-04 执行 `router.CandidateProtocols(ch)`：渠道可作为候选的请求协议（只绑 Chat 的渠道也服务 responses 请求，与 relay 的 R→CC 回退规则互为对偶），`BindableProtocols` 固定顺序；`GET /admin/api/model-catalog` 重写为「启用别名在前 + 启用渠道模型去重」，每项带 `protocols` 与绑定引用（`enabled`、渠道已删除时名字为空）；`Playground.tsx` 候选改为 `useModelCatalog()` 按所选协议过滤（删除前端自己聚合渠道模型的副本）；`Tokens.tsx` 目录项显示「渠道: 上游（已停用）/ 渠道已删除」，`modelsHint` 补「含模型别名」；`ModelCatalogItem.protocols` / `ModelCatalogChannel.enabled` 类型
+  - 2026-12-04 验证 `router/protocol_test.go` 新增 `TestCandidateProtocols` 7 例；`admin_test.go` 目录用例扩展为断言协议与别名优先（别名与渠道同名去重、停用别名不出现）；新建 `playgroundModelCatalog.test.tsx`（Chat 下看不到只绑 Messages 的别名，切到 Messages 后反转；无 protocols 的旧数据全协议可选），`playgroundStreaming` / `drawerSidebarMarkdown` / `errorMessages` 三处 Playground 用例的 mock 改为 `useModelCatalog`。状态 → done
+
+#### T180: 删渠道级联清理别名绑定；保存时容忍未变更的停用渠道绑定（P2，T177 修复，v0.15.0）
+
+- 目标：删渠道不再留下悬空绑定；编辑别名时，已存在且未变更的「渠道已停用」绑定不再阻塞保存
+- 验收标准：
+  1. `DELETE /admin/api/channels/:id` 在同一事务里删除该渠道的全部别名绑定；绑定清空后的别名保留（列表显示为无绑定，不参与路由与目录），用户可再编辑补绑定
+  2. `PUT /admin/api/model-aliases/:id`：绑定三元组与库中现有完全一致时跳过「渠道必须启用」校验；新增或改动上游名的绑定仍严格要求渠道存在且启用；`POST` 仍严格
+  3. 配置导入保持严格（渠道必须存在），不受影响
+  4. （实施中发现，纳入本卡）GORM 对带 `default:true` 的零值字段不写入 INSERT：用 `enabled:false` 创建别名、导入停用渠道 / 停用别名都会以启用态落库（令牌导入早已单独处理）。统一走 `store.CreateEnabled`，四处（别名创建、渠道导入、别名导入、令牌导入）一个实现
+  5. （实施中发现，纳入本卡）零绑定别名（级联删除后出现）的列表接口返回 `"bindings":null`，前端编辑弹窗 `.map()` 会崩：改为返回 `[]`
+  6. 测试：删渠道后绑定消失、别名保留且不再出现在目录；停用渠道后未变更绑定可保存、改上游名被拒、新建被拒；显式停用的渠道 / 别名在创建与导入后仍为停用；relay / admin 全过
+- 边界：不自动删除空别名；不自动停用别名
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 由 T177 P2 发现建卡（用户 2026-12-04 确认）
+  - 2026-12-04 执行 `deleteChannel` 事务内删除该渠道的别名绑定（别名保留）；`normalizeModelAlias(req, existing)`：编辑时原样保留的绑定跳过「渠道存在且启用」校验（含已删除渠道的历史悬空行），新增 / 改上游名的绑定仍严格；`store.CreateEnabled(tx, row, enabled)` 统一「创建后显式写 enabled」，替换渠道 / 别名 / 令牌导入与别名创建四处；别名列表零绑定返回 `[]`
+  - 2026-12-04 验证 `t180_alias_binding_test.go` 3 例：删渠道级联（只剩另一渠道的绑定、两个别名保留、零绑定别名不进目录且列表为 `[]`）；停用渠道后未变更绑定可保存（且 `enabled:false` 经 Save 正确落库）、改上游名 400「已停用」、新建 400；显式停用的别名创建与配置导入（渠道 + 别名）保持停用。全量 `go test -p 1 ./...`、staticcheck、govulncheck 通过。状态 → done
+
+#### T181: 托盘 WM_CLOSE 走优雅退出（P2，T178 修复，v0.15.0）
+
+- 目标：Windows 托盘窗口收到 WM_CLOSE（安装器 / 卸载器的 Restart Manager 关闭请求）时触发应用的优雅退出，不再只销毁图标留下孤儿进程
+- 验收标准：
+  1. `trayWindowProc` 的 `wmClose` 在销毁窗口后调用 `trayActions.Exit`（`sync.Once` 幂等，`StopTray` 自身触发的 WM_CLOSE 无副作用）
+  2. 验证：用临时数据目录与端口启动 GUI 构建的 `evergate.exe`，向 `EverGateTrayWindow` 发 WM_CLOSE，进程在排空后退出、日志出现「tray exit requested, draining requests」、端口释放；`go vet` / `go build` / 三平台编译通过
+  3. 真机：应用运行中手动运行安装器升级 → Restart Manager 关闭 → 进程退出、安装器顺利完成（归入 T176v 的虚拟机复验一并执行）
+- 边界：不处理 `WM_QUERYENDSESSION`（系统注销由 OS 终止进程，SQLite WAL 崩溃安全）；不改托盘菜单
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 由 T178 P2 发现建卡（用户 2026-12-04 确认）
+  - 2026-12-04 执行 `desktop_windows.go` 的 `wmClose`：销毁窗口后调用 `trayActions.Exit`（`sync.Once` 幂等，`StopTray` 自身触发的 WM_CLOSE 无副作用）
+  - 2026-12-04 验证 用临时数据目录（`storage.sqlite_path` 决定数据目录）与端口 18790 启动 GUI 构建，按 PID 匹配 `EverGateTrayWindow` 发 WM_CLOSE：**旧构建复现**——进程 40s 仍在运行、18790 仍监听、无退出日志（孤儿）；**新构建**——2s 内退出 exitcode 0，日志 `tray exit requested, draining requests (max 30s)` → `evergate stopped`。`go vet`、`make build-all` 三平台编译通过。安装器升级场景归入 T176v 虚拟机复验。状态 → done
+
+#### T182: 自更新重启失败兜底 + 临时安装包清理（P2，T178 修复，v0.15.0）
+
+- 目标：排空后 `Spawn` 失败时给用户可见提示并重新拉起旧版本，不再「应用消失、无安装器、无提示」；启动时清理 `%TEMP%` 下残留的自更新安装包
+- 验收标准：
+  1. `serve.go`：`Spawn` 失败 → `desktop.ShowError` 给出错误与安装包路径 → 尝试用当前可执行文件重新拉起（同参数、同工作目录）；托盘重启失败同样兜底
+  2. `selfupdate.CleanupTempArtifacts(olderThan)`：删除系统临时目录下 `evergate-update-*`（exe / dmg）中修改时间早于 `olderThan` 的文件；启动时以 24h 宽限调用（避免删掉仍在运行的安装器）；无权限 / 不存在静默
+  3. 测试：`CleanupTempArtifacts` 单测（旧文件删除、新文件保留、非匹配文件不动）；`go test ./...` 通过
+- 边界：不做自动回滚到旧版本文件（Linux `.bak` 仍手工）；不改更新向导的交互模式
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-04 计划 由 T178 P2 发现建卡（用户 2026-12-04 确认）
+  - 2026-12-04 执行 `serve.go` 抽出 `launchOrRelaunch(what, target, fallback)`：Spawn 失败 → 先重新拉起当前可执行文件（同参数、同工作目录）→ `desktop.ShowError` 给出错误与目标路径；自更新与托盘重启两处共用。`selfupdate.CleanupTempArtifacts(olderThan)` 删除系统临时目录下超过宽限的 `evergate-update-*`，启动时以 24h 调用（`runtime.go` 紧随 `CleanupBackups`）
+  - 2026-12-04 验证 `temp_test.go`：旧安装包删除、新安装包保留、非匹配文件与同名目录不动。`go vet` / staticcheck / 全量测试通过。状态 → done
+
+#### T183: 发布 v0.15.0（P1，T174–T176 + T179–T182，MINOR；兼 T173 首次 OIDC 发版验证）
+
+- 目标：发布 v0.15.0，交付日志错误码文案补全、用量页 URL 状态与概览下钻、卸载前备份、别名可达性与绑定维护、托盘优雅退出、自更新兜底；同时完成 T173 的首次 Trusted Publishing 发版验证（截止 2026-12-06 13:52 UTC）
+- 验收标准：CHANGELOG `## v0.15.0` 与 tag 对应；openapi 0.15.0；CI 全绿后打 tag；Release 全绿且发布日志出现 `--provenance`、不写 `.npmrc`；五包 Trusted Publisher 状态由 Pending validation 变为已验证；npm 五包 `latest=0.15.0`；资产 SHA256 一致；验证后删除 `NPM_TOKEN`
+- 边界：不含 T74v / T49v / T52v / T48 / T176v；不发布 macOS 安装器
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-04 计划 用户 2026-12-04 决策：T179–T182 全部完成后发版
+  - 2026-12-04 执行 CHANGELOG 新增 `## v0.15.0`（T174–T176、T179–T182 与发布链路切换）；openapi 版本 0.15.0（目录接口新增 `protocols` / `enabled` 字段，向后兼容）。本地门禁：gofmt / vet / `go test -p 1 ./...`、relay 85.8% / scheduler 93.6%、staticcheck 清零、govulncheck 0、scripts 11 例、web lint / tsc / prettier / vitest 40 文件 165 用例、`make build` 与 `make build-all`。待执行：提交 → 推送 main → CI → tag → Release（首次 OIDC）
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
