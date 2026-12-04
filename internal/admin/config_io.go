@@ -269,7 +269,7 @@ func (a *API) importConfig(c *gin.Context) {
 					ResponsesBaseURL: derefString(req.ResponsesBaseURL, ""),
 					MessagesBaseURL:  derefString(req.MessagesBaseURL, ""),
 				}
-				if err := tx.Create(ch).Error; err != nil {
+				if err := store.CreateEnabled(tx, ch, ch.Enabled); err != nil {
 					return fmt.Errorf("导入渠道失败: %w", err)
 				}
 				result.Created++
@@ -370,11 +370,8 @@ func (a *API) importConfig(c *gin.Context) {
 					token.ExpiredAt = &utc
 				}
 			}
-			if err := tx.Create(&token).Error; err != nil {
-				return fmt.Errorf("导入令牌失败: %w", err)
-			}
-			// Enabled=false 是零值，GORM Create 会回退到列默认值 true；导入令牌必须以禁用态落地，单独强制写一次。
-			if err := tx.Model(&token).Update("enabled", false).Error; err != nil {
+			// 导入令牌必须以禁用态落地：Enabled=false 是零值，Create 会回退到列默认值 true
+			if err := store.CreateEnabled(tx, &token, false); err != nil {
 				return fmt.Errorf("导入令牌失败: %w", err)
 			}
 			token.Enabled = false
@@ -457,7 +454,7 @@ func (a *API) importModelAliasesTx(tx *gorm.DB, entries []configAliasEntry, resu
 	}
 	for _, entry := range entries {
 		alias := store.ModelAlias{Name: strings.TrimSpace(entry.Name), Enabled: entry.Enabled}
-		if err := tx.Create(&alias).Error; err != nil {
+		if err := store.CreateEnabled(tx, &alias, alias.Enabled); err != nil {
 			return err
 		}
 		for _, b := range entry.Bindings {

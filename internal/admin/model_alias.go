@@ -79,9 +79,14 @@ func (a *API) listModelAliases(c *gin.Context) {
 	}
 	items := make([]modelAliasDTO, 0, len(aliases))
 	for _, alias := range aliases {
+		bindings := byAlias[alias.ID]
+		if bindings == nil {
+			// 级联删渠道后会留下零绑定别名：空数组而不是 null，前端直接 .map()
+			bindings = []aliasBindingDTO{}
+		}
 		items = append(items, modelAliasDTO{
 			ID: alias.ID, Name: alias.Name, Enabled: alias.Enabled,
-			Bindings: byAlias[alias.ID], CreatedAt: alias.CreatedAt, UpdatedAt: alias.UpdatedAt,
+			Bindings: bindings, CreatedAt: alias.CreatedAt, UpdatedAt: alias.UpdatedAt,
 		})
 	}
 	ok(c, gin.H{"items": items})
@@ -105,14 +110,14 @@ func (a *API) createModelAlias(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_param", "参数错误："+err.Error())
 		return
 	}
-	name, bindings, err := a.normalizeModelAlias(req)
+	name, bindings, err := a.normalizeModelAlias(req, nil)
 	if err != nil {
 		respondAliasError(c, err)
 		return
 	}
 	alias := &store.ModelAlias{Name: name, Enabled: derefBool(req.Enabled, true)}
 	err = a.opt.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(alias).Error; err != nil {
+		if err := store.CreateEnabled(tx, alias, alias.Enabled); err != nil {
 			return err
 		}
 		return replaceAliasBindings(tx, alias.ID, bindings)
@@ -138,7 +143,16 @@ func (a *API) updateModelAlias(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid_param", "参数错误："+err.Error())
 		return
 	}
-	name, bindings, err := a.normalizeModelAlias(req)
+	existing := make(map[string]bool)
+	var current []*store.ModelAliasBinding
+	if err := a.opt.DB.Where("alias_id = ?", alias.ID).Find(&current).Error; err != nil {
+		respondAliasError(c, err)
+		return
+	}
+	for _, b := range current {
+		existing[fmt.Sprintf("%d\x00%s", b.ChannelID, b.UpstreamModel)] = true
+	}
+	name, bindings, err := a.normalizeModelAlias(req, existing)
 	if err != nil {
 		respondAliasError(c, err)
 		return
@@ -289,7 +303,9 @@ func respondAliasError(c *gin.Context, err error) {
 }
 
 // normalizeModelAlias 校验别名与绑定：别名非空 / 无冒号空白 / ≤100；渠道存在且启用；上游名非空；三者不重复。
-func (a *API) normalizeModelAlias(req modelAliasReq) (string, []store.ModelAliasBinding, error) {
+// existing 是该别名库里现有的绑定（channel_id\x00上游名）：编辑时原样保留的绑定即使渠道已停用 / 已删除也放行，
+// 否则用户得先删掉那一行才能改启用或改名；新增或改动上游名的绑定仍严格校验。
+func (a *API) normalizeModelAlias(req modelAliasReq, existing map[string]bool) (string, []store.ModelAliasBinding, error) {
 	name := strings.TrimSpace(req.Name)
 	if err := store.ValidateAliasName(name); err != nil {
 		return "", nil, invalidAlias("%s", err.Error())
@@ -308,13 +324,7 @@ func (a *API) normalizeModelAlias(req modelAliasReq) (string, []store.ModelAlias
 	seen := make(map[string]bool, len(req.Bindings))
 	for i, b := range req.Bindings {
 		upstream := strings.TrimSpace(b.UpstreamModel)
-		ch := channels[b.ChannelID]
-		switch {
-		case ch == nil:
-			return "", nil, invalidAlias("bindings[%d]: 渠道 %d 不存在", i, b.ChannelID)
-		case !ch.Enabled:
-			return "", nil, invalidAlias("bindings[%d]: 渠道 %q 已停用", i, ch.Name)
-		case upstream == "" || len(upstream) > 200:
+		if upstream == "" || len(upstream) > 200 {
 			return "", nil, invalidAlias("bindings[%d]: 上游模型名不能为空且不超过 200 字符", i)
 		}
 		key := fmt.Sprintf("%d\x00%s", b.ChannelID, upstream)
@@ -322,7 +332,20 @@ func (a *API) normalizeModelAlias(req modelAliasReq) (string, []store.ModelAlias
 			return "", nil, invalidAlias("bindings[%d]: 渠道与上游模型重复", i)
 		}
 		seen[key] = true
-		priority, weight := derefInt(b.Priority, ch.Priority), derefInt(b.Weight, ch.Weight)
+		ch := channels[b.ChannelID]
+		if !existing[key] {
+			switch {
+			case ch == nil:
+				return "", nil, invalidAlias("bindings[%d]: 渠道 %d 不存在", i, b.ChannelID)
+			case !ch.Enabled:
+				return "", nil, invalidAlias("bindings[%d]: 渠道 %q 已停用", i, ch.Name)
+			}
+		}
+		defaultPriority, defaultWeight := 0, 1
+		if ch != nil {
+			defaultPriority, defaultWeight = ch.Priority, ch.Weight
+		}
+		priority, weight := derefInt(b.Priority, defaultPriority), derefInt(b.Weight, defaultWeight)
 		if priority < -1000 || priority > 1000 {
 			return "", nil, invalidAlias("bindings[%d]: priority 必须在 -1000-1000", i)
 		}

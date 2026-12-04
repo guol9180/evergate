@@ -245,12 +245,17 @@ export interface ModelPreview {
 
 export interface ModelCatalogChannel {
   channel_id: number
+  /** 渠道已删除时为空字符串 */
   channel_name: string
   upstream_model: string
+  enabled?: boolean
 }
 
 export interface ModelCatalogItem {
+  /** 对外模型名：启用别名在前，其后是渠道同名模型（去重） */
   model: string
+  /** 该模型可作为候选的请求协议（chat / responses / anthropic / gemini）；调试台按所选协议过滤 */
+  protocols?: string[]
   channels: ModelCatalogChannel[]
 }
 

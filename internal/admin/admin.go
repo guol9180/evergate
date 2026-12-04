@@ -252,13 +252,16 @@ type modelPreviewItem struct {
 
 type catalogChannelRef struct {
 	ChannelID     int64  `json:"channel_id"`
-	ChannelName   string `json:"channel_name"`
+	ChannelName   string `json:"channel_name"` // 渠道已删除时为空
 	UpstreamModel string `json:"upstream_model"`
+	Enabled       bool   `json:"enabled"`
 }
 
 type catalogModel struct {
 	Model    string              `json:"model"`
 	Channels []catalogChannelRef `json:"channels"`
+	// Protocols 是该模型可作为候选的请求协议；调试台按所选协议过滤模型候选
+	Protocols []string `json:"protocols"`
 }
 
 const (

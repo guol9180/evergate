@@ -126,3 +126,36 @@ func TestPublicModelCatalogFiltersByProtocol(t *testing.T) {
 		t.Fatalf("openai catalog = %v, want [gpt]", got)
 	}
 }
+
+// T179：渠道可作为候选的请求协议——只绑定 Chat 的渠道也服务 responses 请求（R→CC 回退），其余按绑定协议。
+func TestCandidateProtocols(t *testing.T) {
+	cases := []struct {
+		name string
+		ch   *store.Channel
+		want []string
+	}{
+		{"chat channel serves chat and responses", proto(1, store.ProtocolChat, "openai-compatible", false, false, false), []string{"chat", "responses"}},
+		{"responses channel", proto(1, store.ProtocolResponses, "openai-compatible", true, false, false), []string{"responses"}},
+		{"anthropic channel", proto(1, store.ProtocolAnthropic, "anthropic", false, true, false), []string{"anthropic"}},
+		{"gemini channel", proto(1, store.ProtocolGemini, "gemini", false, false, true), []string{"gemini"}},
+		{"legacy deepseek (chat + responses + anthropic)", proto(1, "", "deepseek", true, true, false), []string{"chat", "responses", "anthropic"}},
+		{"disabled channel", &store.Channel{Enabled: false, Protocol: store.ProtocolChat}, nil},
+		{"nil channel", nil, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := CandidateProtocols(tc.ch); len(got) != len(tc.want) {
+				t.Fatalf("CandidateProtocols = %v, want %v", got, tc.want)
+			} else {
+				for i := range got {
+					if got[i] != tc.want[i] {
+						t.Fatalf("CandidateProtocols = %v, want %v", got, tc.want)
+					}
+				}
+			}
+		})
+	}
+	if len(BindableProtocols) != 4 {
+		t.Fatalf("BindableProtocols = %v", BindableProtocols)
+	}
+}

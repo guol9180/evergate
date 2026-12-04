@@ -22,6 +22,12 @@ vi.mock('../../src/api/hooks', async (importOriginal) => {
       isError: false,
       error: null,
     }),
+    useModelCatalog: () => ({
+      data: { items: [{ model: 'mock-alpha', protocols: ['chat', 'responses', 'anthropic', 'gemini'], channels: [] }] },
+      isPending: false,
+      isError: false,
+      error: null,
+    }),
   }
 })
 

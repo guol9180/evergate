@@ -427,7 +427,15 @@ function TokenDialog({ token, onClose }: { token: Token | null; onClose: () => v
                   upstreamModel: item.channels[0]?.upstream_model ?? item.model,
                   context:
                     item.channels.length > 0
-                      ? item.channels.map((channel) => `${channel.channel_name}: ${channel.upstream_model}`).join('; ')
+                      ? item.channels
+                          .map((channel) =>
+                            tf('tokens.form.catalogBinding', {
+                              channel: channel.channel_name || t('aliases.binding.dangling'),
+                              upstream: channel.upstream_model,
+                              state: channel.enabled === false ? t('tokens.form.catalogBindingDisabled') : '',
+                            }),
+                          )
+                          .join('; ')
                       : undefined,
                 }))}
                 initialModels={splitLines(watch('modelsText'))}

@@ -489,6 +489,10 @@ func (a *API) deleteChannel(c *gin.Context) {
 		if err := tx.Where("channel_id = ?", ch.ID).Delete(&store.ChannelKey{}).Error; err != nil {
 			return err
 		}
+		// 别名绑定随渠道一起删：不留悬空行，别名本身保留（可能变成零绑定，用户可再编辑）
+		if err := tx.Where("channel_id = ?", ch.ID).Delete(&store.ModelAliasBinding{}).Error; err != nil {
+			return err
+		}
 		return tx.Delete(ch).Error
 	}); err != nil {
 		fail(c, http.StatusInternalServerError, "delete_failed", "删除失败")
@@ -687,29 +691,92 @@ func (a *API) previewChannelModels(c *gin.Context) {
 	})
 }
 
-// modelCatalog 为令牌模型选择器提供启用渠道 Models 并集；与下游 /v1/models 共用归一化逻辑。
+// modelCatalog 为令牌模型选择器提供「启用别名 + 启用渠道 Models 并集」，顺序与下游 /v1/models 一致：
+// 别名在前并带绑定引用，渠道同名模型去重。每项给出可作为候选的请求协议，调试台按所选协议过滤候选。
+// 别名绑定到已停用 / 已删除渠道时仍列出引用并标注，便于判断该别名在哪个协议下真的可用。
 func (a *API) modelCatalog(c *gin.Context) {
 	var channels []*store.Channel
-	if err := a.opt.DB.Where("enabled = ?", true).Order("id asc").Find(&channels).Error; err != nil {
+	if err := a.opt.DB.Order("id asc").Find(&channels).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "catalog_query_failed", "查询模型目录失败")
 		return
 	}
-	models := router.PublicModelCatalog(channels)
-	items := make([]catalogModel, 0, len(models))
-	for _, model := range models {
-		item := catalogModel{Model: model, Channels: []catalogChannelRef{}}
-		for _, ch := range channels {
+	enabled := make([]*store.Channel, 0, len(channels))
+	byID := make(map[int64]*store.Channel, len(channels))
+	for _, ch := range channels {
+		byID[ch.ID] = ch
+		if ch.Enabled {
+			enabled = append(enabled, ch)
+		}
+	}
+	var aliases []*store.ModelAlias
+	if err := a.opt.DB.Where("enabled = ?", true).Order("name asc").Find(&aliases).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "catalog_query_failed", "查询模型目录失败")
+		return
+	}
+	var bindings []*store.ModelAliasBinding
+	if err := a.opt.DB.Order("priority asc, id asc").Find(&bindings).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "catalog_query_failed", "查询模型目录失败")
+		return
+	}
+	byAlias := make(map[int64][]*store.ModelAliasBinding)
+	for _, b := range bindings {
+		byAlias[b.AliasID] = append(byAlias[b.AliasID], b)
+	}
+	items := make([]catalogModel, 0)
+	seen := make(map[string]bool)
+	for _, alias := range aliases {
+		refs := make([]catalogChannelRef, 0, len(byAlias[alias.ID]))
+		protocols := make(map[string]bool)
+		for _, b := range byAlias[alias.ID] {
+			ch := byID[b.ChannelID]
+			if ch == nil {
+				refs = append(refs, catalogChannelRef{ChannelID: b.ChannelID, UpstreamModel: b.UpstreamModel})
+				continue
+			}
+			refs = append(refs, catalogChannelRef{ChannelID: ch.ID, ChannelName: ch.Name, UpstreamModel: b.UpstreamModel, Enabled: ch.Enabled})
+			for _, protocol := range router.CandidateProtocols(ch) {
+				protocols[protocol] = true
+			}
+		}
+		if len(refs) == 0 {
+			continue
+		}
+		seen[alias.Name] = true
+		items = append(items, catalogModel{Model: alias.Name, Channels: refs, Protocols: sortedProtocols(protocols)})
+	}
+	for _, model := range router.PublicModelCatalog(enabled) {
+		if seen[model] {
+			continue
+		}
+		item := catalogModel{Model: model, Channels: []catalogChannelRef{}, Protocols: []string{}}
+		protocols := make(map[string]bool)
+		for _, ch := range enabled {
 			if !router.SupportsModel(ch, model) {
 				continue
 			}
 			item.Channels = append(item.Channels, catalogChannelRef{
-				ChannelID: ch.ID, ChannelName: ch.Name,
+				ChannelID: ch.ID, ChannelName: ch.Name, Enabled: true,
 				UpstreamModel: router.UpstreamModel(ch.ModelMapping, model),
 			})
+			for _, protocol := range router.CandidateProtocols(ch) {
+				protocols[protocol] = true
+			}
 		}
+		item.Protocols = sortedProtocols(protocols)
 		items = append(items, item)
 	}
 	ok(c, gin.H{"items": items})
+}
+
+// sortedProtocols 按可绑定协议的固定顺序输出，保证前端下拉顺序稳定。
+func sortedProtocols(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for _, protocol := range router.BindableProtocols {
+		if set[protocol] {
+			out = append(out, protocol)
+		}
+	}
+	return out
 }
 
 func (a *API) loadChannel(c *gin.Context) (*store.Channel, bool) {

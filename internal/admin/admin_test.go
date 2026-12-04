@@ -706,11 +706,13 @@ func TestModelCatalogUsesEnabledPublicModelsAndMappingHints(t *testing.T) {
 	var payload struct {
 		Data struct {
 			Items []struct {
-				Model    string `json:"model"`
-				Channels []struct {
+				Model     string   `json:"model"`
+				Protocols []string `json:"protocols"`
+				Channels  []struct {
 					ChannelID     int64  `json:"channel_id"`
 					ChannelName   string `json:"channel_name"`
 					UpstreamModel string `json:"upstream_model"`
+					Enabled       bool   `json:"enabled"`
 				} `json:"channels"`
 			} `json:"items"`
 		} `json:"data"`
@@ -718,12 +720,44 @@ func TestModelCatalogUsesEnabledPublicModelsAndMappingHints(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &payload); err != nil {
 		t.Fatalf("decode catalog: %v (%s)", err, body)
 	}
+	// 停用的 channel b 不出现：public-b 仍来自 channel a（a 的 models 含它，无映射则上游名同名）；协议按绑定推断（chat 渠道 → chat / responses）
 	if len(payload.Data.Items) != 2 ||
 		payload.Data.Items[0].Model != "public-a" ||
-		payload.Data.Items[1].Model != "public-b" ||
 		len(payload.Data.Items[0].Channels) != 1 ||
-		payload.Data.Items[0].Channels[0].UpstreamModel != "upstream-a" {
+		payload.Data.Items[0].Channels[0].UpstreamModel != "upstream-a" ||
+		!payload.Data.Items[0].Channels[0].Enabled ||
+		strings.Join(payload.Data.Items[0].Protocols, ",") != "chat,responses" ||
+		payload.Data.Items[1].Model != "public-b" ||
+		len(payload.Data.Items[1].Channels) != 1 ||
+		payload.Data.Items[1].Channels[0].ChannelName != "catalog-a" ||
+		payload.Data.Items[1].Channels[0].UpstreamModel != "public-b" {
 		t.Fatalf("catalog = %#v", payload.Data.Items)
+	}
+
+	// T179：启用别名在前并带绑定引用；停用别名不出现；别名与渠道同名时去重
+	code, body, _ = env.req(t, "POST", "/admin/api/model-aliases", cookie, `{"name":"public-a","bindings":[{"channel_id":1,"upstream_model":"alias-upstream"}]}`)
+	if code != http.StatusOK {
+		t.Fatalf("create alias: %d %s", code, body)
+	}
+	code, body, _ = env.req(t, "POST", "/admin/api/model-aliases", cookie, `{"name":"disabled-alias","enabled":false,"bindings":[{"channel_id":1,"upstream_model":"x"}]}`)
+	if code != http.StatusOK {
+		t.Fatalf("create disabled alias: %d %s", code, body)
+	}
+	code, body, _ = env.req(t, "GET", "/admin/api/model-catalog", cookie, "")
+	if code != http.StatusOK {
+		t.Fatalf("model catalog with alias: %d %s", code, body)
+	}
+	payload.Data.Items = nil
+	if err := json.Unmarshal([]byte(body), &payload); err != nil {
+		t.Fatalf("decode catalog with alias: %v (%s)", err, body)
+	}
+	if len(payload.Data.Items) != 2 ||
+		payload.Data.Items[0].Model != "public-a" ||
+		len(payload.Data.Items[0].Channels) != 1 ||
+		payload.Data.Items[0].Channels[0].UpstreamModel != "alias-upstream" ||
+		strings.Join(payload.Data.Items[0].Protocols, ",") != "chat,responses" ||
+		payload.Data.Items[1].Model != "public-b" {
+		t.Fatalf("catalog with alias = %#v", payload.Data.Items)
 	}
 }
 

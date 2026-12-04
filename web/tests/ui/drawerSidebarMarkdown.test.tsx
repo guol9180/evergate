@@ -28,6 +28,12 @@ vi.mock('../../src/api/hooks', async (importOriginal) => {
       isError: false,
       error: null,
     }),
+    useModelCatalog: () => ({
+      data: { items: [{ model: 'mock-alpha', protocols: ['chat', 'responses', 'anthropic', 'gemini'], channels: [] }] },
+      isPending: false,
+      isError: false,
+      error: null,
+    }),
     useTokens: () => ({ data: { items: [] }, isPending: false, isError: false, error: null }),
     useLogsStats: () => ({ data: { total: 40, success_rate: 0.875, p95_ms: 15000 }, isPending: false, isError: false, error: null }),
   }

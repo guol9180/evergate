@@ -89,6 +89,28 @@ func SupportsProtocol(ch *store.Channel, protocol string) bool {
 	return false
 }
 
+// BindableProtocols 是渠道可绑定的四个原生协议，顺序即对外展示顺序。
+var BindableProtocols = []string{store.ProtocolChat, store.ProtocolResponses, store.ProtocolAnthropic, store.ProtocolGemini}
+
+// CandidateProtocols 返回渠道可作为候选的请求协议：Responses 请求在没有原生候选时可回退 Chat 渠道
+// （与 relay 的 Responses 桥接规则互为对偶），因此只绑定 Chat 的渠道也服务 responses 请求。
+// 管理台的模型目录与调试台候选用它判断「这个协议下能不能选这个模型」，避免前端复刻路由规则。
+func CandidateProtocols(ch *store.Channel) []string {
+	if ch == nil || !ch.Enabled {
+		return nil
+	}
+	out := make([]string, 0, 2)
+	for _, protocol := range BindableProtocols {
+		if SupportsProtocol(ch, protocol) {
+			out = append(out, protocol)
+		}
+	}
+	if SupportsProtocol(ch, store.ProtocolChat) && !SupportsProtocol(ch, store.ProtocolResponses) {
+		out = append(out, store.ProtocolResponses)
+	}
+	return out
+}
+
 // IsLegacyMultiprotocol 判断渠道是否为待拆分的历史多协议渠道：未绑定协议且声明了 Chat 以外的能力。
 func IsLegacyMultiprotocol(ch *store.Channel) bool {
 	if ch == nil || ch.Protocol != "" {

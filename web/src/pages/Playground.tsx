@@ -3,7 +3,7 @@ import { Streamdown } from 'streamdown'
 import 'streamdown/styles.css'
 import { m } from 'motion/react'
 import { Code2, FlaskConical, Play, Square, Trash2 } from 'lucide-react'
-import { useChannels } from '../api/hooks'
+import { useModelCatalog } from '../api/hooks'
 import { runPlayground, type PlaygroundMeta, type PlaygroundTurn } from '../api/playground'
 import RetryTimeline from '../components/RetryTimeline'
 import {
@@ -46,7 +46,7 @@ const PROTOCOLS: readonly { value: Protocol; label: string }[] = [
 
 export default function Playground() {
   usePageTitle(t('page.playground.title'))
-  const channels = useChannels()
+  const catalog = useModelCatalog()
   const [protocol, setProtocol] = useState<Protocol>('chat')
   const [model, setModel] = useState('')
   const [system, setSystem] = useState('')
@@ -64,14 +64,12 @@ export default function Playground() {
   const [running, setRunning] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
 
-  const models = useMemo(() => {
-    const set = new Set<string>()
-    for (const channel of channels.data?.items ?? []) {
-      if (!channel.enabled) continue
-      for (const item of channel.models ?? []) set.add(item)
-    }
-    return [...set].sort()
-  }, [channels.data])
+  // 模型候选来自管理台目录（启用别名在前 + 渠道同名模型），由后端按协议给出可路由性：
+  // 只绑 Messages 渠道的别名不会出现在 Chat 协议的候选里，避免选中后必然 400
+  const models = useMemo(
+    () => (catalog.data?.items ?? []).filter((item) => !item.protocols || item.protocols.includes(protocol)).map((item) => item.model),
+    [catalog.data, protocol],
+  )
 
   useEffect(() => {
     if (models.length === 0) return
