@@ -546,6 +546,9 @@ P0 功能完成定义（1–10 全部通过）：
 - 进度：
   - 2026-12-04 计划 用户 2026-12-04 要求处理 npm 配置：RISK #1 的 `NPM_TOKEN` 12-13 过期，且 npm 横幅提示绕过 2FA 的 token 2027-01 起不能再直接发布；选定 Trusted Publishing（npm 官方要求 npm CLI ≥ 11.5.1、Node ≥ 22.14；`release.yml` 用 setup-node 的 Node 22 自带 npm 10.9.x，需先补升级步骤再开变量）
   - 2026-12-04 执行 npm 侧：经内置浏览器为五个包逐个创建 Trusted Publisher 连接（GitHub Actions，`guol9180/evergate`，`release.yml`，Label `evergate-release`，勾选 Allow npm publish + Allow npm dist-tag），每包一次安全密钥 2FA 由用户完成；复核五包权限一致，状态 Pending validation，需在 2026-12-06 13:52–13:56 UTC 前发布一次
+  - 2026-12-04 执行 仓库侧：新增 `scripts/ensure-npm-cli.mjs`（升级到 npm 11 并按官方门槛 ≥ 11.5.1 校验）与单测；`release.yml` 的 `release` / `verify-release` 两个发布 job 在 OIDC 模式下先执行该脚本，token 模式不升级、行为不变。actionlint 无输出、`node --test scripts/*.test.mjs` 5 文件通过；以 `bd30088` 推送 main，CI `47349247738` 全绿（Quality 8m20s、Security 46s）；随后 `gh variable set NPM_TRUSTED_PUBLISHING=true`（2026-12-04T14:08:24Z），`NPM_TOKEN` 保留作回退
+  - 2026-12-04 待验证 验收 4 需要一次真实 OIDC 发版：必须在 **2026-12-06 13:52–13:56 UTC** 前发版（npm 侧连接创建后 48 小时时限，逾期失效需删除重建）。发版后核对 Release 日志 `--provenance` / 无 `.npmrc`、五包 Trusted Publisher 状态变为已验证、npm 包页 provenance 标记，再删除 `NPM_TOKEN` 并关闭本卡
+
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
 - 目标：在可用 GitHub hosted macOS runner 上执行 `CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build ./internal/desktop/ ./cmd/evergate/`
