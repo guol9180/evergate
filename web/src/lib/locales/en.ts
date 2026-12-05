@@ -59,6 +59,8 @@ const en: Record<MessageKey, string> = {
   'page.aliases.title': 'Model aliases',
   'page.aliases.desc':
     'Bind one public model name to multiple vendors and switch by priority and weight; when one vendor is circuit-broken, traffic falls through to the next.',
+  'aliases.protocolHint':
+    'Bindings are filtered by the request protocol and a smaller priority wins: Codex / Responses clients try Responses-channel bindings first and fall back to Chat-channel bindings only when the native channel fails or rejects the request (logged as "Deferred by native-first"); Claude Code (Messages) and Gemini clients only reach bindings of their own protocol. To put a provider first, create a channel of that protocol and bind it.',
   'aliases.add': 'New alias',
   'aliases.edit.title': 'Edit alias',
   'aliases.saved': 'Alias saved',
@@ -257,6 +259,7 @@ const en: Record<MessageKey, string> = {
   'kind.auth': 'Invalid credentials',
   'kind.model_unavailable': 'Model unavailable',
   'kind.model_breaker_open': 'Model circuit open',
+  'kind.native_preferred': 'Deferred by native-first',
   'kind.non_retryable': 'Request error',
   'kind.content_policy': 'Content policy',
   'kind.budget_threshold': 'Budget fallback',

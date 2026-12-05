@@ -57,6 +57,8 @@ const zhCN = {
   'page.channels.create': '新建渠道',
   'page.aliases.title': '模型别名',
   'page.aliases.desc': '同一个对外模型名绑定多个供应商，按优先级与权重自动切换；某供应商熔断时自动落到下一个。',
+  'aliases.protocolHint':
+    '绑定按请求协议过滤，优先级数字越小越优先：Codex / Responses 客户端先走 Responses 协议渠道的绑定，Chat 渠道的绑定只在原生渠道失败或不支持时回退（日志里标为「原生优先后移」）；Claude Code（Messages）与 Gemini 客户端只走同协议渠道的绑定。要让某个供应商优先，先给它建对应协议的渠道再绑定。',
   'aliases.add': '新建别名',
   'aliases.edit.title': '编辑别名',
   'aliases.saved': '别名已保存',
@@ -251,6 +253,7 @@ const zhCN = {
   'kind.auth': '凭据无效',
   'kind.model_unavailable': '模型不可用',
   'kind.model_breaker_open': '模型熔断',
+  'kind.native_preferred': '原生优先后移',
   'kind.non_retryable': '请求错误',
   'kind.content_policy': '内容策略',
   'kind.budget_threshold': '预算降级',

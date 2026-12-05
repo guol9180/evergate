@@ -184,6 +184,7 @@ export const kindKeys: Record<string, MessageKey> = {
   content_policy: 'kind.content_policy',
   // 过程标记（熔断 / 降级 / 回退），不是失败原因本身
   model_breaker_open: 'kind.model_breaker_open',
+  native_preferred: 'kind.native_preferred',
   budget_threshold: 'kind.budget_threshold',
   channel_exhausted: 'kind.channel_exhausted',
   responses_bridge_fallback: 'kind.responses_bridge_fallback',

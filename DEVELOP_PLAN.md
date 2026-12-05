@@ -949,9 +949,13 @@ P0 功能完成定义（1–10 全部通过）：
   5. zh-CN / en 键集一致；lint / test / build 通过；`web/dist` 入库
 - 边界：不改「原生优先」策略（P10）；不新增管理 API 字段（协议徽标由前端按渠道 id 查 channels）；标记只在顺序实际变化时写
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户决策「按建议来」
+  - 2026-12-05 执行 后端 `fallback.go`：`traceNativePreferred = "native_preferred"` 常量与 `nativePreferredMarkers`（比较 `prepareBridge` 前后候选顺序，被原生渠道越过的非原生候选各记一条过程标记，顺序未变 / 仅原生过滤不记），`isInternalTraceType` 纳入；前端 `ChannelProtocolBadge` 组件，别名列表绑定行与弹窗渠道字段下显示协议徽标（legacy 渠道标「历史多协议渠道」），页面顶部 `aliases.protocolHint` 提示；`kind.native_preferred` 中英文案；`errorCodes.test.ts` 新增轨迹常量扫描模式 `trace[A-Z]\w* = "..."`
+  - 2026-12-05 修正 弹窗里徽标最初放在 `Field` 内，使 `Field` 不再能克隆 id 到 Select、combobox 丢失可访问名称「渠道」（既有 4 个 T171 用例转红）；改为 Field 外的兄弟节点并包进同一网格单元，用例恢复
+  - 2026-12-05 修正 FAQ：T190 的「概览故障切换」段落被追加到文件末尾且复制了一个悬空的「key 进入 cooldown」标题——移回错误码段落之后、删除重复标题；新增「别名绑定的优先级 1 为什么没被走」；`约束-协议与转发.md` 会话亲和节补 Candidate.Priority（T194）与原生优先后移 / `native_preferred`（T195）
+  - 2026-12-05 验证 `t195_native_preferred_trace_test.go`：Chat 绑定优先级 1 + Responses 绑定优先级 2 的 Responses 请求 → 轨迹 `[native_preferred(chat-ch), attempt(resp-ch, 200)]`、Chat 上游 0 次；Chat 请求与全桥接 Responses 请求无标记；`isInternalTraceType` 为真。前端 `modelAliasesProtocolBadge.test.tsx` 1 例；vitest 44 文件 177 例、node 单测 44 例全过；`npm run lint` / `format:check` / `tsc -b` 清零；`make build`（`web/dist` 重建入库）；Go gofmt-check / vet / staticcheck 清零、relay 86.2%、`go test -p 1 ./...` 30 包全过。状态 → done
 
 #### T196: 发布 v0.17.0（P1，T194 + T195，MINOR）
 

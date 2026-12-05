@@ -45,6 +45,8 @@ function relayCodes(): Set<string> {
     /\breturn\s+http\.Status\w+,\s*"([a-z_]+)"/g,
     /\breturn\s+"((?:usage_|quota_|client_disconnected)[a-z_]*)",/g,
     /\bKind\w+\s+ErrorKind\s*=\s*"([a-z_]+)"/g,
+    // 轨迹过程标记常量（熔断跳过 / 原生优先后移）
+    /\btrace[A-Z]\w*\s*=\s*"([a-z_]+)"/g,
   ]
   for (const src of [...sources('internal/relay'), ...sources('internal/retry')]) {
     for (const pattern of patterns) for (const match of src.matchAll(pattern)) codes.add(match[1])

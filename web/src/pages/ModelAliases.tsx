@@ -22,6 +22,7 @@ import {
   StatusBadge,
 } from '../components/ui'
 import { DataTable, type DataTableColumn } from '../components/ui-ext'
+import { ChannelProtocolBadge } from '../components/ChannelProtocolBadge'
 import { notify } from '../components/Toaster'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
@@ -60,6 +61,7 @@ export default function ModelAliases() {
           </Button>
         }
       />
+      <Alert tone="neutral">{t('aliases.protocolHint')}</Alert>
       {aliases.isPending ? (
         <Card className="flex justify-center">
           <span className="text-xs text-subtle">{t('common.loading')}</span>
@@ -112,6 +114,9 @@ export default function ModelAliases() {
 
 function AliasDetail({ alias, onEdit, onDelete }: { alias: ModelAlias; onEdit: () => void; onDelete: () => void }) {
   const test = useTestModelAlias()
+  // 协议徽标按渠道 id 查 channels：让用户看到每条绑定对哪种协议的客户端可达
+  const channels = useChannels()
+  const channelOf = (id: number) => (channels.data?.items ?? []).find((ch) => ch.id === id)
   const results = test.data?.items ?? []
   const resultFor = (binding: ModelAliasBinding) =>
     results.find((item) => item.channel_id === binding.channel_id && item.upstream_model === binding.upstream_model)
@@ -120,7 +125,14 @@ function AliasDetail({ alias, onEdit, onDelete }: { alias: ModelAlias; onEdit: (
       id: 'channel',
       header: t('aliases.binding.channel'),
       cell: (row) =>
-        row.channel_name ? <span>{row.channel_name}</span> : <StatusBadge tone="danger">{t('aliases.binding.dangling')}</StatusBadge>,
+        row.channel_name ? (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span>{row.channel_name}</span>
+            <ChannelProtocolBadge protocol={channelOf(row.channel_id)?.protocol} legacy={channelOf(row.channel_id)?.legacy_multiprotocol} />
+          </span>
+        ) : (
+          <StatusBadge tone="danger">{t('aliases.binding.dangling')}</StatusBadge>
+        ),
     },
     {
       id: 'upstream',
@@ -276,25 +288,35 @@ function AliasDialog({ alias, onClose }: { alias: ModelAlias | null; onClose: ()
                 <Controller
                   control={control}
                   name={`bindings.${index}.channel_id`}
-                  render={() => (
-                    <Field label={t('aliases.binding.channel')}>
-                      <Select
-                        value={binding.channel_id ? String(binding.channel_id) : ''}
-                        onValueChange={(value) => {
-                          const id = Number(value)
-                          // 切换渠道后模型列表随之变化：原上游模型不在新渠道列表中时清空，避免把旧渠道的模型误绑到新渠道。
-                          // channel_id 与 upstream_model 必须一次写回：分两次 setValue 会用渲染前的快照互相覆盖。
-                          const next = channelItems.find((ch) => ch.id === id)
-                          const options = next ? upstreamModelOptions(next.models, next.model_mapping) : []
-                          const keep = options.length === 0 || options.some((option) => option.value === binding.upstream_model)
-                          updateBinding(index, { channel_id: id, upstream_model: keep ? binding.upstream_model : '' })
-                        }}
-                        placeholder={t('aliases.form.selectChannel')}
-                        options={channelItems.filter((ch) => ch.enabled).map((ch) => ({ value: String(ch.id), label: ch.name }))}
-                        className="w-full"
-                      />
-                    </Field>
-                  )}
+                  render={() => {
+                    const selected = channelItems.find((ch) => ch.id === binding.channel_id)
+                    return (
+                      <div>
+                        <Field label={t('aliases.binding.channel')}>
+                          <Select
+                            value={binding.channel_id ? String(binding.channel_id) : ''}
+                            onValueChange={(value) => {
+                              const id = Number(value)
+                              // 切换渠道后模型列表随之变化：原上游模型不在新渠道列表中时清空，避免把旧渠道的模型误绑到新渠道。
+                              // channel_id 与 upstream_model 必须一次写回：分两次 setValue 会用渲染前的快照互相覆盖。
+                              const next = channelItems.find((ch) => ch.id === id)
+                              const options = next ? upstreamModelOptions(next.models, next.model_mapping) : []
+                              const keep = options.length === 0 || options.some((option) => option.value === binding.upstream_model)
+                              updateBinding(index, { channel_id: id, upstream_model: keep ? binding.upstream_model : '' })
+                            }}
+                            placeholder={t('aliases.form.selectChannel')}
+                            options={channelItems.filter((ch) => ch.enabled).map((ch) => ({ value: String(ch.id), label: ch.name }))}
+                            className="w-full"
+                          />
+                        </Field>
+                        {selected && (
+                          <div className="mt-1.5">
+                            <ChannelProtocolBadge protocol={selected.protocol} legacy={selected.legacy_multiprotocol} />
+                          </div>
+                        )}
+                      </div>
+                    )
+                  }}
                 />
                 <UpstreamModelField
                   channel={channelItems.find((ch) => ch.id === binding.channel_id)}

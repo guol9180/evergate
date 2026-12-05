@@ -20,6 +20,9 @@ const (
 	fallbackReasonExhausted = "channel_exhausted"
 	// traceModelBreakerOpen 是重试轨迹里的熔断跳过标记；不向上游发起请求。
 	traceModelBreakerOpen = "model_breaker_open"
+	// traceNativePreferred 是「原生优先后移」标记：该候选因协议原生优先被原生渠道越过，
+	// 只有原生渠道失败或明确不支持时才会尝试；不向上游发起请求、不计失败。
+	traceNativePreferred = "native_preferred"
 )
 
 type fallbackEntry struct {
@@ -122,10 +125,33 @@ func (r *Relay) dispatchWithFallbacks(c *gin.Context, hit *hitRecord, body []byt
 // 这类文案不得回显给下游；上游返回的错误消息则允许透出。
 func isInternalTraceType(errType string) bool {
 	switch errType {
-	case "internal", "decrypt", "responses_bridge", "responses_bridge_fallback", traceModelBreakerOpen:
+	case "internal", "decrypt", "responses_bridge", "responses_bridge_fallback", traceModelBreakerOpen, traceNativePreferred:
 		return true
 	}
 	return false
+}
+
+// nativePreferredMarkers 找出因「原生优先」被原生渠道越过的非原生候选，各记一条 native_preferred 过程标记。
+// 顺序未变（全原生 / 全桥接）或候选被过滤（仅原生协议）时不产生标记。
+func nativePreferredMarkers(before, after []router.Candidate, spec *bridgeSpec, trace []store.RetryAttempt) []store.RetryAttempt {
+	if spec == nil || spec.preferNative == nil || len(before) != len(after) {
+		return nil
+	}
+	key := func(cand router.Candidate) string { return fmt.Sprintf("%d|%s", cand.Channel.ID, cand.UpstreamModel) }
+	index := make(map[string]int, len(before))
+	for i, cand := range before {
+		index[key(cand)] = i
+	}
+	var markers []store.RetryAttempt
+	for j, cand := range after {
+		if i, ok := index[key(cand)]; ok && j > i && !spec.supports(cand.Channel) {
+			markers = append(markers, store.RetryAttempt{
+				ChannelID: cand.Channel.ID, ChannelName: cand.Channel.Name,
+				Attempt: len(trace) + len(markers) + 1, ErrorType: traceNativePreferred,
+			})
+		}
+	}
+	return markers
 }
 
 func (r *Relay) modelSequence(c *gin.Context, originalModel string) ([]fallbackEntry, error) {
@@ -257,6 +283,11 @@ func (r *Relay) dispatchCandidates(
 		}
 		if prep.nativeRequired {
 			return modelDispatchResult{nativeRequired: true}
+		}
+		// 原生优先可能把非原生候选（别名里更高绑定优先级的 Chat 绑定、或更高渠道优先级的 Chat 渠道）后移：
+		// 先把被越过的候选记进轨迹，用户在日志里能看到「为什么没走优先级更高的那个」。
+		if markers := nativePreferredMarkers(candidates, prep.candidates, spec, *trace); len(markers) > 0 {
+			*trace = append(*trace, markers...)
 		}
 		candidates = prep.candidates
 		if prep.bridgeBody != nil {
