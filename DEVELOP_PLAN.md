@@ -38,7 +38,7 @@
 | P7（已完成） | 2026-11-27 第二次全量代码质量审查整改批次：T117–T128、T130–T133、T137 已 done（T121 / T125 随 T132 / T133 收口）；T130–T133 组件化基座与迁移（shadcn/ui Radix 变体、TanStack Table、cmdk、React Aria、react-day-picker、vaul、streamdown）；T129 性能与 T138 / T139 实测缺陷修复已 done；T134 抽屉 / Markdown / 侧栏 / 动效已 done（二进制超 30MB 线经用户确认放行）；T135 可选增强与工程基建已 done；T136 i18n 已 done；T140 发布 v0.8.0 已 done（2026-12-01，真实升级验收通过） | 按任务卡验收；done 卡归档至 `docs/archive/P7.md` |
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
-| P10（进行中） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠、卸载前备份提示）作为后续候选，不在本批次 |
+| P10（已完成，4 卡待复验 / 延后） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0）；T173 npm Trusted Publishing（OIDC）+ T174–T176（日志错误码文案、用量页 URL 状态与概览下钻、卸载前备份）+ T177 / T178 审计及其修复 T179–T182 随 T183 发布 v0.15.0（2026-12-05，首次 OIDC 发版，五包 Trusted Publisher 均 Valid）；T184 别名弹窗关闭修复 + T185 CI bcrypt 提速 + T186 审计 P3 收口随 T187 发布 v0.15.1（2026-12-05，PATCH）。待复验 / 延后：T176v 卸载前备份真机复验、T74v macOS cgo CI、T49v / T52v 托盘 DPI 矩阵、T48 macOS 安装器（需 Apple 签名） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠）已由 T174 / T175 / T176 落地，不在本批次 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -767,11 +767,12 @@ P0 功能完成定义（1–10 全部通过）：
   4. `go test -p 1 ./...`、vet、staticcheck、govulncheck 通过
 - 边界：不改生产默认开销、密码策略与认证流程；其它包 bcrypt 调用很少（store 自身 4 次）不处理
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户指令「把该修复都修复，未完成的计划开发完一起发」；与 T184、T186 合并发 v0.15.1
   - 2026-12-05 执行 `store/password.go` 新增 `HashAdminPassword`（首启创建 / 首启向导创建 / 改密三处共用，删掉 admin 包对 bcrypt 的直接依赖）与 `SetBcryptCostForTest`；`internal/admin` 加 `TestMain` 设 `bcrypt.MinCost`；新增 `TestHashAdminPasswordDefaultCost` 锁定生产默认开销仍为 `DefaultCost`
   - 2026-12-05 验证 本地 `go test -count=1 ./internal/admin/` 18.6s → 2.9s，`internal/store` 0.9s → 1.0s；gofmt / vet / build 通过。CI `-race` 耗时待 T187 推送后回写
+  - 2026-12-05 验证 CI `47464070429` 全绿：`go test -race -p 1 ./...` 中 `internal/admin` **261.6s → 15.5s**，该步骤 3m33s，Quality job 8m21s → 6m29s（剩余主要为 npm ci / 前端测试与构建）。状态 → done
 
 #### T186: T177 / T178 审计遗留 P3 收口（P3，v0.15.1）
 
@@ -799,11 +800,13 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.15.1` 与 tag 对应；openapi 0.15.1；RISK 复查日期更新；本地门禁全过；CI 全绿后打 tag；Release 全绿（gate-ci 复用 → create-release → release / windows-installer → verify-release）；资产 SHA256 一致；npm 五包 `latest=0.15.1`
 - 边界：不含 T176v / T74v / T49v / T52v / T48（均需用户或外部环境）；清单第 4 节「真实升级 / 全新安装」需用户在 8787 执行
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户指令：全部完成后一起发；T184 已在 main 但未随 v0.15.0 发布
   - 2026-12-05 执行 CHANGELOG 新增 `## v0.15.1`（T184–T186）、openapi 0.15.1；RISK 复查日期均未到期（12-15 / 01-15 / 待决策），不顺延
   - 2026-12-05 本地门禁 gofmt-check / `go vet ./...` / staticcheck 清零 / govulncheck 0 / scheduler 93.6% / relay 85.8% / `go test -p 1 ./...` 115s 全过 / `make build` / `make build-all` / web lint / prettier / `npm test`（node 单测 11 文件 + vitest 40 文件 166 用例）/ `node --test scripts/*.test.mjs` 11 例 / actionlint；`web/dist` 重建后内容无变化（无前端改动）。待执行：提交 → 推送 main → CI → tag → Release
+  - 2026-12-05 执行 以 `0d32ecb` 推送 main，CI `47464070429` 全绿（Quality 6m29s、Security 35s）；本地 release-gate 通过后打 tag `v0.15.1` → `0d32ecb`；Release `47464813315` 全绿（gate-ci 复用 CI 跳过 quality → create-release → release / windows-installer 并行 → verify-release 2m25s；`--provenance` 发布，provenance 入 sigstore transparency log）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.15.1，2026-12-05T02:00:16Z）：Windows setup 10,858,140 B（SHA256 `5E1927F5017458A8B63EEFBB8067D73A315F80B16FA2C4E9486350B5B0D3E499`）、Linux tar.gz 11,989,323 B（SHA256 `D5E8A3A22C5AEA6162AB58F3A34413CEC1902CECE80E60BC635B89AA4A1D1ED7`），下载重算一致；无裸二进制、无 DMG
+  - 2026-12-05 验证 npm 五包 `@heguoliang/evergate` / `-win32-x64` / `-linux-amd64` / `-darwin-arm64` / `-updates` 均 `0.15.1` 存在且 `latest=0.15.1`（verify-release 对 `evergate-updates` 报 120s 内元数据未落盘的警告，数分钟后查询已就位，主包 / updates / win32 在 npmmirror 亦可拉取），主包带 provenance attestation。发版检查清单第 4 节「真实升级一次 / 全新安装一次」仍需用户在 8787 环境执行，本会话未做。状态 → done
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
