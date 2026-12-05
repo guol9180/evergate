@@ -9,6 +9,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   ContentSwap,
   CopyButton,
   Disclosure,
@@ -81,6 +82,8 @@ export default function Logs() {
   const [status, setStatus] = useQueryState('status', { ...parseAsString.withDefault(''), ...url })
   const [channelId, setChannelId] = useQueryState('channel', { ...parseAsString.withDefault(''), ...url })
   const [tokenId, setTokenId] = useQueryState('token', { ...parseAsString.withDefault(''), ...url })
+  // 仅看发生过切换（渠道 / key / 模型切换）：与概览故障切换事实条同一口径
+  const [switched, setSwitched] = useQueryState('switched', { ...parseAsString.withDefault(''), ...url })
   const [range, setRange] = useQueryState('range', { ...parseAsString.withDefault(''), ...url })
   const [customFrom, setCustomFrom] = useQueryState('from', { ...parseAsIsoDateTime, ...url })
   const [customTo, setCustomTo] = useQueryState('to', { ...parseAsIsoDateTime, ...url })
@@ -104,6 +107,7 @@ export default function Logs() {
     status: status || undefined,
     channel_id: channelId || undefined,
     token_id: tokenId || undefined,
+    switched: switched || undefined,
     start: rangeStartRFC3339(range as Range, custom?.from),
     end: range === 'custom' ? endOfDayRFC3339(custom?.to) : undefined,
   }
@@ -113,6 +117,7 @@ export default function Logs() {
     status: filters.status,
     channel_id: filters.channel_id,
     token_id: filters.token_id,
+    switched: filters.switched,
     start: filters.start,
     end: filters.end,
   })
@@ -126,12 +131,13 @@ export default function Logs() {
       setter(v)
       setPage(1)
     }
-  const hasFilters = Boolean(model || status || channelId || tokenId || range)
+  const hasFilters = Boolean(model || status || channelId || tokenId || range || switched)
   const reset = () => {
     setModel('')
     setStatus('')
     setChannelId('')
     setTokenId('')
+    setSwitched('')
     setRange('')
     setCustom(undefined)
     setPage(1)
@@ -378,6 +384,14 @@ export default function Logs() {
               ]}
             />
           </Field>
+          <label className="flex h-9 items-center gap-2 text-sm text-foreground">
+            <Checkbox
+              checked={switched === '1'}
+              onCheckedChange={(checked) => resetPage(setSwitched)(checked === true ? '1' : '')}
+              aria-label={t('logs.filter.switched')}
+            />
+            <span className="text-muted-foreground">{t('logs.filter.switched')}</span>
+          </label>
           {range === 'custom' && (
             <Field label={t('logs.filter.dateRange')} className="sm:col-span-2">
               <DateRangePicker value={custom} onChange={pickCustom} clearable />

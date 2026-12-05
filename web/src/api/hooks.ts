@@ -548,6 +548,8 @@ export interface LogFilters {
   status?: string
   channel_id?: string
   token_id?: string
+  /** '1' = 只看过发生切换（渠道 / key / 模型切换）的请求 */
+  switched?: string
   start?: string
   end?: string
   page?: number

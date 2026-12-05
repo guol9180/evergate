@@ -6,6 +6,7 @@ import { useChannels, useLogsStats, useTokens, useUpdateStatus } from '../api/ho
 import { Alert, Button, Card, ContentSwap, Empty, LoadError, PageHeader, PageSkeleton, StatusBadge } from '../components/ui'
 import { TimeText } from '../components/ui-ext'
 import { DataTable } from '../components/ui-ext'
+import { FailoverCard } from '../components/FailoverCard'
 import { UpdateDialog } from '../components/UpdateDialog'
 import { channelStateTone, fmtInt, fmtMs, stateLabel, statusRank } from '../lib/format'
 
@@ -289,6 +290,9 @@ export default function Dashboard() {
               )
             })}
           </div>
+
+          {/* 故障切换：今天网关挡了多少故障、挡成了没有；与日志「仅看发生过切换」同口径 */}
+          <FailoverCard stats={s} />
 
           {/* 渠道健康列表（HealthSummaryStrip 模式） */}
           {chs.length > 0 && (

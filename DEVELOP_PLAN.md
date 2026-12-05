@@ -858,10 +858,13 @@ P0 功能完成定义（1–10 全部通过）：
   5. 测试：后端表驱动用例覆盖「无切换 / 切换成功 / 切换失败 / 仅模型降级 / 仅 key 切换 / 仅渠道切换」；前端用例覆盖空态与下钻；`go test`、`npm run lint` / `npm test` / `npm run build`、`make build` 通过
 - 边界：不做渠道级 / 供应商级健康评分；不做历史趋势（只用今天）；不新增时序表；不估算金额；不改变日志写入格式与 retry_trace 结构
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户决策 A/B/C/E go
   - 2026-12-05 执行 T189 关卡后开始。实现方案：① 口径常量 `switchedSQL = json_array_length(retry_trace) > 1 OR EXISTS(json_each … reason 非空)`，聚合（switched / switched_success / model_fallbacks）与日志筛选 `switched=1` 共用同一 SQL 表达式，保证事实条与下钻口径一致；错误类型 Top 5 用 `json_each(retry_trace)` 按 attempt `error_type` 分组；`COALESCE(retry_trace, '[]')` 兜底 NULL 旧数据；② `/admin/api/logs/stats` 信封新增 `switched` / `switched_success` / `switch_success_rate` / `model_fallbacks` / `error_types[]`；③ 概览新增「故障切换（今天）」卡：三数字 + Top 5（`kindText` 复用 T174 文案），下钻 `/logs?range=today&switched=1`；④ 日志页 URL 参数 `switched` + 筛选栏复选「仅看发生过切换」，导出 / 模型候选同口径；⑤ FAQ 写口径；⑥ 后端表驱动用例 6 形态 + 筛选 / 导出一致性 + 1 万行基准；前端组件用例
+  - 2026-12-05 执行 后端 `logs_extra.go`：`switchedSQL` / `modelFallbackSQL` / `attemptErrorTypeExpr` 常量；`applyLogFilters` 新增 `switched=1`（列表 / stats / 导出 / 模型候选共用）；`logStats` 新增 `switched` / `switched_success` / `switch_success_rate`（无切换为 null）/ `model_fallbacks` / `error_types`（`json_each` 展开 attempt，按 count desc、error_type asc 取 5；GORM `Joins` 必须显式写 `JOIN json_each(...)`，裸名会生成 `FROM t json_each(...)` 语法错误）
+  - 2026-12-05 执行 前端：`LogStats` 类型扩展；`components/FailoverCard.tsx`（三数字 + Top 5 用 `kindText` 复用 T174 文案，整卡下钻 `/logs?range=today&switched=1`，无切换成功率显示「—」）接入概览；日志页 `switched` URL 参数 + 筛选栏复选「仅看发生过切换」（reset / hasFilters / 模型候选同步）；`LogFilters.switched`；zh-CN / en 文案；FAQ 新增「概览故障切换的口径」
+  - 2026-12-05 验证 后端 `t190_failover_stats_test.go`：无切换 / 渠道切换成功 / 渠道切换失败 / 首次尝试即降级（trace 仅 1 条）/ 仅换 key / 中途降级 6 形态 → switched 5 / 成功 4 / 成功率 80 / 降级 2 / Top 4 错误类型；`switched=1` 下列表 total 5、stats 5/4、CSV 5 行、`switched=0` 不筛选；无切换时 `0 / null / []`；1 万行 × 3 attempt 聚合 20 次 p50 111ms / p95 136ms（< 200ms；`-short` / `-race` 跳过，`race_*_test.go` 构建标签判定）。前端 `dashboardFailover.test.tsx` 2 例 + `logsSwitchedFilter.test.tsx` 1 例；vitest 43 文件 176 例、node 单测 44 例全过；`npm run lint` / `format:check` / `tsc -b` 清零；`make build`（`web/dist` 重建入库）；Go gofmt-check / vet / staticcheck 清零、`go test -p 1 ./...` 30 包全过；`make audit-web` 1 low（既有）。状态 → done
 
 #### T191: macOS 零签名分发路径可行性验证——只出结论不出安装器（P1，用户决策）
 

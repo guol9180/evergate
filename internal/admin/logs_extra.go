@@ -27,6 +27,9 @@ var errLogEndBeforeStart = errors.New("结束时间不能早于开始时间")
 // applyLogFilters 把 /logs、/logs/stats、/logs/export 共用的查询参数映射到 WHERE 条件。
 // 非法筛选值返回带字段名的错误，由调用方转成 400，避免静默忽略导致筛选结果与预期不符。
 func applyLogFilters(c *gin.Context, q *gorm.DB) (*gorm.DB, error) {
+	if c.Query("switched") == "1" {
+		q = q.Where(switchedSQL)
+	}
 	if v := c.Query("channel_id"); v != "" {
 		id, err := parseQueryInt64(c, "channel_id")
 		if err != nil {
@@ -134,7 +137,30 @@ type logStats struct {
 	P50MS       *int64   `json:"p50_ms"`
 	P95MS       *int64   `json:"p95_ms"`
 	AvgTotalMS  *int64   `json:"avg_total_ms"`
+	// T190 故障切换事实条：口径见 switchedSQL / modelFallbackSQL，无切换请求时 SwitchSuccessRate 为 null（前端显示「—」）。
+	Switched          int64             `json:"switched"`
+	SwitchedSuccess   int64             `json:"switched_success"`
+	SwitchSuccessRate *float64          `json:"switch_success_rate"`
+	ModelFallbacks    int64             `json:"model_fallbacks"`
+	ErrorTypes        []logErrorTypeRow `json:"error_types"`
 }
+
+// logErrorTypeRow 是按 attempt 统计的上游错误类型计数（含 model_breaker_open 等过程标记）。
+type logErrorTypeRow struct {
+	ErrorType string `json:"error_type"`
+	Count     int64  `json:"count"`
+}
+
+// switchedSQL：「发生过切换」的唯一口径——retry_trace 超过一次尝试，或任一 attempt 带模型降级 reason
+// （预算降级可能在首次尝试前就发生，此时 trace 只有 1 条）。事实条聚合与 switched=1 筛选共用，保证下钻一致。
+const switchedSQL = "(json_array_length(COALESCE(retry_trace, '[]')) > 1 OR " +
+	"EXISTS (SELECT 1 FROM json_each(COALESCE(retry_trace, '[]')) WHERE COALESCE(json_extract(json_each.value, '$.reason'), '') <> ''))"
+
+// modelFallbackSQL：任一 attempt 带降级 reason 即计入模型降级次数。
+const modelFallbackSQL = "EXISTS (SELECT 1 FROM json_each(COALESCE(retry_trace, '[]')) WHERE COALESCE(json_extract(json_each.value, '$.reason'), '') <> '')"
+
+// attemptErrorTypeExpr：展开 retry_trace 每个 attempt 的 error_type；空串是成功尝试，调用方负责过滤。
+const attemptErrorTypeExpr = "json_extract(json_each.value, '$.error_type')"
 
 func (a *API) logStatsHandler(c *gin.Context) {
 	q, err := applyLogFilters(c, a.opt.DB.Model(&store.RequestLog{}))
@@ -143,12 +169,15 @@ func (a *API) logStatsHandler(c *gin.Context) {
 		return
 	}
 	var agg struct {
-		Total      int64 `gorm:"column:total"`
-		Success    int64 `gorm:"column:success"`
-		TokensIn   int64 `gorm:"column:tokens_in"`
-		TokensOut  int64 `gorm:"column:tokens_out"`
-		LatencyN   int64 `gorm:"column:latency_n"`
-		LatencySum int64 `gorm:"column:latency_sum"`
+		Total           int64 `gorm:"column:total"`
+		Success         int64 `gorm:"column:success"`
+		TokensIn        int64 `gorm:"column:tokens_in"`
+		TokensOut       int64 `gorm:"column:tokens_out"`
+		LatencyN        int64 `gorm:"column:latency_n"`
+		LatencySum      int64 `gorm:"column:latency_sum"`
+		Switched        int64 `gorm:"column:switched"`
+		SwitchedSuccess int64 `gorm:"column:switched_success"`
+		ModelFallbacks  int64 `gorm:"column:model_fallbacks"`
 	}
 	// 计数、成功率与均值一次聚合完成；2xx/3xx 计为成功，与筛选栏的 success 分组同口径。
 	if err := q.Select(`COUNT(*) AS total,
@@ -156,11 +185,20 @@ func (a *API) logStatsHandler(c *gin.Context) {
 		COALESCE(SUM(prompt_tokens), 0) AS tokens_in,
 		COALESCE(SUM(completion_tokens), 0) AS tokens_out,
 		SUM(CASE WHEN total_ms > 0 THEN 1 ELSE 0 END) AS latency_n,
-		COALESCE(SUM(CASE WHEN total_ms > 0 THEN total_ms END), 0) AS latency_sum`).Scan(&agg).Error; err != nil {
+		COALESCE(SUM(CASE WHEN total_ms > 0 THEN total_ms END), 0) AS latency_sum,
+		COALESCE(SUM(CASE WHEN ` + switchedSQL + ` THEN 1 ELSE 0 END), 0) AS switched,
+		COALESCE(SUM(CASE WHEN ` + switchedSQL + ` AND status_code >= 200 AND status_code < 400 THEN 1 ELSE 0 END), 0) AS switched_success,
+		COALESCE(SUM(CASE WHEN ` + modelFallbackSQL + ` THEN 1 ELSE 0 END), 0) AS model_fallbacks`).Scan(&agg).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "query_failed", "查询失败")
 		return
 	}
 	stats := logStats{Total: agg.Total, Success: agg.Success, TokensIn: agg.TokensIn, TokensOut: agg.TokensOut}
+	stats.Switched, stats.SwitchedSuccess, stats.ModelFallbacks = agg.Switched, agg.SwitchedSuccess, agg.ModelFallbacks
+	if agg.Switched > 0 {
+		rate := float64(agg.SwitchedSuccess) / float64(agg.Switched) * 100
+		stats.SwitchSuccessRate = &rate
+	}
+	stats.ErrorTypes = a.logAttemptErrorTypes(c)
 	if agg.Total > 0 {
 		rate := float64(agg.Success) / float64(agg.Total) * 100
 		stats.SuccessRate = &rate
@@ -204,6 +242,26 @@ func percentileRank(n int64, p float64) int {
 		rank = 1
 	}
 	return rank
+}
+
+// logAttemptErrorTypes 按当前筛选展开 retry_trace，统计每个 attempt 的 error_type（成功尝试 error_type 为空，不计），
+// 取前 5。它是 stats 的附带信息：筛选校验失败或查询失败时返回空切片，不让主体失败。
+func (a *API) logAttemptErrorTypes(c *gin.Context) []logErrorTypeRow {
+	q, err := applyLogFilters(c, a.opt.DB.Model(&store.RequestLog{}))
+	if err != nil {
+		return []logErrorTypeRow{}
+	}
+	rows := []logErrorTypeRow{}
+	if err := q.Select(attemptErrorTypeExpr + " AS error_type, COUNT(*) AS count").
+		Joins("JOIN json_each(COALESCE(retry_trace, '[]'))").
+		Where("COALESCE(" + attemptErrorTypeExpr + ", '') <> ''").
+		Group(attemptErrorTypeExpr).
+		Order("count DESC, error_type ASC").
+		Limit(5).
+		Scan(&rows).Error; err != nil {
+		return []logErrorTypeRow{}
+	}
+	return rows
 }
 
 func (a *API) exportLogs(c *gin.Context) {

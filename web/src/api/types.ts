@@ -408,6 +408,12 @@ export interface LogStats {
   p50_ms: number | null
   p95_ms: number | null
   avg_total_ms: number | null
+  /** T190 故障切换：无切换请求时 switch_success_rate 为 null（显示「—」）；error_types 是按 attempt 的上游错误类型 Top 5 */
+  switched: number
+  switched_success: number
+  switch_success_rate: number | null
+  model_fallbacks: number
+  error_types: { error_type: string; count: number }[]
 }
 
 /** /admin/api/channels/test-all 单渠道结果。 */
