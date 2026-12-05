@@ -2,6 +2,17 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.16.0
+
+- 本版本为 `v0.16.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest
+- **客户端请求语料与协议契约自动化（T188）**：四协议「客户端请求」语料入库（Codex 0.173 真实请求 + Claude Code / OpenCode / Gemini 合成语料），同协议透传不变性与未知字段保留用例进 CI；OpenAI / Anthropic / Gemini 官方字段矩阵（附来源、版本、日期、许可证）校验合成 Response 与 usage 归一化，官方新增字段未登记时测试直接失败；新增 [客户端兼容矩阵](./docs/agents/客户端兼容矩阵.md)——只登记有证据的客户端 × 版本 × 协议 × 能力，Cursor / Cline 如实标「未验证」
+- **合成 Response 缺省字段契约修复（T193）**：R→CC 回退合成的 Response 在请求省略字段时回显 `metadata: {}`、`tool_choice: "auto"`、`parallel_tool_calls: true`（此前为 `[]` / `null` / `null`，Go SDK 的 `map[string]string` 可能直接反序列化失败）；流式与非流式共用一处修复
+- **令牌页按客户端复制完整配置 + 验证此令牌（T189）**：创建成功弹窗新增客户端选择器（OpenAI SDK Python / Node、Codex、Claude Code、Cursor、Cline、OpenCode、curl、环境变量），每种给出可直接粘贴的完整配置（`<model>` 替换为渠道模型名）；「验证此令牌」用这把令牌按所选客户端的协议真实调用一次下游入口，回显 HTTP 状态 / 耗时 / 命中模型 / Token 用量，失败给出可操作提示（401 / 无原生渠道 / 渠道耗尽 / 限流 / 无可见模型 / 无法连接）；验证请求在日志标为 `token_verify`（`X-EverGate-Source` 扩展头：不转发上游、不绕过令牌治理），日志列表与详情新增来源徽标
+- **概览「故障切换」事实条（T190）**：切换次数 / 切换成功率 / 模型降级次数 / 上游错误类型 Top 5（今天），整卡下钻到请求日志新增的「仅看发生过切换」筛选（URL 参数 `switched=1`，导出与模型候选同口径）；口径写进 FAQ——无切换时成功率显示「—」而不是 100%
+- **macOS 零签名分发路径可行性（T191，只出结论不出安装器）**：调研文档 `docs/research/2026-12-05-macOS-零签名分发可行性.md`（Homebrew formula / curl tar.gz / 浏览器下载 .app / npm 四选项 × Gatekeeper 预期）与真机验证脚本 `scripts/verify-macos-unsigned.sh`；CI macOS job（`ENABLE_MACOS_CI=true` 时）产出未签名验证 artifact（不进 Release）；实测结论待 Mac 真机回传
+- **Windows 未签名文档替代**：FAQ 的 SmartScreen 条目补逐步操作与 `Get-FileHash` 校验命令
+- 开发链路：openapi 0.16.0（登记 `X-EverGate-Source`；修正 Messages 描述为仅原生直连、无原生渠道返回 400 `messages_native_required`）
+
 ## v0.15.1
 
 - 本版本为 `v0.15.1` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest

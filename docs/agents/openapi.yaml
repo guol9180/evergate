@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: EverGate Downstream API
-  version: 0.15.1
+  version: 0.16.0
   description: |
     EverGate 对客户端暴露的下游接口。四种协议共用同一套下游令牌鉴权、路由调度、key 池与重试链路。
     本文件描述公共边界（鉴权、路径、流式语义、错误体），请求/响应字段以各协议官方 schema 为准，
@@ -115,7 +115,7 @@ paths:
       description: |
         鉴权同时接受 `Authorization: Bearer` 与 `x-api-key`；上游统一注入 `x-api-key`，
         透传 `anthropic-version` / `anthropic-beta`。流式以 `message_stop` 事件 + EOF 结束，`ping` 原样转发，无 `[DONE]`。
-        渠道未声明原生 Anthropic 时 M→CC 桥接；`thinking` / `cache_control` 等不可等价字段显式 400。
+        渠道未声明原生 Anthropic 时返回 400 `messages_native_required`（不桥接为 Chat）；`thinking` / `cache_control` 等字段原样透传。
       security:
         - bearerAuth: []
         - apiKeyHeader: []

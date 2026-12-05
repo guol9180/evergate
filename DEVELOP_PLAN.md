@@ -894,6 +894,8 @@ P0 功能完成定义（1–10 全部通过）：
 - 进度：
   - 2026-12-05 建卡 用户决策 A/B/C/E go；T188–T191 全部 done 后执行
   - 2026-12-05 执行 T188 / T193 / T189 / T190 / T191 全部 done 后开始发版准备；发版清单第 0 节：非 done 卡仅 T48（deferred，复查 2027-01-15 未到期）；RISK 复查日期均未到期（12-15 / 01-15 / 待决策），不顺延；本机 `git status` 干净、在 `feat/p11-batch`。推送 main 与打 tag 属不可逆动作，本地准备与门禁全过后等用户确认「发版」
+  - 2026-12-05 执行 发版准备：CHANGELOG 新增 `## v0.16.0`（T188 / T193 / T189 / T190 / T191 / Windows 文档替代 / openapi 0.16.0）；openapi 0.16.0 并修正 Messages 描述为仅原生直连（T189 发现的陈旧文案）；FAQ SmartScreen 补逐步操作与 `Get-FileHash` 校验；README 无需改动（T191 实测结论未回传，macOS 行保持现状；定位 / 用法未变）
+  - 2026-12-05 本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0（仅模块层信息项）、scheduler 93.6% / relay 86.1%、`go test -p 1 ./...` 30 包全过（本机无 gcc，`-race` 由 CI 跑）、web lint / prettier / `tsc -b` 清零、node 单测 44 例、vitest 43 文件 176 例、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all`（四平台产物）成功、`make audit-web` 1 low（既有）、actionlint 两份 workflow 通过；`web/dist` 重建后内容无变化。待用户确认后：合入 main → 推送 → CI 全绿 → 打 tag `v0.16.0` → Release → 资产 SHA256 / 五包核对
 
 #### T193: 合成 Response 缺省字段契约修复——metadata {} / tool_choice auto / parallel_tool_calls true（P1，T188 发现，v0.16.0）
 
