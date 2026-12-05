@@ -876,9 +876,13 @@ P0 功能完成定义（1–10 全部通过）：
   4. 实测结论回写（T48 进度行、README 安装表 macOS 行、调研文档状态）为关卡后的进度行事项：用户在 Mac 运行脚本并回传输出后更新，复查日期 2026-12-12；结论未回传前 README 保持现状
 - 边界：不购买证书、不签名、不公证；不新建 Homebrew tap 仓库（可行性验证即可，建 tap 另建卡）；不修改安装器 / 自更新 / 桌面代码（只交付脚本与文档）；Intel Mac 不在范围
 - 阻塞项：实测需 macOS 真机（当前环境为 Windows）；类型：外部；重启条件：用户在 Mac 上运行验证脚本并回传输出；复查日期：2026-12-12
-- 状态：planned
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户决策 A/B/C/E go；调研与脚本可先于实测交付
+  - 2026-12-05 执行 调研文档 `docs/research/2026-12-05-macOS-零签名分发可行性.md`（状态 open）：四选项矩阵（Homebrew formula / curl tar.gz / 浏览器下载 .app / npm 现状）× Gatekeeper 预期 × 菜单栏 × 应用内更新；依据：Apple 102445（2026-12-05 抓取，「仍要打开」流程原文）、Homebrew `cask/quarantine.rb`（Quarantine 模块只属 Cask）、Go 1.16 ad-hoc 签名（go.dev 本网络不可达，未能在线核对，真机以 `codesign -dv` 验证）、仓库事实（运行时 Accessory 策略 / 未签名 .app 脚本 / darwin 自更新路径校验）
+  - 2026-12-05 执行 `scripts/verify-macos-unsigned.sh`：环境 → quarantine 有无 → codesign 形态 → LSUIElement → 临时 `EVERGATE_CONFIG` 隔离启动等 `/healthz` → System Events `background only` 进程形态 → 第二实例退出且首实例存活 → SIGTERM 30 秒内退出 → 清理；逐项 PASS / FAIL / INFO，整段可回传。本机无 macOS、无 shellcheck：Git Bash `bash -n` 通过，真机首跑即语法验证
+  - 2026-12-05 执行 CI `ci.yml` `macos-build` job（`ENABLE_MACOS_CI=true` 才跑）新增未签名 `evergate-darwin-arm64` 构建与 `actions/upload-artifact`（14 天，不进 Release）；actionlint 通过
+  - 2026-12-05 说明 卡面边界内不改安装器 / 自更新 / 桌面代码；A 路径若可行，tap 建仓与 brew 提示另建卡。待用户在 Mac 运行脚本回传输出后回写结论（本文档 concluded、T48 进度行、README 安装表），复查日期 2026-12-12。状态 → done
 
 #### T192: 发布 v0.16.0（P1，T188–T191 + Windows 签名文档替代，MINOR）
 
