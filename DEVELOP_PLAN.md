@@ -40,7 +40,7 @@
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
 | P10（已完成，1 卡延后） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0）；T173 npm Trusted Publishing（OIDC）+ T174–T176（日志错误码文案、用量页 URL 状态与概览下钻、卸载前备份）+ T177 / T178 审计及其修复 T179–T182 随 T183 发布 v0.15.0（2026-12-05，首次 OIDC 发版，五包 Trusted Publisher 均 Valid）；T184 别名弹窗关闭修复 + T185 CI bcrypt 提速 + T186 审计 P3 收口随 T187 发布 v0.15.1（2026-12-05，PATCH）。T176v / T74v / T49v / T52v 复验卡已按用户规范取消（2026-12-05，待复验项记入各自任务卡进度行）；延后：T48 macOS 安装器（需 Apple 签名） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠）已由 T174 / T175 / T176 落地，不在本批次 |
 | P11（已完成） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T193 合成 Response 缺省字段契约修复（T188 矩阵发现）；T192 发布 v0.16.0 | T188 / T193 / T189 / T190 / T191 全部 done，v0.16.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.16.0、资产 SHA256 一致）；T191 实测因用户无 Mac 环境未执行，调研保持 open、重启条件为拿到真机；执行顺序 T188 → T193 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
-| P12（已建卡） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0 | T194 / T195 按任务卡验收后由 T196 一次发版（MINOR）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
+| P12（已完成） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0 | T194 / T195 全部 done，v0.17.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.17.0、资产 SHA256 经 npm 更新包与 checksums 互证）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -963,12 +963,16 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.17.0` 与 tag 对应；openapi 0.17.0（无下游契约变化时只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.17.0`；RISK 复查日期核对
 - 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 发版动作（推送 main / 打 tag）等用户确认后执行
   - 2026-12-05 执行 T194 / T195 关卡后开始发版准备；发版清单第 0 节：非 done 卡仅 T48（deferred，复查 2027-01-15 未到期）；RISK 复查日期均未到期，不顺延；本机 `git status` 干净、在 `fix/t194-t195-alias-priority`。推送 main 与打 tag 等用户确认「发版」
   - 2026-12-05 执行 发版准备：CHANGELOG 新增 `## v0.17.0`（T194 / T195 / 根因说明 / FAQ 修正）、openapi 0.17.0（无下游契约变化）；本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0、scheduler 93.6% / relay 86.2%、`go test -p 1 ./...` 30 包全过（本机无 gcc，`-race` 由 CI 跑）、web lint / prettier / `tsc -b` 清零、node 单测 44 例、vitest 44 文件 177 例、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all` 四平台成功、`make audit-web` 1 low（既有）、actionlint 两份 workflow 通过；`web/dist` 重建后内容无变化。待用户确认后：合入 main → 推送 → CI 全绿 → 打 tag `v0.17.0` → Release → 资产 SHA256 / 五包核对
   - 2026-12-05 决策 用户指令「发版」：开始合入 main
+  - 2026-12-05 执行 以 `7e7f86a` 快进合入 main 并推送；CI `47514981413` 全绿（Quality 6.6 min、Security 0.6 min、macOS build skipped）
+  - 2026-12-05 执行 打 annotated tag `v0.17.0` → `7e7f86a`；Release `47515569029` 全绿（gate-ci 复用 → create-release → release 5.4 min → windows-installer 3.0 min → verify-release 2.5 min；macOS-installer skipped）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.17.0，2026-12-05T11:39:40Z）：Windows setup 10,866,623 B（SHA256 `18FA8C30DC4DE3BC68480FC03B68828C8DEFF4D71B6E162D8474CF06E823121E`）、Linux tar.gz 11,998,789 B（SHA256 `A64C4AA17586F5F392E16CD3A6BDD72979B24EAFB2DC3F407B45AB8AE368F5B6`）；无裸二进制、无 DMG
+  - 2026-12-05 验证 资产 SHA256 的核对路径：本网络直连 GitHub Release 资产下载在约 9.9 MB 处反复中断（curl 续传 8 次无进展），改为从 npmmirror 拉 `@heguoliang/evergate-updates@0.17.0`（22,330,382 B）解包——包内 setup.exe / tar.gz 大小与 Release 资产一致、SHA256 与包内 checksums.txt 一致，且包内 checksums.txt 与从 Release 下载的 checksums.txt 字节相同（三者互相印证）；npm 五包均 0.17.0 且 `latest=0.17.0`（本次 registry 即时就位，无 v0.16.0 的 7 分钟延迟）。观察（不在本卡修）：CI / Release 日志提示 `actions/checkout@v4`、`softprops/action-gh-release@v2` 目标 Node.js 20 已弃用、被强制跑在 Node 24——留作 dependabot / 后续小修候选
+  - 2026-12-05 说明 RISK 复查日期均未到期，不顺延；发版清单第 4 节「真实升级 / 全新安装」由用户自行决定，本会话未执行。状态 → done
 
 ### 受阻 / 延后
 
