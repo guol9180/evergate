@@ -932,7 +932,7 @@ P0 功能完成定义（1–10 全部通过）：
   3. 既有 `TestSessionAffinityStickyChannelAndKey` 等渠道路由亲和用例全过；relay 语句覆盖 ≥81%
 - 边界：不改亲和表结构与 TTL；不改 `Route` / `RouteAlias` 的排序；不改 `preferResponsesNative`（协议原生优先策略见 T195）
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：in-progress
 - 进度：
   - 2026-12-05 建卡 用户报告「别名未走最高优先级」→ 诊断：现象本身是 Responses 原生优先覆盖 Chat 绑定（策略不变）；本卡修的是诊断中顺带发现的亲和缺陷；用户决策「按建议来」
 
