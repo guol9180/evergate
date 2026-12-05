@@ -23,6 +23,8 @@ paths:
     post:
       tags: [openai]
       summary: Chat Completions（非流式 / 流式）
+      parameters:
+        - $ref: '#/components/parameters/EverGateSource'
       description: |
         `stream: true` 时返回 `text/event-stream`，以 `data: [DONE]` 结束；空闲保活发送协议内合法的空增量帧。
       security:
@@ -47,6 +49,8 @@ paths:
     post:
       tags: [openai]
       summary: OpenAI Responses API（非流式 / 流式）
+      parameters:
+        - $ref: '#/components/parameters/EverGateSource'
       description: |
         渠道声明原生 Responses 时仅改写鉴权、base_url 与模型映射后原样转发；
         否则转换为 Chat Completions（R→CC 桥接），不可桥接的状态字段显式 400。
@@ -106,6 +110,8 @@ paths:
     post:
       tags: [anthropic]
       summary: Anthropic Messages（非流式 / 流式）
+      parameters:
+        - $ref: '#/components/parameters/EverGateSource'
       description: |
         鉴权同时接受 `Authorization: Bearer` 与 `x-api-key`；上游统一注入 `x-api-key`，
         透传 `anthropic-version` / `anthropic-beta`。流式以 `message_stop` 事件 + EOF 结束，`ping` 原样转发，无 `[DONE]`。
@@ -237,6 +243,14 @@ components:
       name: x-goog-api-key
       description: Gemini 客户端常用；与 Bearer 等价
   parameters:
+    EverGateSource:
+      name: X-EverGate-Source
+      in: header
+      required: false
+      schema: { type: string, enum: [token_verify] }
+      description: |
+        EverGate 扩展：管理台「验证此令牌」发出的请求带 `token_verify`，请求日志的来源标为 token_verify。
+        只影响日志标记，不改变鉴权、令牌治理与转发；其它取值忽略，该头不会转发到上游。
     ModelPath:
       name: model
       in: path

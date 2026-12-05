@@ -33,7 +33,7 @@ import type { RequestLog } from '../api/types'
 import { describeUpstreamError, fmtInt, fmtMs, httpStatusTone, kindText, kindTone, statusTone } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { modelFacetOptions } from '../lib/logModels'
-import { colon, t, tf } from '../lib/i18n'
+import { colon, t, tf, type MessageKey } from '../lib/i18n'
 import { upstreamSummary } from '../lib/upstream'
 
 const AUTO_REFRESH_MS = 5000
@@ -189,11 +189,7 @@ export default function Logs() {
               {tf('logs.originalModel', { model: l.original_model })}
             </Badge>
           )}
-          {l.source === 'playground' && (
-            <Badge tone="brand" className="ml-2">
-              {t('log.source.playground')}
-            </Badge>
-          )}
+          <SourceBadge source={l.source} className="ml-2" />
         </>
       ),
     },
@@ -492,11 +488,7 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
               {t('log.field.stream')}
             </Badge>
           )}
-          {log.source === 'playground' && (
-            <Badge tone="brand" compact>
-              {t('log.source.playground')}
-            </Badge>
-          )}
+          <SourceBadge source={log.source} compact />
           <span className="text-xs text-muted-foreground">
             <TimeText iso={log.created_at} />
           </span>
@@ -634,6 +626,22 @@ function modelChain(log: RequestLog): { model: string; role: 'original' | 'publi
   if (log.original_model && log.original_model !== log.model) chain.unshift({ model: log.original_model, role: 'original' })
   if (log.upstream_model && log.upstream_model !== log.model) chain.push({ model: log.upstream_model, role: 'upstream' })
   return chain
+}
+
+/** 非 API 来源的请求（调试台 / 令牌验证）在列表行与详情页打来源徽标；API 来源不标。 */
+const SOURCE_BADGE_KEYS: Record<string, MessageKey> = {
+  playground: 'log.source.playground',
+  token_verify: 'log.source.token_verify',
+}
+
+function SourceBadge({ source, compact = false, className = '' }: { source?: string; compact?: boolean; className?: string }) {
+  const key = source ? SOURCE_BADGE_KEYS[source] : undefined
+  if (!key) return null
+  return (
+    <Badge tone="brand" compact={compact} className={className}>
+      {t(key)}
+    </Badge>
+  )
 }
 
 function SummaryStat({ label, value, muted = false }: { label: string; value: string; muted?: boolean }) {

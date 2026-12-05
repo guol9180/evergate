@@ -837,10 +837,15 @@ P0 功能完成定义（1–10 全部通过）：
   7. zh-CN / en 键集一致；`npm run lint` / `npm test` / `npm run build` 通过；`make build-web` 后 `web/dist` 入库
 - 边界：不新增管理 API、不新增令牌字段、不改转发逻辑；README 接入片段不重写（本卡只保证片段与 README 同义，README 在 T192 按需微调）；JetBrains AI Assistant 不提供片段（README 未收录其配置，以官方文档为准）；不做 Gemini 原生客户端验证（无主流客户端，保留 curl 三协议示例）；不处理跨域（管理台与 `/v1` 同源）
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户决策 A/B/C/E go；依赖 T188 先行以降低前端与协议边界改动的回归风险
   - 2026-12-05 执行 T193 关卡后开始。实现方案：① relay `requestSource` 识别下游请求头 `X-EverGate-Source: token_verify`（只认该字面量，playground 仍只由管理台内部标记），日志 `Source=token_verify`，请求照常走令牌治理与额度；② `clipboard.ts` 新增 `CLIENT_PRESETS` + `clientConfigSnippet(client, key, baseURL)`（env / openai-python / openai-node / codex / claude-code / cursor / cline / opencode / curl，字段与 README 接入片段同义）；③ 创建成功弹窗加客户端 `Select` 与「验证此令牌」：按客户端协议 `GET /v1/models`（Claude Code 用 x-api-key + anthropic-version）取首个允许模型 → 最小非流式请求（Chat / Responses / Messages）→ 回显状态 / 耗时 / 命中模型 / usage / 错误码文案与处理提示；④ 日志页 `token_verify` 来源徽标；⑤ openapi 登记 `X-EverGate-Source`；zh-CN / en 文案；relay / 前端单测与 UI 用例
+  - 2026-12-05 执行 后端：`relay.go` `requestSource` 识别 `X-EverGate-Source: token_verify`（只认该字面量）；`t189_token_verify_source_test.go`：带头 → 日志 `Source=token_verify`、无头 / 伪造成 playground → 空、头不转发上游、无效令牌带头仍 401 且不消耗上游
+  - 2026-12-05 执行 前端：`clipboard.ts` 新增 `CLIENT_PRESETS`（9 个客户端）/ `clientConfigSnippet` / `verifyProtocolOf` / `protocolRoot`（`clientEnvSnippet` 与 `modelListSnippets` 复用 `protocolRoot`，去掉第二份正则）；`lib/tokenVerify.ts`（目录 → 最小请求、稳定错误码、提示映射；Chat / Responses 不带 max_tokens、Responses `store:false`）；`components/TokenVerify.tsx`；创建弹窗加客户端 Select + 验证区块；日志列表与详情 `SourceBadge` 支持 token_verify；zh-CN / en 文案；删除孤儿键 `tokens.created.snippetHint`
+  - 2026-12-05 执行 openapi：`components/parameters/EverGateSource` 并挂到 Chat / Responses / Messages 三个入口。发现 `docs/agents/openapi.yaml` Messages 描述仍写「M→CC 桥接」（T167 后已不成立），留给 T192 的 openapi 同步一并修正
+  - 2026-12-05 说明 卡面验收 6「令牌列表行复制配置」：现状列表行没有复制配置入口（只有创建弹窗有片段），已存在令牌无明文、无验证入口，验收前半句成立、后半句无改动对象
+  - 2026-12-05 验证 relay：`TestT189_TokenVerifySourceIsLoggedWithoutBypassingGovernance` 过；前端：`npm run lint` / `format:check` / `tsc -b` 清零；node 单测 12 文件 44 例（新增 `tokenVerify.test.ts` 5 例）；vitest 41 文件 173 例（新增 `tokenCreatedDialog.test.tsx` 3 例、clipboard 4 例）；`make build`（含 `build-web`，`web/dist` 重建入库）；Go：gofmt-check / vet / staticcheck 清零、relay 语句覆盖 86.1%、`go test -p 1 ./...` 30 包全过；`make audit-web` 1 个 low（未新增依赖，既有）。状态 → done
 
 #### T190: 概览「故障切换」事实条——切换次数、切换成功率与上游错误分布（P1，用户决策，v0.16.0）
 

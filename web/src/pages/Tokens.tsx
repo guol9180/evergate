@@ -20,6 +20,7 @@ import {
   Input,
   LoadError,
   PageHeader,
+  Select,
   SettingRow,
   SkeletonRows,
   StatusBadge,
@@ -31,19 +32,28 @@ import { DataTable, type DataTableColumn, DatePicker } from '../components/ui-ex
 import { NumberFormField } from '../components/ui-forms'
 import { notify } from '../components/Toaster'
 import ModelPicker from '../components/ModelPicker'
+import { TokenVerify } from '../components/TokenVerify'
 import { fmtInt, tokenStatusLabel, tokenStatusTone } from '../lib/format'
 import { applyModelSelection } from '../lib/modelSelection'
-import { clientEnvSnippet, modelListSnippets } from '../lib/clipboard'
+import {
+  CLIENT_PRESETS,
+  DEFAULT_CLIENT_PRESET,
+  clientConfigSnippet,
+  modelListSnippets,
+  verifyProtocolOf,
+  type ClientPreset,
+} from '../lib/clipboard'
 import { currentBasePath } from '../lib/runtime'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
 import { useUnsavedGuard } from '../lib/useUnsavedGuard'
 
-/** 创建成功：明文 key 仅此一次；同时给出可直接粘贴到客户端的环境变量片段。 */
+/** 创建成功：明文 key 仅此一次；按客户端给出可直接粘贴的完整配置，并可用这把令牌真实打一次下游入口验证。 */
 function TokenCreatedDialog({ apiKey, onClose }: { apiKey: string; onClose: () => void }) {
+  const [client, setClient] = useState<ClientPreset>(DEFAULT_CLIENT_PRESET)
   const baseURL = `${window.location.origin}${currentBasePath() || ''}/v1`
-  const snippet = clientEnvSnippet(apiKey, baseURL)
+  const snippet = clientConfigSnippet(client, apiKey, baseURL)
   const modelsSnippet = modelListSnippets(baseURL)
 
   return (
@@ -60,15 +70,23 @@ function TokenCreatedDialog({ apiKey, onClose }: { apiKey: string; onClose: () =
         <div>
           <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-foreground-soft">
             <span>{t('tokens.created.snippet')}</span>
-            <span className="font-normal text-subtle">{t('tokens.created.snippetHint')}</span>
           </div>
+          <Select
+            className="mb-2"
+            aria-label={t('tokens.created.client')}
+            value={client}
+            onValueChange={(next) => setClient(next as ClientPreset)}
+            options={CLIENT_PRESETS.map((preset) => ({ value: preset.id, label: t(preset.labelKey) }))}
+          />
           <div className="relative rounded-lg border border-line bg-surface-soft p-3 pr-12">
             <pre className="whitespace-pre-wrap break-all font-mono text-[11px] leading-5 text-foreground-soft">{snippet}</pre>
             <div className="absolute right-2 top-2">
               <CopyButton value={snippet} />
             </div>
           </div>
+          <p className="mt-1 text-xs text-muted-foreground">{t('tokens.created.clientHint')}</p>
         </div>
+        <TokenVerify apiKey={apiKey} baseURL={baseURL} protocol={verifyProtocolOf(client)} />
         <div>
           <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-foreground-soft">
             <span>{t('tokens.created.models')}</span>

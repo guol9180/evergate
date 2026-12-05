@@ -494,11 +494,18 @@ func protocolLabel(c *gin.Context) string {
 }
 
 // requestSource 标记请求来源；Playground 请求没有下游令牌，用于日志区分。
+// headerSource：管理台「验证此令牌」由浏览器直接打下游入口，用该头把日志标成 token_verify。
+// 只认这一个字面量，其它值忽略；playground 仍只由管理台内部标记，下游无法伪造。
+const headerSource = "X-EverGate-Source"
+
 func requestSource(c *gin.Context) string {
 	if value, ok := c.Get(ctxPlayground); ok {
 		if enabled, _ := value.(bool); enabled {
 			return "playground"
 		}
+	}
+	if c.GetHeader(headerSource) == "token_verify" {
+		return "token_verify"
 	}
 	return ""
 }
