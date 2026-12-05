@@ -890,9 +890,10 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.16.0` 与 tag 对应；openapi 0.16.0（`/admin/api/logs/stats` 新增字段与日志 `switched` 参数同步进契约）；README 安装表按 T191 结论更新（无结论则保持现状）；FAQ 新增「故障切换口径」与「SmartScreen 逐图操作」；本地门禁全过（gofmt-check / `go vet ./...` / staticcheck / govulncheck / `go test -p 1 ./...` / `make build` / `make build-all` / web lint · test · build / `make audit-web`）；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.16.0`；RISK 复查日期更新
 - 边界：不含 T48（Apple 签名）；不购买 Windows 代码签名；T191 实测结论若未回传，README macOS 行保持现状并在 CHANGELOG 如实说明；发版清单第 4 节「真实升级 / 全新安装」由用户在 8787 执行
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：in-progress
 - 进度：
   - 2026-12-05 建卡 用户决策 A/B/C/E go；T188–T191 全部 done 后执行
+  - 2026-12-05 执行 T188 / T193 / T189 / T190 / T191 全部 done 后开始发版准备；发版清单第 0 节：非 done 卡仅 T48（deferred，复查 2027-01-15 未到期）；RISK 复查日期均未到期（12-15 / 01-15 / 待决策），不顺延；本机 `git status` 干净、在 `feat/p11-batch`。推送 main 与打 tag 属不可逆动作，本地准备与门禁全过后等用户确认「发版」
 
 #### T193: 合成 Response 缺省字段契约修复——metadata {} / tool_choice auto / parallel_tool_calls true（P1，T188 发现，v0.16.0）
 
