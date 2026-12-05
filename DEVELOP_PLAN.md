@@ -1006,6 +1006,7 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-05 发现 jsdom 31 下 2 个 UI 用例转红（`logsPage` 按渠道筛选后关闭、`feedbackAndNavDetails` Esc 关闭）：弹窗 / 抽屉退场靠 `[data-state=closed]` 的 CSS 关键帧，Radix Presence 读 `getComputedStyle().animationName`，jsdom ≥ 29 的新 CSSOM 能算出 `eg-pop-out` 但没有动画引擎、不触发 `animationend`，元素一直挂着 `data-state="closed"`（临时诊断用例实证后已删除）；修法在 `tests/ui/setup.ts` 的既有 `getComputedStyle` 补丁里把 `animationName` 钉成 `none`（与 vaul `transform` 补丁同一模式），产品代码不动
   - 2026-12-05 执行 `docs/agents/开发环境.md` 补 Node ≥ 22.22.2 与 animationName 钉值原因；`RISK.md` 新增 #12（ESLint 10 受 jsx-a11y 阻塞，T199 deferred）
   - 2026-12-05 验证 `npm run lint` / `format:check` / `tsc -b` 清零；node 单测 44 例；vitest 44 文件 177 例全过；`npm run build` 与 `make build` 通过且 `web/dist` 内容无变化（jsdom 仅开发依赖，不发版）；`make audit-web` 0 漏洞；`package.json` 只改 jsdom 一行、无新增依赖。状态 → done
+  - 2026-12-05 验证 以 `b61d398` 推送 main；CI `47531856518` 全绿（Quality 3.4 min、Security 0.6 min），日志中 `whatwg-encoding` deprecated 0 次、`Node.js 20 is deprecated` 0 次，仅剩 `eslint@9.39.5` deprecated 1 次（T199 deferred，上游阻塞）
 
 #### T199: ESLint 10 升级——受 eslint-plugin-jsx-a11y peer 范围阻塞（P3，延后）
 
