@@ -368,11 +368,36 @@ func rawOrDefault(wire map[string]json.RawMessage, key string) json.RawMessage {
 		return raw
 	}
 	switch key {
-	case "tools", "metadata":
+	case "tools":
 		return json.RawMessage("[]")
 	default:
 		return json.RawMessage("null")
 	}
+}
+
+// parallelToolCallsOrDefault：官方缺省 true。请求省略时 OpenAI 回显 true 而不是 null。
+func (e responsesEcho) parallelToolCallsOrDefault() *bool {
+	if e.ParallelToolCalls != nil {
+		return e.ParallelToolCalls
+	}
+	value := true
+	return &value
+}
+
+// toolChoiceOrDefault：官方缺省 "auto"。省略与显式 null 都回显缺省值。
+func (e responsesEcho) toolChoiceOrDefault() json.RawMessage {
+	if len(e.ToolChoice) == 0 || isJSONNull(e.ToolChoice) {
+		return json.RawMessage(`"auto"`)
+	}
+	return e.ToolChoice
+}
+
+// metadataOrDefault：官方是对象。省略与显式 null 都回 {}——数组 / null 会让 SDK 的 map[string]string 反序列化失败。
+func (e responsesEcho) metadataOrDefault() json.RawMessage {
+	if len(e.Metadata) == 0 || isJSONNull(e.Metadata) {
+		return json.RawMessage("{}")
+	}
+	return e.Metadata
 }
 
 func parseResponsesInput(raw json.RawMessage) (responsesParsedInput, error) {
@@ -1180,9 +1205,9 @@ func responsesEnvelope(id string, createdAt int64, status string, model string, 
 	envelope := map[string]any{
 		"id": id, "object": "response", "created_at": createdAt, "status": status, "model": model,
 		"output": output, "error": errObj, "usage": usage, "store": false,
-		"instructions": echo.Instructions, "parallel_tool_calls": echo.ParallelToolCalls,
-		"temperature": echo.Temperature, "top_p": echo.TopP, "metadata": echo.Metadata,
-		"tools": echo.Tools, "tool_choice": echo.ToolChoice,
+		"instructions": echo.Instructions, "parallel_tool_calls": echo.parallelToolCallsOrDefault(),
+		"temperature": echo.Temperature, "top_p": echo.TopP, "metadata": echo.metadataOrDefault(),
+		"tools": echo.Tools, "tool_choice": echo.toolChoiceOrDefault(),
 		"access_programs": nil, "incomplete_details": nil, "reasoning": echo.Reasoning,
 		"max_output_tokens": nil, "previous_response_id": nil, "prompt": nil, "truncation": "disabled",
 	}

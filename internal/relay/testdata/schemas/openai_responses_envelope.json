@@ -28,11 +28,7 @@
     { "path": "usage.output_tokens_details.reasoning_tokens", "type": "integer", "required": true, "handled": "emitted" },
     { "path": "usage.total_tokens", "type": "integer", "required": true, "handled": "emitted" }
   ],
-  "known_deviations": [
-    { "path": "metadata", "actual": "array", "official": "object", "tracked_by": "T188 进度行「已知偏差」——修复卡待用户确认；请求未带 metadata 时 rawOrDefault 回 [] 而非 {}" },
-    { "path": "tool_choice", "actual": "null", "official": "string|object", "tracked_by": "T188 进度行「已知偏差」——修复卡待用户确认；请求未带 tool_choice 时回显 null 而非官方缺省 auto" },
-    { "path": "parallel_tool_calls", "actual": "null", "official": "boolean", "tracked_by": "T188 进度行「已知偏差」——修复卡待用户确认；请求未带 parallel_tool_calls 时回显 null 而非官方缺省 true" }
-  ],
+  "known_deviations": [],
   "sample_path_prefix": "usage.",
   "samples": [
     {

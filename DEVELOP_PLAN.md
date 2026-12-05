@@ -891,9 +891,12 @@ P0 功能完成定义（1–10 全部通过）：
   5. 回归：t164 ①、t159、t165 全过；relay 语句覆盖 ≥81%；`gofmt` / `go vet` / `staticcheck` 清零
 - 边界：只改合成回显的缺省值，不改 Chat 侧 `tool_choice` 映射与 `parallel_tool_calls` 转发语义；不改 `responsesToChat`；不改其它字段
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户指令「修复并继续」：T188 矩阵发现 → 修复卡；执行顺序 T188 → T193 → T189 → T190 → T191 → T192
+  - 2026-12-05 执行 `responses.go`：`rawOrDefault` 只对 tools 回 `[]`；新增 `responsesEcho.parallelToolCallsOrDefault`（缺省 true）/ `toolChoiceOrDefault`（缺省 "auto"，null 亦回缺省）/ `metadataOrDefault`（缺省 {}，null 亦回 {}），`responsesEnvelope` 三字段改走缺省方法——非流式与流式共用，一处修复两路生效；Chat 侧转换未动
+  - 2026-12-05 执行 新增 `t193_envelope_defaults_test.go`：omitted / explicit_null / populated × non_stream / stream 共 6 子用例（metadata 必须 unmarshal 进 map[string]string）+ 缺省值不泄漏到 Chat 上游请求；删除矩阵 `known_deviations` 三条与兼容矩阵「已知偏差」节，T188 矩阵在无登记下全过
+  - 2026-12-05 验证 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make coverage-relay` 全过（relay 语句覆盖 86.1%，门槛 81%）、`go test -p 1 ./...` 30 包全过；回归 t164 ① 流式 / 非流式、t159、T165 原生优先 / 回退 / 状态字段用例全过。状态 → done
 
 ### 受阻 / 延后
 
