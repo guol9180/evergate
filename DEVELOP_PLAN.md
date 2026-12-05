@@ -767,9 +767,11 @@ P0 功能完成定义（1–10 全部通过）：
   4. `go test -p 1 ./...`、vet、staticcheck、govulncheck 通过
 - 边界：不改生产默认开销、密码策略与认证流程；其它包 bcrypt 调用很少（store 自身 4 次）不处理
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：in-progress
 - 进度：
   - 2026-12-05 建卡 用户指令「把该修复都修复，未完成的计划开发完一起发」；与 T184、T186 合并发 v0.15.1
+  - 2026-12-05 执行 `store/password.go` 新增 `HashAdminPassword`（首启创建 / 首启向导创建 / 改密三处共用，删掉 admin 包对 bcrypt 的直接依赖）与 `SetBcryptCostForTest`；`internal/admin` 加 `TestMain` 设 `bcrypt.MinCost`；新增 `TestHashAdminPasswordDefaultCost` 锁定生产默认开销仍为 `DefaultCost`
+  - 2026-12-05 验证 本地 `go test -count=1 ./internal/admin/` 18.6s → 2.9s，`internal/store` 0.9s → 1.0s；gofmt / vet / build 通过。CI `-race` 耗时待 T187 推送后回写
 
 #### T186: T177 / T178 审计遗留 P3 收口（P3，v0.15.1）
 
@@ -785,9 +787,11 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：1、2 有测试；FAQ 新增两条；gofmt / vet / `go test -p 1 ./...` 通过
 - 边界：不改路由 / 调度 / 安装器行为；不购买证书
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 同上指令；与 T184、T185 合并发 v0.15.1
+  - 2026-12-05 执行 ① `MigrateModelAliases` 跳过非法别名名时 `slog.Warn`（name + reason），新增 `TestMigrateModelAliasesSkipsInvalidNameWithLog`（非法名跳过、其它映射正常归并、日志含该名）；② `models.go` 两处 `upstream_model` 改 `size:200`，迁移后 `sqlite_master` 仍为 `text` 列（驱动对 string 不带长度），无表结构变化；③ FAQ 新增「别名没有当前协议的绑定时会怎样」「应用内更新后安装向导被取消了怎么办」
+  - 2026-12-05 验证 gofmt / vet / `go test -p 1 ./...` 通过。状态 → done
 
 #### T187: 发布 v0.15.1（P1，T184–T186，PATCH）
 
@@ -795,9 +799,11 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.15.1` 与 tag 对应；openapi 0.15.1；RISK 复查日期更新；本地门禁全过；CI 全绿后打 tag；Release 全绿（gate-ci 复用 → create-release → release / windows-installer → verify-release）；资产 SHA256 一致；npm 五包 `latest=0.15.1`
 - 边界：不含 T176v / T74v / T49v / T52v / T48（均需用户或外部环境）；清单第 4 节「真实升级 / 全新安装」需用户在 8787 执行
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：in-progress
 - 进度：
   - 2026-12-05 建卡 用户指令：全部完成后一起发；T184 已在 main 但未随 v0.15.0 发布
+  - 2026-12-05 执行 CHANGELOG 新增 `## v0.15.1`（T184–T186）、openapi 0.15.1；RISK 复查日期均未到期（12-15 / 01-15 / 待决策），不顺延
+  - 2026-12-05 本地门禁 gofmt-check / `go vet ./...` / staticcheck 清零 / govulncheck 0 / scheduler 93.6% / relay 85.8% / `go test -p 1 ./...` 115s 全过 / `make build` / `make build-all` / web lint / prettier / `npm test`（node 单测 11 文件 + vitest 40 文件 166 用例）/ `node --test scripts/*.test.mjs` 11 例 / actionlint；`web/dist` 重建后内容无变化（无前端改动）。待执行：提交 → 推送 main → CI → tag → Release
 
 #### T74v: 复验 macOS cgo CI（P0，待外部环境）
 
