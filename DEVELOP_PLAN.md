@@ -932,9 +932,11 @@ P0 功能完成定义（1–10 全部通过）：
   3. 既有 `TestSessionAffinityStickyChannelAndKey` 等渠道路由亲和用例全过；relay 语句覆盖 ≥81%
 - 边界：不改亲和表结构与 TTL；不改 `Route` / `RouteAlias` 的排序；不改 `preferResponsesNative`（协议原生优先策略见 T195）
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户报告「别名未走最高优先级」→ 诊断：现象本身是 Responses 原生优先覆盖 Chat 绑定（策略不变）；本卡修的是诊断中顺带发现的亲和缺陷；用户决策「按建议来」
+  - 2026-12-05 执行 `router.Candidate` 新增 `Priority`（`Route` 取渠道 Priority、`RouteAlias` 取绑定 Priority），`promoteSticky` 改按 `Candidate.Priority` 判断最高层；既有单测 `TestPromoteStickyRespectsPriorityGroups` 同步改为按 Candidate.Priority 表达层级并补「渠道优先级相同、绑定优先级不同」用例
+  - 2026-12-05 验证 回归 `t194_alias_sticky_priority_test.go` 3 例：先在旧实现（stash 修复）下跑红——`sticky pinned the lower binding priority: top = 1 backup = 2, want top=2 backup=1`；修复后全绿，同层亲和仍生效、无会话头按绑定优先级；既有 8 个会话亲和用例与 7 个别名用例全过；`make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make coverage-relay` 86.1%、`go test -p 1 ./...` 30 包全过。状态 → done
 
 #### T195: 别名路由可解释性——绑定协议徽标、原生优先提示与 `native_preferred` 轨迹标记（P2，用户报告，v0.17.0）
 

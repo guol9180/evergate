@@ -28,6 +28,9 @@ type Candidate struct {
 	UpstreamModel string
 	// Weight 是候选在所属优先级组内的权重；渠道路由取渠道 Weight，别名路由取绑定 Weight。
 	Weight int
+	// Priority 是候选的调度层级：渠道路由取渠道 Priority，别名路由取绑定 Priority。
+	// 会话亲和只在该字段相同的最高层内提升候选，不能把流量钉到更低的备用层。
+	Priority int
 }
 
 // AliasBinding 是别名解析器需要的最小绑定视图；由 store.ModelAliasBinding 投影而来，router 不依赖 DB。
@@ -140,7 +143,7 @@ func (r *Router) Route(model string, channels []*store.Channel, protocols ...str
 		group := matched[i:j]
 		r.shuffleWeighted(group)
 		for _, ch := range group {
-			out = append(out, Candidate{Channel: ch, UpstreamModel: UpstreamModel(ch.ModelMapping, model), Weight: ch.Weight})
+			out = append(out, Candidate{Channel: ch, UpstreamModel: UpstreamModel(ch.ModelMapping, model), Weight: ch.Weight, Priority: ch.Priority})
 		}
 		i = j
 	}
@@ -174,7 +177,7 @@ func (r *Router) RouteAlias(bindings []AliasBinding, channelsByID map[int64]*sto
 			continue
 		}
 		matched = append(matched, ranked{
-			candidate: Candidate{Channel: ch, UpstreamModel: b.UpstreamModel, Weight: b.Weight},
+			candidate: Candidate{Channel: ch, UpstreamModel: b.UpstreamModel, Weight: b.Weight, Priority: b.Priority},
 			priority:  b.Priority,
 		})
 	}

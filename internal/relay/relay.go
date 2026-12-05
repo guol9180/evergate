@@ -276,23 +276,24 @@ func (r *Relay) dispatch(c *gin.Context, hit *hitRecord) ([]store.RetryAttempt, 
 }
 
 // promoteSticky 把粘性渠道提到候选列表最前，但只在最高优先级组内生效：
-// priority 仍决定主备层级，亲和不能把流量长期钉在低优先级备用渠道上。
+// 调度层级由 Candidate.Priority 决定（渠道路由 = 渠道优先级，别名路由 = 绑定优先级），
+// 亲和不能把流量长期钉到低优先级备用层——否则别名里高绑定优先级恢复后仍会被跳过。
 // 粘性渠道不在候选列表（删除/停用/不支持该模型）时原样返回。
 func promoteSticky(candidates []router.Candidate, entry affinity.Entry) []router.Candidate {
 	if entry.ChannelID == 0 || len(candidates) < 2 {
 		return candidates
 	}
-	minPriority := candidates[0].Channel.Priority
+	minPriority := candidates[0].Priority
 	for _, cand := range candidates[1:] {
-		if cand.Channel.Priority < minPriority {
-			minPriority = cand.Channel.Priority
+		if cand.Priority < minPriority {
+			minPriority = cand.Priority
 		}
 	}
 	for i, cand := range candidates {
 		if cand.Channel.ID != entry.ChannelID {
 			continue
 		}
-		if i == 0 || cand.Channel.Priority != minPriority {
+		if i == 0 || cand.Priority != minPriority {
 			return candidates
 		}
 		out := make([]router.Candidate, 0, len(candidates))

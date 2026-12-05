@@ -346,10 +346,11 @@ func channelIDByName(t *testing.T, env *testEnv, name string) int64 {
 }
 
 func TestPromoteStickyRespectsPriorityGroups(t *testing.T) {
+	// 层级由 Candidate.Priority 表达（渠道路由 = 渠道优先级，别名路由 = 绑定优先级，T194）
 	candidates := []router.Candidate{
-		{Channel: &store.Channel{ID: 1, Priority: 0}},
-		{Channel: &store.Channel{ID: 2, Priority: 0}},
-		{Channel: &store.Channel{ID: 3, Priority: 1}},
+		{Channel: &store.Channel{ID: 1, Priority: 0}, Priority: 0},
+		{Channel: &store.Channel{ID: 2, Priority: 0}, Priority: 0},
+		{Channel: &store.Channel{ID: 3, Priority: 1}, Priority: 1},
 	}
 	got := promoteSticky(candidates, affinity.Entry{ChannelID: 2})
 	if got[0].Channel.ID != 2 {
@@ -367,5 +368,14 @@ func TestPromoteStickyRespectsPriorityGroups(t *testing.T) {
 	got = promoteSticky(candidates, affinity.Entry{ChannelID: 99})
 	if got[0].Channel.ID != 1 || len(got) != len(candidates) {
 		t.Fatalf("未知粘性渠道应原样返回, got %+v", got)
+	}
+	// 别名场景：渠道自身优先级相同，层级只由绑定优先级表达——低绑定优先级的粘性渠道不得越过
+	aliasCandidates := []router.Candidate{
+		{Channel: &store.Channel{ID: 1, Priority: 0}, Priority: 0},
+		{Channel: &store.Channel{ID: 2, Priority: 0}, Priority: 10},
+	}
+	got = promoteSticky(aliasCandidates, affinity.Entry{ChannelID: 2})
+	if got[0].Channel.ID != 1 {
+		t.Fatalf("低绑定优先级的粘性渠道不得越过绑定优先级, got %d", got[0].Channel.ID)
 	}
 }
