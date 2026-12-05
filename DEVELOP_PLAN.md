@@ -39,6 +39,7 @@
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
 | P10（已完成，1 卡延后） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0）；T173 npm Trusted Publishing（OIDC）+ T174–T176（日志错误码文案、用量页 URL 状态与概览下钻、卸载前备份）+ T177 / T178 审计及其修复 T179–T182 随 T183 发布 v0.15.0（2026-12-05，首次 OIDC 发版，五包 Trusted Publisher 均 Valid）；T184 别名弹窗关闭修复 + T185 CI bcrypt 提速 + T186 审计 P3 收口随 T187 发布 v0.15.1（2026-12-05，PATCH）。T176v / T74v / T49v / T52v 复验卡已按用户规范取消（2026-12-05，待复验项记入各自任务卡进度行）；延后：T48 macOS 安装器（需 Apple 签名） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠）已由 T174 / T175 / T176 落地，不在本批次 |
+| P11（已建卡） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T192 发布 v0.16.0 | T188–T191 按任务卡验收后由 T192 一次发版（MINOR）；执行顺序 T188 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -799,6 +800,78 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-05 本地门禁 gofmt-check / `go vet ./...` / staticcheck 清零 / govulncheck 0 / scheduler 93.6% / relay 85.8% / `go test -p 1 ./...` 115s 全过 / `make build` / `make build-all` / web lint / prettier / `npm test`（node 单测 11 文件 + vitest 40 文件 166 用例）/ `node --test scripts/*.test.mjs` 11 例 / actionlint；`web/dist` 重建后内容无变化（无前端改动）。待执行：提交 → 推送 main → CI → tag → Release
   - 2026-12-05 执行 以 `0d32ecb` 推送 main，CI `47464070429` 全绿（Quality 6m29s、Security 35s）；本地 release-gate 通过后打 tag `v0.15.1` → `0d32ecb`；Release `47464813315` 全绿（gate-ci 复用 CI 跳过 quality → create-release → release / windows-installer 并行 → verify-release 2m25s；`--provenance` 发布，provenance 入 sigstore transparency log）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.15.1，2026-12-05T02:00:16Z）：Windows setup 10,858,140 B（SHA256 `5E1927F5017458A8B63EEFBB8067D73A315F80B16FA2C4E9486350B5B0D3E499`）、Linux tar.gz 11,989,323 B（SHA256 `D5E8A3A22C5AEA6162AB58F3A34413CEC1902CECE80E60BC635B89AA4A1D1ED7`），下载重算一致；无裸二进制、无 DMG
   - 2026-12-05 验证 npm 五包 `@heguoliang/evergate` / `-win32-x64` / `-linux-amd64` / `-darwin-arm64` / `-updates` 均 `0.15.1` 存在且 `latest=0.15.1`（verify-release 对 `evergate-updates` 报 120s 内元数据未落盘的警告，数分钟后查询已就位，主包 / updates / win32 在 npmmirror 亦可拉取），主包带 provenance attestation。发版检查清单第 4 节「真实升级一次 / 全新安装一次」仍需用户在 8787 环境执行，本会话未做。状态 → done
+
+#### T188: 客户端请求语料与协议契约自动化——把 T163 人工审计固化为 CI 回归（P1，用户决策，v0.16.0）
+
+- 目标：把「客户端真实请求 × 四协议」兼容性从人工审计（T163，12 项）与单点 fixture（T159 Codex 0.173）升级为可持续回归资产：脱敏真实客户端请求语料入库、透传不变性与桥接契约断言进 CI、客户端兼容矩阵文档——降低长尾客户端补丁（RISK #11）的回归风险
+- 验收标准：
+  1. 语料：`internal/relay/testdata/clients/` 按客户端归档脱敏请求——Codex 0.173 Responses 复用现有 fixture 迁入；Claude Code Messages、OpenCode Chat、Gemini 原生各 ≥1 份（真实抓取优先，不可得时用合成并在 README 标注「合成」）；目录内 `README.md` 写明每份来源、抓取方式、脱敏规则、许可证；禁止含任何 key / 会话原文 / 个人路径
+  2. 透传不变性：C→C / R→R / M→M / G→G 对语料请求只改写鉴权、base_url 与模型映射，上游收到的请求体与语料逐字段相等（未知字段保留、不静默丢弃）；表驱动断言，每协议 ≥1 条语料 + ≥1 条含未知顶层 / 嵌套字段的合成用例
+  3. 桥接契约：R→CC 对语料请求的转换结果必须符合 T159 / T161 / T164 已固化规则（developer→system、namespace 扁平化、tool 消息配对、不可桥接字段带路径 400），每条规则标注对应用例编号；复用 `t164_contract_test.go` 的环境构造，不另写一套
+  4. 响应信封：合成 Responses 对象、Anthropic / Gemini usage 形态对照官方 schema 快照校验——快照入库 `internal/relay/testdata/schemas/` 并附来源 URL、版本 / 日期、许可证；无法入库的协议改为从官方文档派生的字段矩阵并注明日期；只用标准库 `encoding/json`，不引入校验依赖
+  5. 文档：新增 `docs/agents/客户端兼容矩阵.md`，列出客户端 × 已验证版本 × 协议 × 已验证能力（流式 / 工具 / 多模态 / usage）× 证据（任务卡 / issue / 语料文件）；`docs/agents/README.md` 索引加链接
+  6. CI：语料与契约用例随 `go test ./internal/relay/...` 运行、不访问网络；relay 语句覆盖率不低于 81%（报告口径保持「语句覆盖率」）
+- 边界：不新增协议能力、不改变转发行为（纯测试与文档）；语料只增不改历史语义；矩阵只登记有证据的客户端，不为未验证客户端写「兼容」；README 不在本卡改动（无用法变化）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户决策 A/B/C/E go（内部路线图；主画像个人开发者）；执行顺序 T188 → T189 → T190，T191 可并行
+
+#### T189: 令牌页按客户端复制完整配置 + 「验证此令牌」（P1，用户决策，v0.16.0）
+
+- 目标：把首次接入从「贴通用 env 片段再自己拼配置」缩短为「选客户端 → 复制完整配置 → 点一下验证」：令牌创建成功弹窗提供客户端选择器（OpenAI SDK Python / Node、Codex、Claude Code、Cursor、Cline、OpenCode、curl），每种输出可直接使用的完整配置；同一弹窗提供「验证此令牌」，用真实下游路径打一次最小请求并回显结果
+- 验收标准：
+  1. 片段生成收敛到 `web/src/lib/clipboard.ts`（替换现有通用 `clientEnvSnippet`），每种客户端的配置字段、base_url、`wire_api`、模型占位与 README「接入客户端」一致；单测覆盖每个客户端输出与 `server.base_path` 场景；仓库内不出现第二份片段文案副本
+  2. 客户端选择器位于令牌创建成功弹窗，切换客户端即切换片段，复制复用现有 `CopyButton`；明文令牌只存在于该弹窗内存，不写持久化存储、不进日志、不进 URL
+  3. 「验证此令牌」按所选客户端的协议走真实下游入口（OpenAI SDK / Cursor / Cline / OpenCode / curl → `/v1/chat/completions`；Codex → `/v1/responses`；Claude Code → `/v1/messages`）：先用该令牌请求对应协议的模型目录取一个允许模型，再发最小非流式请求；回显状态码、耗时、命中模型、usage、错误码文案（复用 T174 映射）；不签发管理员会话、不绕过令牌治理
+  4. 验证请求在请求日志中 `source=token_verify`（与 api / playground 区分）；用量与额度按真实 usage 正常计入，不豁免、不猜测
+  5. 验证失败给出可操作提示（401 → 检查 base_path 与令牌；`messages_native_required` / `gemini_native_required` → 当前客户端协议无原生渠道，建议改用 Chat 客户端或添加对应协议渠道；503 → 渠道耗尽，去渠道页「测试全部」），复用现有错误码映射、不新增错误码
+  6. 已存在令牌不提供验证入口（无明文）；令牌列表行的「复制配置」只提供 `<令牌>` 占位版本
+  7. zh-CN / en 键集一致；`npm run lint` / `npm test` / `npm run build` 通过；`make build-web` 后 `web/dist` 入库
+- 边界：不新增管理 API、不新增令牌字段、不改转发逻辑；README 接入片段不重写（本卡只保证片段与 README 同义，README 在 T192 按需微调）；JetBrains AI Assistant 不提供片段（README 未收录其配置，以官方文档为准）；不做 Gemini 原生客户端验证（无主流客户端，保留 curl 三协议示例）；不处理跨域（管理台与 `/v1` 同源）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户决策 A/B/C/E go；依赖 T188 先行以降低前端与协议边界改动的回归风险
+
+#### T190: 概览「故障切换」事实条——切换次数、切换成功率与上游错误分布（P1，用户决策，v0.16.0）
+
+- 目标：让个人开发者在概览一眼看到「网关今天帮我挡了多少故障、挡成了没有」：基于 `request_logs.retry_trace` 聚合切换次数、切换成功率与上游错误类型分布，可下钻到对应日志
+- 验收标准：
+  1. 口径（写进 FAQ）：「发生过切换」= `retry_trace` 长度 > 1，或任一 attempt 的 channel_id / key_id / model 与首次不同；「切换成功」= 发生过切换且最终 `status_code` 2xx/3xx；「切换成功率」= 切换成功 / 发生过切换；无切换请求时显示「—」而非 100%；模型降级（attempt `reason` 非空）单独计数
+  2. 聚合范围与概览现有口径一致（用户本地「今天」，tz_offset 分桶，与 T175 下钻同口径）；从 `request_logs` 聚合，不新增表、不改 `usage_daily`；结果挂在现有 `/admin/api/logs/stats` 信封下，`httpx` 信封、不回显任何 key
+  3. 概览新增「故障切换」区块：切换次数、切换成功率、模型降级次数、上游错误类型 Top 5（按 attempt `error_type` 计数，含 `model_breaker_open` 等过程标记）；数字可点击下钻到请求日志并按「发生过切换」筛选——日志接口新增 `switched=1` 参数并接入现有日志 URL 状态
+  4. 性能：当日 1 万条日志聚合 P95 < 200ms（本机 SQLite）；限制扫描范围为当日，必要时加表达式索引（AutoMigrate），不得全表扫描历史
+  5. 测试：后端表驱动用例覆盖「无切换 / 切换成功 / 切换失败 / 仅模型降级 / 仅 key 切换 / 仅渠道切换」；前端用例覆盖空态与下钻；`go test`、`npm run lint` / `npm test` / `npm run build`、`make build` 通过
+- 边界：不做渠道级 / 供应商级健康评分；不做历史趋势（只用今天）；不新增时序表；不估算金额；不改变日志写入格式与 retry_trace 结构
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户决策 A/B/C/E go
+
+#### T191: macOS 零签名分发路径可行性验证——只出结论不出安装器（P1，用户决策）
+
+- 目标：在不购买 Apple Developer Program 的前提下，回答「Mac 个人开发者能否以可接受的方式运行带菜单栏的 EverGate」：对比 Homebrew 自建 tap（formula 安装裸二进制）与 curl 下载 tar.gz 两种路径的 Gatekeeper 行为、菜单栏模式与自更新策略，形成结论供 T48 重启条件与 README 安装表使用
+- 验收标准：
+  1. 调研文档 `docs/research/2026-12-05-macOS-零签名分发可行性.md`（状态 `open`，实测后改 `concluded`）：选项矩阵（Homebrew formula / curl tar.gz / 浏览器下载 .app / 现状 npm），每项列 Gatekeeper 预期行为与依据（Apple 官方文档、Homebrew 官方说明的链接与摘录日期）、菜单栏（`LSUIElement`）可行性、自更新策略（brew 安装的应用内更新应拒绝并提示 `brew upgrade`，复用 npm 安装拒绝逻辑）、数据目录与单实例是否与现有 `.app` 路径一致
+  2. 验证脚本 `scripts/verify-macos-unsigned.sh`：在 macOS 上对未签名产物执行——检查 quarantine 属性 → 直接启动 → 菜单栏出现 → `/healthz` 200 → 单实例互斥 → 优雅退出；输出每步 PASS / FAIL 与系统版本，不需要用户手工判断；formula 以本地文件 + 本地产物验证，不建 tap
+  3. 未签名 macOS arm64 产物获取方式写明：用户 Mac 上 `make build-all`，或 CI `ENABLE_MACOS_CI=true` 的 macOS job 产出 artifact（是否开启由用户按托管 macOS 分钟额度决定）；产物不发布到 Release
+  4. 实测结论回写（T48 进度行、README 安装表 macOS 行、调研文档状态）为关卡后的进度行事项：用户在 Mac 运行脚本并回传输出后更新，复查日期 2026-12-12；结论未回传前 README 保持现状
+- 边界：不购买证书、不签名、不公证；不新建 Homebrew tap 仓库（可行性验证即可，建 tap 另建卡）；不修改安装器 / 自更新 / 桌面代码（只交付脚本与文档）；Intel Mac 不在范围
+- 阻塞项：实测需 macOS 真机（当前环境为 Windows）；类型：外部；重启条件：用户在 Mac 上运行验证脚本并回传输出；复查日期：2026-12-12
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户决策 A/B/C/E go；调研与脚本可先于实测交付
+
+#### T192: 发布 v0.16.0（P1，T188–T191 + Windows 签名文档替代，MINOR）
+
+- 目标：发布 v0.16.0，交付 T188 契约自动化与客户端兼容矩阵、T189 令牌接入闭环、T190 故障切换事实条、T191 macOS 验证脚本与调研文档；同时合入「Windows 安装器未签名」的文档替代（不购买证书）
+- 验收标准：CHANGELOG `## v0.16.0` 与 tag 对应；openapi 0.16.0（`/admin/api/logs/stats` 新增字段与日志 `switched` 参数同步进契约）；README 安装表按 T191 结论更新（无结论则保持现状）；FAQ 新增「故障切换口径」与「SmartScreen 逐图操作」；本地门禁全过（gofmt-check / `go vet ./...` / staticcheck / govulncheck / `go test -p 1 ./...` / `make build` / `make build-all` / web lint · test · build / `make audit-web`）；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.16.0`；RISK 复查日期更新
+- 边界：不含 T48（Apple 签名）；不购买 Windows 代码签名；T191 实测结论若未回传，README macOS 行保持现状并在 CHANGELOG 如实说明；发版清单第 4 节「真实升级 / 全新安装」由用户在 8787 执行
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户决策 A/B/C/E go；T188–T191 全部 done 后执行
 
 ### 受阻 / 延后
 
