@@ -39,7 +39,7 @@
 | P8（已完成） | 2026-12-01 v0.8.0 发版后产品调整：T143 设置页升级后渲染崩溃修复、T141 供应商预设去重 + Kimi 国际站 + Command Code GOAT（含 `messages_path`）、T142 渠道计费模式（订阅套餐不记金额只记用量）、T144 UI 测试并行 flaky 根治（10/10）；T145 gitleaks PR 扫描 token 修复、T146 远程分支清理与 dependabot 大版本压制；T147 发布 v0.9.0；T148 智谱 Coding 警告移除 + 预设价格目录下线 + 跨协议图片桥接；T149 发布 v0.10.0；T147v / T149v 真实升级复验（v0.8.0 → v0.9.0 → v0.10.0）用户确认通过——全部 done | 按任务卡验收；done 卡归档至 `docs/archive/P8.md` |
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
 | P10（已完成，1 卡延后） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0）；T173 npm Trusted Publishing（OIDC）+ T174–T176（日志错误码文案、用量页 URL 状态与概览下钻、卸载前备份）+ T177 / T178 审计及其修复 T179–T182 随 T183 发布 v0.15.0（2026-12-05，首次 OIDC 发版，五包 Trusted Publisher 均 Valid）；T184 别名弹窗关闭修复 + T185 CI bcrypt 提速 + T186 审计 P3 收口随 T187 发布 v0.15.1（2026-12-05，PATCH）。T176v / T74v / T49v / T52v 复验卡已按用户规范取消（2026-12-05，待复验项记入各自任务卡进度行）；延后：T48 macOS 安装器（需 Apple 签名） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠）已由 T174 / T175 / T176 落地，不在本批次 |
-| P11（已建卡） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T192 发布 v0.16.0 | T188–T191 按任务卡验收后由 T192 一次发版（MINOR）；执行顺序 T188 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
+| P11（已建卡） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T193 合成 Response 缺省字段契约修复（T188 矩阵发现）；T192 发布 v0.16.0 | T188–T191、T193 按任务卡验收后由 T192 一次发版（MINOR）；执行顺序 T188 → T193 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -879,6 +879,21 @@ P0 功能完成定义（1–10 全部通过）：
 - 状态：planned
 - 进度：
   - 2026-12-05 建卡 用户决策 A/B/C/E go；T188–T191 全部 done 后执行
+
+#### T193: 合成 Response 缺省字段契约修复——metadata {} / tool_choice auto / parallel_tool_calls true（P1，T188 发现，v0.16.0）
+
+- 目标：修复 T188 官方字段矩阵对照出的 3 处偏差——R→CC 回退合成的 Response 在请求省略字段时回显 `metadata: []`（官方 object；Go SDK `Response.Metadata` 为 `map[string]string`，数组可能直接 unmarshal 失败）、`tool_choice: null`（官方缺省 `auto`）、`parallel_tool_calls: null`（官方缺省 `true`）；修复后删除矩阵 `known_deviations` 登记，矩阵恢复严格断言
+- 验收标准：
+  1. `responsesEnvelope`（非流式 `responses.go` 与流式 `responses_stream.go` 共用）：请求未带或显式 `null` 的 `metadata` 回 `{}`、`tool_choice` 回 `"auto"`、`parallel_tool_calls` 回 `true`；请求带了则原样回显（对象 / 字符串或对象 / 布尔）
+  2. `rawOrDefault` 只对 `tools` 回 `[]`（官方数组缺省），metadata 不再复用数组缺省
+  3. 新增 `t193_envelope_defaults_test.go`：最小请求、显式 null、带值请求三种形态分别断言三字段；`metadata` 能被 `json.Unmarshal` 进 `map[string]string`；流式与非流式各覆盖一次
+  4. 删除 `testdata/schemas/openai_responses_envelope.json` 的 `known_deviations` 三条与 `docs/agents/客户端兼容矩阵.md`「已知偏差」节；`TestT188_SynthesizedResponsesEnvelopeMatchesOpenAIMatrix` 在无登记的情况下全过
+  5. 回归：t164 ①、t159、t165 全过；relay 语句覆盖 ≥81%；`gofmt` / `go vet` / `staticcheck` 清零
+- 边界：只改合成回显的缺省值，不改 Chat 侧 `tool_choice` 映射与 `parallel_tool_calls` 转发语义；不改 `responsesToChat`；不改其它字段
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-05 建卡 用户指令「修复并继续」：T188 矩阵发现 → 修复卡；执行顺序 T188 → T193 → T189 → T190 → T191 → T192
 
 ### 受阻 / 延后
 
