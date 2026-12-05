@@ -1,0 +1,81 @@
+{
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "You are a coding assistant embedded in a CLI tool. Prefer short, precise answers."
+      }
+    ],
+    "role": "user"
+  },
+  "contents": [
+    {
+      "role": "user",
+      "parts": [
+        {
+          "text": "Explain how EverGate keeps SSE streams alive through proxies."
+        }
+      ]
+    },
+    {
+      "role": "model",
+      "parts": [
+        {
+          "text": "Sure. EverGate forwards upstream chunks as they arrive and never buffers a whole response."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "parts": [
+        {
+          "text": "Keep it under three sentences and mention the heartbeat."
+        }
+      ]
+    }
+  ],
+  "generationConfig": {
+    "temperature": 0.2,
+    "maxOutputTokens": 1024,
+    "topP": 0.95,
+    "thinkingConfig": {
+      "thinkingBudget": 2048
+    }
+  },
+  "safetySettings": [
+    {
+      "category": "HARM_CATEGORY_HARASSMENT",
+      "threshold": "BLOCK_ONLY_HIGH"
+    },
+    {
+      "category": "HARM_CATEGORY_HATE_SPEECH",
+      "threshold": "BLOCK_ONLY_HIGH"
+    }
+  ],
+  "tools": [
+    {
+      "functionDeclarations": [
+        {
+          "name": "read_file",
+          "description": "Read a file from the workspace",
+          "parameters": {
+            "type": "OBJECT",
+            "properties": {
+              "path": {
+                "type": "STRING",
+                "description": "Workspace-relative file path"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "toolConfig": {
+    "functionCallingConfig": {
+      "mode": "AUTO"
+    }
+  }
+}

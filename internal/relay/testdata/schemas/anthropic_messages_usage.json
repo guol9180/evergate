@@ -1,0 +1,45 @@
+{
+  "schema": "anthropic.messages.usage",
+  "source_url": "https://github.com/anthropics/anthropic-sdk-python/blob/main/src/anthropic/types/usage.py",
+  "source_version": "main @ 2026-12-05",
+  "retrieved": "2026-12-05",
+  "license": "MIT (anthropic-sdk-python)",
+  "fields": [
+    { "path": "input_tokens", "type": "integer", "required": true, "handled": "parsed" },
+    { "path": "output_tokens", "type": "integer", "required": true, "handled": "parsed" },
+    { "path": "cache_creation_input_tokens", "type": "integer", "handled": "parsed" },
+    { "path": "cache_read_input_tokens", "type": "integer", "handled": "parsed" },
+    { "path": "cache_creation", "type": "object", "handled": "ignored", "reason": "缓存写按 TTL 拆分；总量以 cache_creation_input_tokens 为准，拆分不改变 Token 口径" },
+    { "path": "cache_creation.ephemeral_1h_input_tokens", "type": "integer", "handled": "ignored", "reason": "同 cache_creation" },
+    { "path": "cache_creation.ephemeral_5m_input_tokens", "type": "integer", "handled": "ignored", "reason": "同 cache_creation" },
+    { "path": "output_tokens_details", "type": "object", "handled": "ignored", "reason": "SDK 注释：output_tokens 仍是含 reasoning 的计费总量，此处为只读拆分；网关不另计 Anthropic reasoning" },
+    { "path": "server_tool_use", "type": "object", "handled": "ignored", "reason": "服务端工具请求次数，不是 Token" },
+    { "path": "service_tier", "type": "string", "handled": "ignored", "reason": "服务层级，不是 Token" },
+    { "path": "speed", "type": "string", "handled": "ignored", "reason": "推理速度模式，不是 Token" },
+    { "path": "inference_geo", "type": "string", "handled": "ignored", "reason": "推理地理区域，不是 Token" }
+  ],
+  "samples": [
+    {
+      "name": "prompt_caching_write",
+      "source": "Anthropic Prompt caching 文档示例：首次写缓存 usage = input 2095 / cache_creation 2051 / cache_read 0 / output 503",
+      "document": {
+        "input_tokens": 2095,
+        "cache_creation_input_tokens": 2051,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 503
+      },
+      "expect": { "Prompt": 4146, "CacheRead": 0, "CacheWrite": 2051, "Completion": 503, "Total": 4649, "Reasoning": 0 }
+    },
+    {
+      "name": "cache_read_shape_constructed",
+      "source": "形态构造（数值为示例）：input_tokens 不含缓存读，cache_read 单独给出",
+      "document": {
+        "input_tokens": 3,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 2032,
+        "output_tokens": 210
+      },
+      "expect": { "Prompt": 2035, "CacheRead": 2032, "CacheWrite": 0, "Completion": 210, "Total": 2245, "Reasoning": 0 }
+    }
+  ]
+}

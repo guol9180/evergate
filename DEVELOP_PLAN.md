@@ -813,10 +813,16 @@ P0 功能完成定义（1–10 全部通过）：
   6. CI：语料与契约用例随 `go test ./internal/relay/...` 运行、不访问网络；relay 语句覆盖率不低于 81%（报告口径保持「语句覆盖率」）
 - 边界：不新增协议能力、不改变转发行为（纯测试与文档）；语料只增不改历史语义；矩阵只登记有证据的客户端，不为未验证客户端写「兼容」；README 不在本卡改动（无用法变化）
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户决策 A/B/C/E go（内部路线图；主画像个人开发者）；执行顺序 T188 → T189 → T190，T191 可并行
   - 2026-12-05 执行 用户确认卡面，T188 开始；实现方案：语料迁入 	estdata/clients/（Codex fixture git mv），透传不变性 / 未知字段保留用例按四协议表驱动，信封与 usage 以「官方字段矩阵 + 样本」校验（OpenAI 规范为 YAML 且需 JSON Schema 校验器、Anthropic 无机器可读 schema、Gemini discovery 文档许可证不明——三者均不走快照入库，理由写进 	estdata/schemas/README.md），兼容矩阵只登记有证据的客户端
+  - 2026-12-05 执行 语料：`git mv` Codex 0.173 fixture → `testdata/clients/codex_0173_responses_request.json`（t159 路径同步）；新增合成语料 Claude Code Messages / OpenCode Chat / Gemini generateContent 与 `clients/README.md`（来源、脱敏、抓取流程、许可证）
+  - 2026-12-05 执行 字段矩阵：`testdata/schemas/` 三份矩阵 + README——OpenAI `openapi.yaml` 2.3.0（MIT）沿 `Response` allOf 取 14 个必填字段 + `ResponseUsage` 5 个必填字段；Anthropic `types/usage.py`（MIT）12 个字段逐一登记 parsed / ignored；Gemini `go-genai` `GenerateContentResponseUsageMetadata`（Apache-2.0）12 个 camelCase + 6 个 proto 原名字段（discovery 端点本网络不可达，已记录）；`t188_schema_matrix_test.go` 通用校验器（路径解析、integer⊂number、known_deviations 联合）
+  - 2026-12-05 验证 `TestT188_ClientCorpusPassthroughInvariance` 8 个子用例全过：C→C / R→R / M→M / G→G 原文 + 注入未知顶层 / 嵌套字段，上游收到的请求体与语料逐字段相等（Gemini 按字节相等、路径模型改写）；Chat 流式只多出官方 `stream_options.include_usage`；每例上游恰好 1 次命中
+  - 2026-12-05 发现 合成 Response 对官方矩阵 3 处偏差（仅请求省略该字段时）：`metadata` 回 `[]`（官方 object）、`tool_choice` 回 `null`（官方缺省 auto）、`parallel_tool_calls` 回 `null`（官方缺省 true）——`rawOrDefault` 对 tools / metadata 统一回 `[]`，echo 指针为空即 null。按卡面边界不改转发行为，登记进矩阵 `known_deviations` 与 `docs/agents/客户端兼容矩阵.md`；**建议建修复卡（契约修复，随 v0.16.0）：metadata 缺省 `{}`、tool_choice 缺省 `auto`、parallel_tool_calls 缺省 `true`，修复后删除登记**
+  - 2026-12-05 执行 `docs/agents/客户端兼容矩阵.md`：下游 8 客户端 × 版本 / 协议 / 流式 / 工具 / 多模态 / usage / 证据（Cursor / Cline 标「未验证」，JetBrains 注明无真实复现）、上游渠道约束、R→CC 规则→用例映射、已知偏差、新增客户端验证流程；`docs/agents/README.md` 加索引
+  - 2026-12-05 验证 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make coverage-relay` 全过（relay 语句覆盖 85.8%，门槛 81%）、`go test -p 1 ./...` 30 包全过、`make build` 通过；无生产代码改动。状态 → done
 
 #### T189: 令牌页按客户端复制完整配置 + 「验证此令牌」（P1，用户决策，v0.16.0）
 

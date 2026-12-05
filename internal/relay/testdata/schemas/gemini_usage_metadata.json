@@ -1,0 +1,64 @@
+{
+  "schema": "gemini.generate_content.usage_metadata",
+  "source_url": "https://github.com/googleapis/go-genai/blob/main/types.go",
+  "source_path": "type GenerateContentResponseUsageMetadata struct",
+  "source_version": "main @ 2026-12-05",
+  "retrieved": "2026-12-05",
+  "license": "Apache-2.0 (go-genai)",
+  "fields": [
+    { "path": "promptTokenCount", "type": "integer", "handled": "parsed" },
+    { "path": "candidatesTokenCount", "type": "integer", "handled": "parsed" },
+    { "path": "thoughtsTokenCount", "type": "integer", "handled": "parsed" },
+    { "path": "toolUsePromptTokenCount", "type": "integer", "handled": "parsed" },
+    { "path": "totalTokenCount", "type": "integer", "handled": "parsed" },
+    { "path": "cachedContentTokenCount", "type": "integer", "handled": "parsed" },
+    { "path": "prompt_token_count", "type": "integer", "handled": "parsed", "reason": "proto3 JSON 映射接受字段原名（snake_case），网关两种形态都解析" },
+    { "path": "candidates_token_count", "type": "integer", "handled": "parsed", "reason": "同 prompt_token_count" },
+    { "path": "thoughts_token_count", "type": "integer", "handled": "parsed", "reason": "同 prompt_token_count" },
+    { "path": "tool_use_prompt_token_count", "type": "integer", "handled": "parsed", "reason": "同 prompt_token_count" },
+    { "path": "total_token_count", "type": "integer", "handled": "parsed", "reason": "同 prompt_token_count" },
+    { "path": "cached_content_token_count", "type": "integer", "handled": "parsed", "reason": "同 prompt_token_count" },
+    { "path": "promptTokensDetails", "type": "array", "handled": "ignored", "reason": "按模态拆分的输入 Token 明细；总量以 promptTokenCount 为准" },
+    { "path": "candidatesTokensDetails", "type": "array", "handled": "ignored", "reason": "按模态拆分的输出 Token 明细；总量以 candidatesTokenCount 为准" },
+    { "path": "cacheTokensDetails", "type": "array", "handled": "ignored", "reason": "按模态拆分的缓存 Token 明细；总量以 cachedContentTokenCount 为准" },
+    { "path": "toolUsePromptTokensDetails", "type": "array", "handled": "ignored", "reason": "按模态拆分的工具结果 Token 明细；总量以 toolUsePromptTokenCount 为准" },
+    { "path": "trafficType", "type": "string", "handled": "ignored", "reason": "流量类型，不是 Token" },
+    { "path": "serviceTier", "type": "string", "handled": "ignored", "reason": "服务层级，不是 Token" }
+  ],
+  "samples": [
+    {
+      "name": "tool_use_and_thoughts",
+      "source": "go-genai 注释：totalTokenCount = prompt + candidates + tool_use_prompt + thoughts",
+      "document": {
+        "promptTokenCount": 10,
+        "toolUsePromptTokenCount": 2,
+        "candidatesTokenCount": 4,
+        "thoughtsTokenCount": 3,
+        "totalTokenCount": 19
+      },
+      "expect": { "Prompt": 12, "CacheRead": 0, "CacheWrite": 0, "Completion": 7, "Total": 19, "Reasoning": 0 }
+    },
+    {
+      "name": "cached_content_is_subset_of_prompt",
+      "source": "go-genai 注释：设置 cached_content 时 promptTokenCount 仍是含缓存的总有效输入",
+      "document": {
+        "promptTokenCount": 12,
+        "cachedContentTokenCount": 5,
+        "candidatesTokenCount": 4,
+        "totalTokenCount": 16
+      },
+      "expect": { "Prompt": 12, "CacheRead": 5, "CacheWrite": 0, "Completion": 4, "Total": 16, "Reasoning": 0 }
+    },
+    {
+      "name": "snake_case_wire_form",
+      "source": "proto3 JSON 映射同时接受字段原名（snake_case）；网关两种形态都解析",
+      "document": {
+        "prompt_token_count": 7,
+        "candidates_token_count": 2,
+        "thoughts_token_count": 1,
+        "total_token_count": 10
+      },
+      "expect": { "Prompt": 7, "CacheRead": 0, "CacheWrite": 0, "Completion": 3, "Total": 10, "Reasoning": 0 }
+    }
+  ]
+}

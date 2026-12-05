@@ -10,7 +10,7 @@ import (
 // loadCodexFixture 读取脱敏后的真实 Codex 0.173.0 请求（隔离 CODEX_HOME + 本地捕获服务抓取）。
 func loadCodexFixture(t *testing.T) []byte {
 	t.Helper()
-	body, err := os.ReadFile("testdata/codex_0173_exec_request.json")
+	body, err := os.ReadFile("testdata/clients/codex_0173_responses_request.json")
 	if err != nil {
 		t.Fatalf("read codex fixture: %v", err)
 	}

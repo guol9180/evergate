@@ -1,0 +1,51 @@
+{
+  "schema": "openai.responses.envelope",
+  "source_url": "https://github.com/openai/openai-openapi/blob/manual_spec/openapi.yaml",
+  "source_path": "components.schemas.Response = allOf(ModelResponseProperties, ResponseProperties); components.schemas.ResponseUsage",
+  "source_version": "2.3.0",
+  "retrieved": "2026-12-05",
+  "license": "MIT (openai-openapi)",
+  "fields": [
+    { "path": "id", "type": "string", "required": true, "handled": "emitted" },
+    { "path": "object", "type": "string", "const": "response", "required": true, "handled": "emitted" },
+    { "path": "created_at", "type": "number", "required": true, "handled": "emitted" },
+    { "path": "error", "type": "object|null", "required": true, "handled": "emitted" },
+    { "path": "incomplete_details", "type": "object|null", "required": true, "handled": "emitted" },
+    { "path": "instructions", "type": "string|null", "required": true, "handled": "emitted" },
+    { "path": "model", "type": "string", "required": true, "handled": "emitted" },
+    { "path": "tools", "type": "array", "required": true, "handled": "emitted" },
+    { "path": "output", "type": "array", "required": true, "handled": "emitted" },
+    { "path": "parallel_tool_calls", "type": "boolean", "required": true, "handled": "emitted" },
+    { "path": "metadata", "type": "object", "required": true, "handled": "emitted" },
+    { "path": "tool_choice", "type": "string|object", "required": true, "handled": "emitted" },
+    { "path": "temperature", "type": "number|null", "required": true, "handled": "emitted" },
+    { "path": "top_p", "type": "number|null", "required": true, "handled": "emitted" },
+    { "path": "usage.input_tokens", "type": "integer", "required": true, "handled": "emitted" },
+    { "path": "usage.input_tokens_details", "type": "object", "required": true, "handled": "emitted" },
+    { "path": "usage.input_tokens_details.cached_tokens", "type": "integer", "required": true, "handled": "emitted" },
+    { "path": "usage.output_tokens", "type": "integer", "required": true, "handled": "emitted" },
+    { "path": "usage.output_tokens_details", "type": "object", "required": true, "handled": "emitted" },
+    { "path": "usage.output_tokens_details.reasoning_tokens", "type": "integer", "required": true, "handled": "emitted" },
+    { "path": "usage.total_tokens", "type": "integer", "required": true, "handled": "emitted" }
+  ],
+  "known_deviations": [
+    { "path": "metadata", "actual": "array", "official": "object", "tracked_by": "T188 进度行「已知偏差」——修复卡待用户确认；请求未带 metadata 时 rawOrDefault 回 [] 而非 {}" },
+    { "path": "tool_choice", "actual": "null", "official": "string|object", "tracked_by": "T188 进度行「已知偏差」——修复卡待用户确认；请求未带 tool_choice 时回显 null 而非官方缺省 auto" },
+    { "path": "parallel_tool_calls", "actual": "null", "official": "boolean", "tracked_by": "T188 进度行「已知偏差」——修复卡待用户确认；请求未带 parallel_tool_calls 时回显 null 而非官方缺省 true" }
+  ],
+  "sample_path_prefix": "usage.",
+  "samples": [
+    {
+      "name": "response_usage_with_cached_and_reasoning",
+      "source": "openai-openapi 2.3.0 ResponseUsage 字段形态：input / output / total + cached / reasoning 明细",
+      "document": {
+        "input_tokens": 11,
+        "output_tokens": 7,
+        "total_tokens": 18,
+        "input_tokens_details": { "cached_tokens": 3 },
+        "output_tokens_details": { "reasoning_tokens": 4 }
+      },
+      "expect": { "Prompt": 11, "CacheRead": 3, "CacheWrite": 0, "Completion": 7, "Total": 18, "Reasoning": 4 }
+    }
+  ]
+}
