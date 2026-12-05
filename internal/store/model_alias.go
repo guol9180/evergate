@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -54,6 +55,8 @@ func MigrateModelAliases(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		for _, name := range names {
 			if err := validateAliasName(name); err != nil {
+				slog.Warn("model alias migration skipped invalid mapping name",
+					slog.String("name", name), slog.String("reason", err.Error()))
 				continue
 			}
 			alias := ModelAlias{Name: name, Enabled: true, CreatedAt: now, UpdatedAt: now}

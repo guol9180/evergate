@@ -1,7 +1,10 @@
 package store
 
 import (
+	"bytes"
+	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -72,6 +75,38 @@ func TestMigrateModelAliasesFromChannelMappings(t *testing.T) {
 	}
 	if got, _ := GetSchemaMeta(db, aliasMigratedKey); got == "" {
 		t.Fatal("应写入 alias_migrated 标记")
+	}
+}
+
+// 非法别名名（含冒号 / 空白）跳过时必须留日志，否则用户不知道某条映射为什么没变成别名。
+func TestMigrateModelAliasesSkipsInvalidNameWithLog(t *testing.T) {
+	db := newTestDB(t)
+	// newTestDB 已对空库跑过迁移并写入标记；清掉标记以验证升级路径。
+	if err := db.Where("key = ?", aliasMigratedKey).Delete(&SchemaMeta{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	ch := Channel{Name: "a", Type: "openai-compatible", BaseURL: "https://a.example.com",
+		Models: []string{"bad:name", "good"}, ModelMapping: map[string]string{"bad:name": "vendor/x", "good": "vendor/good"}}
+	if err := db.Create(&ch).Error; err != nil {
+		t.Fatalf("create channel: %v", err)
+	}
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	if err := MigrateModelAliases(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	var names []string
+	if err := db.Model(&ModelAlias{}).Order("name asc").Pluck("name", &names).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 1 || names[0] != "good" {
+		t.Fatalf("aliases = %v；非法名应跳过且不影响其它映射", names)
+	}
+	if out := buf.String(); !strings.Contains(out, "bad:name") {
+		t.Fatalf("跳过非法别名名应记日志，实际输出: %q", out)
 	}
 }
 

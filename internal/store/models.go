@@ -159,7 +159,7 @@ type RequestLog struct {
 	KeyID            int64          `json:"key_id"`
 	OriginalModel    string         `gorm:"size:100" json:"original_model,omitempty"`
 	Model            string         `gorm:"size:100;index" json:"model"`
-	UpstreamModel    string         `gorm:"size:100" json:"upstream_model"`
+	UpstreamModel    string         `gorm:"size:200" json:"upstream_model"`
 	Stream           bool           `json:"stream"`
 	StatusCode       int            `gorm:"index" json:"status_code"`
 	ErrorType        string         `gorm:"size:32" json:"error_type"`
@@ -222,7 +222,7 @@ type ModelAliasBinding struct {
 	ID            int64     `gorm:"primaryKey;autoIncrement" json:"id"`
 	AliasID       int64     `gorm:"not null;uniqueIndex:idx_model_alias_binding_uq" json:"alias_id"`
 	ChannelID     int64     `gorm:"not null;uniqueIndex:idx_model_alias_binding_uq" json:"channel_id"`
-	UpstreamModel string    `gorm:"size:100;not null;uniqueIndex:idx_model_alias_binding_uq" json:"upstream_model"`
+	UpstreamModel string    `gorm:"size:200;not null;uniqueIndex:idx_model_alias_binding_uq" json:"upstream_model"`
 	Priority      int       `gorm:"not null;default:0" json:"priority"`
 	Weight        int       `gorm:"not null;default:1" json:"weight"`
 	CreatedAt     time.Time `json:"created_at"`
