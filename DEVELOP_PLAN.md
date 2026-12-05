@@ -883,6 +883,7 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-05 执行 `scripts/verify-macos-unsigned.sh`：环境 → quarantine 有无 → codesign 形态 → LSUIElement → 临时 `EVERGATE_CONFIG` 隔离启动等 `/healthz` → System Events `background only` 进程形态 → 第二实例退出且首实例存活 → SIGTERM 30 秒内退出 → 清理；逐项 PASS / FAIL / INFO，整段可回传。本机无 macOS、无 shellcheck：Git Bash `bash -n` 通过，真机首跑即语法验证
   - 2026-12-05 执行 CI `ci.yml` `macos-build` job（`ENABLE_MACOS_CI=true` 才跑）新增未签名 `evergate-darwin-arm64` 构建与 `actions/upload-artifact`（14 天，不进 Release）；actionlint 通过
   - 2026-12-05 说明 卡面边界内不改安装器 / 自更新 / 桌面代码；A 路径若可行，tap 建仓与 brew 提示另建卡。待用户在 Mac 运行脚本回传输出后回写结论（本文档 concluded、T48 进度行、README 安装表），复查日期 2026-12-12。状态 → done
+  - 2026-12-05 决策 用户确认**没有 Mac 环境**，实测无法执行：调研文档保持 `open`，README 安装表 macOS 行保持「仅 npm」；重启条件改为「拿到 Mac 真机（自有 / 借用 / 托管 macOS）后运行 `scripts/verify-macos-unsigned.sh`」，复查日期 2026-12-12 如实保留但预期顺延
 
 #### T192: 发布 v0.16.0（P1，T188–T191 + Windows 签名文档替代，MINOR）
 
@@ -896,6 +897,7 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-05 执行 T188 / T193 / T189 / T190 / T191 全部 done 后开始发版准备；发版清单第 0 节：非 done 卡仅 T48（deferred，复查 2027-01-15 未到期）；RISK 复查日期均未到期（12-15 / 01-15 / 待决策），不顺延；本机 `git status` 干净、在 `feat/p11-batch`。推送 main 与打 tag 属不可逆动作，本地准备与门禁全过后等用户确认「发版」
   - 2026-12-05 执行 发版准备：CHANGELOG 新增 `## v0.16.0`（T188 / T193 / T189 / T190 / T191 / Windows 文档替代 / openapi 0.16.0）；openapi 0.16.0 并修正 Messages 描述为仅原生直连（T189 发现的陈旧文案）；FAQ SmartScreen 补逐步操作与 `Get-FileHash` 校验；README 无需改动（T191 实测结论未回传，macOS 行保持现状；定位 / 用法未变）
   - 2026-12-05 本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0（仅模块层信息项）、scheduler 93.6% / relay 86.1%、`go test -p 1 ./...` 30 包全过（本机无 gcc，`-race` 由 CI 跑）、web lint / prettier / `tsc -b` 清零、node 单测 44 例、vitest 43 文件 176 例、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all`（四平台产物）成功、`make audit-web` 1 low（既有）、actionlint 两份 workflow 通过；`web/dist` 重建后内容无变化。待用户确认后：合入 main → 推送 → CI 全绿 → 打 tag `v0.16.0` → Release → 资产 SHA256 / 五包核对
+  - 2026-12-05 决策 用户指令「我没有 Mac 环境，直接发版」：T191 实测记入其进度行，不阻塞发版；开始合入 main
 
 #### T193: 合成 Response 缺省字段契约修复——metadata {} / tool_choice auto / parallel_tool_calls true（P1，T188 发现，v0.16.0）
 
