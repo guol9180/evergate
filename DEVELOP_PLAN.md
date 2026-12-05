@@ -40,6 +40,7 @@
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
 | P10（已完成，1 卡延后） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0）；T173 npm Trusted Publishing（OIDC）+ T174–T176（日志错误码文案、用量页 URL 状态与概览下钻、卸载前备份）+ T177 / T178 审计及其修复 T179–T182 随 T183 发布 v0.15.0（2026-12-05，首次 OIDC 发版，五包 Trusted Publisher 均 Valid）；T184 别名弹窗关闭修复 + T185 CI bcrypt 提速 + T186 审计 P3 收口随 T187 发布 v0.15.1（2026-12-05，PATCH）。T176v / T74v / T49v / T52v 复验卡已按用户规范取消（2026-12-05，待复验项记入各自任务卡进度行）；延后：T48 macOS 安装器（需 Apple 签名） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠）已由 T174 / T175 / T176 落地，不在本批次 |
 | P11（已完成） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T193 合成 Response 缺省字段契约修复（T188 矩阵发现）；T192 发布 v0.16.0 | T188 / T193 / T189 / T190 / T191 全部 done，v0.16.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.16.0、资产 SHA256 一致）；T191 实测因用户无 Mac 环境未执行，调研保持 open、重启条件为拿到真机；执行顺序 T188 → T193 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
+| P12（已建卡） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0 | T194 / T195 按任务卡验收后由 T196 一次发版（MINOR）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -921,6 +922,44 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-05 执行 `responses.go`：`rawOrDefault` 只对 tools 回 `[]`；新增 `responsesEcho.parallelToolCallsOrDefault`（缺省 true）/ `toolChoiceOrDefault`（缺省 "auto"，null 亦回缺省）/ `metadataOrDefault`（缺省 {}，null 亦回 {}），`responsesEnvelope` 三字段改走缺省方法——非流式与流式共用，一处修复两路生效；Chat 侧转换未动
   - 2026-12-05 执行 新增 `t193_envelope_defaults_test.go`：omitted / explicit_null / populated × non_stream / stream 共 6 子用例（metadata 必须 unmarshal 进 map[string]string）+ 缺省值不泄漏到 Chat 上游请求；删除矩阵 `known_deviations` 三条与兼容矩阵「已知偏差」节，T188 矩阵在无登记下全过
   - 2026-12-05 验证 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make coverage-relay` 全过（relay 语句覆盖 86.1%，门槛 81%）、`go test -p 1 ./...` 30 包全过；回归 t164 ① 流式 / 非流式、t159、T165 原生优先 / 回退 / 状态字段用例全过。状态 → done
+
+#### T194: 别名会话亲和按绑定优先级判断组边界——Candidate 携带有效优先级（P1，用户报告，v0.17.0）
+
+- 目标：修复 `promoteSticky` 用渠道优先级判断「最高优先级组」的缺陷：别名候选按绑定优先级排序，但亲和只看渠道 Priority，带 `X-Session-Id` 的客户端在高绑定优先级渠道故障期间落到低优先级绑定后，同会话后续请求被钉在低优先级绑定，即使高优先级已恢复（诊断复现：第二请求高优先级渠道命中数不变）
+- 验收标准：
+  1. `router.Candidate` 新增 `Priority`：渠道路由取渠道 Priority、别名路由取绑定 Priority；`promoteSticky` 只在该字段相同的最高组内提升
+  2. 回归 `t194_alias_sticky_priority_test.go`：两条 Chat 渠道（渠道优先级相同）、绑定优先级 0 / 10、带会话头——首请求高优先级失败落到低优先级并成功，第二请求（高优先级恢复）必须命中高优先级渠道；同绑定优先级（0 / 0）时亲和仍把上次命中的渠道提前（亲和语义不变）；无会话头时按绑定优先级
+  3. 既有 `TestSessionAffinityStickyChannelAndKey` 等渠道路由亲和用例全过；relay 语句覆盖 ≥81%
+- 边界：不改亲和表结构与 TTL；不改 `Route` / `RouteAlias` 的排序；不改 `preferResponsesNative`（协议原生优先策略见 T195）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户报告「别名未走最高优先级」→ 诊断：现象本身是 Responses 原生优先覆盖 Chat 绑定（策略不变）；本卡修的是诊断中顺带发现的亲和缺陷；用户决策「按建议来」
+
+#### T195: 别名路由可解释性——绑定协议徽标、原生优先提示与 `native_preferred` 轨迹标记（P2，用户报告，v0.17.0）
+
+- 目标：让用户能看懂「为什么没走优先级 1」：别名列表与弹窗的每个绑定行显示渠道协议徽标；别名页说明区提示 Responses / Messages / Gemini 客户端按协议过滤与原生优先；Responses 请求因原生优先把非原生绑定后移时，重试轨迹写入 `native_preferred` 过程标记（不向上游发请求、不计失败），日志与 T174 错误码文案可解释；FAQ 补「别名优先级 1 为什么没被走」
+- 验收标准：
+  1. 别名列表 `AliasDetail` 与弹窗绑定行：渠道名旁显示协议徽标（Chat Completions / Responses / Anthropic Messages / Gemini；渠道已删除仍显示悬空徽标）；别名页顶部说明区新增 `aliases.protocolHint` 文案
+  2. 后端：`dispatchCandidates` 在 `prepareBridge` 之后比较候选顺序，被原生渠道越过（索引后移且自身非原生）的候选追加轨迹 `ErrorType: native_preferred`（ChannelName / UpstreamModel、StatusCode 0、无 ErrorMessage）；顺序未变（全原生 / 全桥接）不追加；`isInternalTraceType` 纳入该标记，不影响 exhausted 文案与 key / 熔断统计
+  3. 用例：别名 Chat 绑定优先级 1 + Responses 绑定优先级 2，Responses 请求 → 轨迹 = `[native_preferred(Chat 绑定), attempt(Responses 绑定)]` 且 Chat 上游 0 次；Chat 请求无标记；全 Chat 绑定的 Responses 请求无标记；`kindText('native_preferred')` 中英文案与 kindKeys 映射；errorCodes 守卫全过
+  4. FAQ 新增问答；`约束-协议与转发.md` 会话亲和与别名相关章节补「原生优先会覆盖绑定顺序」与「亲和按绑定优先级判断组边界（T194）」
+  5. zh-CN / en 键集一致；lint / test / build 通过；`web/dist` 入库
+- 边界：不改「原生优先」策略（P10）；不新增管理 API 字段（协议徽标由前端按渠道 id 查 channels）；标记只在顺序实际变化时写
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 用户决策「按建议来」
+
+#### T196: 发布 v0.17.0（P1，T194 + T195，MINOR）
+
+- 目标：发布 v0.17.0，交付 T194 亲和修复与 T195 别名可解释性
+- 验收标准：CHANGELOG `## v0.17.0` 与 tag 对应；openapi 0.17.0（无下游契约变化时只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.17.0`；RISK 复查日期核对
+- 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-05 建卡 发版动作（推送 main / 打 tag）等用户确认后执行
 
 ### 受阻 / 延后
 
