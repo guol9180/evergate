@@ -14,7 +14,9 @@ if (!Element.prototype.hasPointerCapture) {
   // vaul 抽屉按下时抓住指针；jsdom 没有这套 API
   Element.prototype.setPointerCapture = () => {}
 }
-// vaul 松手时读 getComputedStyle 的 transform 位移；jsdom 算不出 transform，补一个空串
+// vaul 松手时读 getComputedStyle 的 transform 位移；jsdom 算不出 transform，补一个空串。
+// jsdom ≥ 29 的新 CSSOM 能算出 [data-state='closed'] 的 animationName（弹窗 / 抽屉退场关键帧），
+// Radix Presence 会等 animationend 再卸载，而 jsdom 没有动画引擎永远不会触发——钉成 none 让退场立即卸载。
 const nativeGetComputedStyle = window.getComputedStyle.bind(window)
 window.getComputedStyle = ((element: Element) => {
   const style = nativeGetComputedStyle(element)
@@ -24,6 +26,7 @@ window.getComputedStyle = ((element: Element) => {
       Object.defineProperty(style, key, { value: '', configurable: true })
     }
   }
+  Object.defineProperty(style, 'animationName', { value: 'none', configurable: true })
   return style
 }) as typeof window.getComputedStyle
 // jsdom 没有 Range 的几何信息：user-event 在 contenteditable（CodeMirror）里定位光标要用

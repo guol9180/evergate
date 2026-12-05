@@ -15,3 +15,4 @@
 | 9 | Windows 安装器未签名，SmartScreen 拦截导致非技术用户流失 | 确定 | 中 | 文档说明绕过方式与 checksums 校验；代码签名需购买证书（有支出，待决策） | 待决策 |
 | 10 | macOS 无签名安装器，README 曾承诺无法兑现 | 确定 | 低 | README 改为如实描述"仅 npm 渠道"；T48 转 deferred，重启条件写明 | 2027-01-15 |
 | 11 | 无真实复现环境下连发补丁（v0.5.0–v0.5.3 三个 JetBrains 相关补丁均无真实复现手段） | 高 | 中 | 缺陷卡要求先写复现脚本或 mock SSE 用例再修；T61 真实 IDEA 复测由用户豁免，记录在案 | 2026-12-15 |
+| 12 | ESLint 9.x 整条线已被 npm 标为 deprecated（`maintenance` dist-tag），升级 ESLint 10 受 `eslint-plugin-jsx-a11y@6.10.2` peer `^3..^9` 阻塞（2026-12-05 实测 `ERESOLVE`） | 中 | 低 | 9.39.5 仍可正常 lint，只有安装期警告；T199 deferred，重启条件 = jsx-a11y 发布声明 eslint `^10` 的版本；不用 `--legacy-peer-deps` 绕过 peer 校验 | 2027-01-15 |

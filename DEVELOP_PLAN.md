@@ -999,9 +999,13 @@ P0 功能完成定义（1–10 全部通过）：
   4. `docs/agents/开发环境.md` 补 Node ≥ 22.22.2 的原因；新增依赖无（只升版本），提交说明记录理由
 - 边界：不动 ESLint 9（见 T199）、不升其它 outdated 大版本（vite 8 / typescript 7 / lucide 1.x 等不属本卡）；不发版
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户指令「修复」；盘点：whatwg-encoding 由 jsdom@26.1.0 直接依赖并经 html-encoding-sniffer@4 传递；jsdom@31.0.1 依赖 `@exodus/bytes` + html-encoding-sniffer@7；vitest 5.1.2 的 jsdom peer 为 `*`
+  - 2026-12-05 执行 `jsdom ^26.1.0 → ^31.0.1`（+6 / −20 包，`npm ls whatwg-encoding` 为空）；`npm audit fix` 仅把 `minimatch` 11.0.9 → 11.0.10（`@ts-morph/common`、`@typescript-eslint/typescript-estree` 两处，补丁级），`make audit-web` 0 漏洞
+  - 2026-12-05 发现 jsdom 31 下 2 个 UI 用例转红（`logsPage` 按渠道筛选后关闭、`feedbackAndNavDetails` Esc 关闭）：弹窗 / 抽屉退场靠 `[data-state=closed]` 的 CSS 关键帧，Radix Presence 读 `getComputedStyle().animationName`，jsdom ≥ 29 的新 CSSOM 能算出 `eg-pop-out` 但没有动画引擎、不触发 `animationend`，元素一直挂着 `data-state="closed"`（临时诊断用例实证后已删除）；修法在 `tests/ui/setup.ts` 的既有 `getComputedStyle` 补丁里把 `animationName` 钉成 `none`（与 vaul `transform` 补丁同一模式），产品代码不动
+  - 2026-12-05 执行 `docs/agents/开发环境.md` 补 Node ≥ 22.22.2 与 animationName 钉值原因；`RISK.md` 新增 #12（ESLint 10 受 jsx-a11y 阻塞，T199 deferred）
+  - 2026-12-05 验证 `npm run lint` / `format:check` / `tsc -b` 清零；node 单测 44 例；vitest 44 文件 177 例全过；`npm run build` 与 `make build` 通过且 `web/dist` 内容无变化（jsdom 仅开发依赖，不发版）；`make audit-web` 0 漏洞；`package.json` 只改 jsdom 一行、无新增依赖。状态 → done
 
 #### T199: ESLint 10 升级——受 eslint-plugin-jsx-a11y peer 范围阻塞（P3，延后）
 
