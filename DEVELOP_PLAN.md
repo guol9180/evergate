@@ -983,9 +983,11 @@ P0 功能完成定义（1–10 全部通过）：
   3. 推送 main 后 CI 全绿，且 CI 日志不再出现「Node.js 20 is deprecated」；Release 工作流的 gh-release@v3 在下一次打 tag 时验证（本卡不发版）
 - 边界：不改 workflow 的步骤语义与 Secrets；不动 rhysd/actionlint（非 Node 运行时）与 setup-node@v6（已是 node24）；不升级到更高大版本
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户指令「现在修」；盘点（来源：各仓库 action.yml，2026-12-05）：checkout v4/v5/v6/v7 = node20/24/24/24；setup-go v5/v6/v7 = node20/24/24；setup-node v6 = node24；upload-artifact v4/v5/v6/v7 = node20/20/24/24；softprops v2/v3 = node20/24；gitleaks v2/v3 = node20/24
+  - 2026-12-05 执行 两份 workflow 的 `uses:` 替换：checkout v4→v5（7 处）、setup-go v5→v6、upload-artifact v4→v6、softprops/action-gh-release v2→v3、gitleaks/gitleaks-action v2→v3；softprops v3 的 action.yml 输入含本工作流用到的 tag_name / body / generate_release_notes / prerelease / make_latest / files；actionlint（`-shellcheck=`）通过、`node --test scripts/*.test.mjs` 11 例全过
+  - 2026-12-05 验证 以 `00a201a` 推送 main；CI `47526012433` 全绿（Quality 5.9 min、Security 0.6 min、macOS skipped），**本次运行日志中「Node.js 20 is deprecated」出现 0 次**（上一次运行 `47514981413` 为 Security / Quality 两处）；setup-go v6 按 `go-version-file: go.mod`（go 1.27.4）正常解析并缓存。Release 工作流的 gh-release@v3 在下一次打 tag 时验证，本卡不发版。观察（不在本卡修）：Quality 日志另有 npm 包层警告 `whatwg-encoding@3.1.1` deprecated、`eslint@9.39.5` 不再受支持，属前端依赖更新，留作 dependabot / 后续小修候选。状态 → done
 
 ### 受阻 / 延后
 
