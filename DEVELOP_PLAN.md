@@ -40,7 +40,7 @@
 | P9（已完成） | 2026-12-02 退役费用统计功能并将用量页 / 概览页改造为「AI 调用用量账本」：T150 前后端一次性退役（价格 API / 模型 / relay 计价 / 聚合成本字段 / billing_mode），Usage 页重构为筛选 + 4 指标 + 趋势 + 单一分布表 + usage 完整性提示，概览 KPI P95 → 今日 Token；T151 发布 v0.11.0（含侧栏菜单重排）；T152 tool_search 桥接修复 + 远程分支清理；T153 dependabot 分组与自动删分支；T154 发版流水线提速（17m13s → 6m50s）；T155 发布 v0.11.1 | 按任务卡验收；T155v 用户已在 8787 完成升级复验（2026-12-03 确认配置与 tool_search 均正常） |
 | P10（已完成，1 卡延后） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0）；T173 npm Trusted Publishing（OIDC）+ T174–T176（日志错误码文案、用量页 URL 状态与概览下钻、卸载前备份）+ T177 / T178 审计及其修复 T179–T182 随 T183 发布 v0.15.0（2026-12-05，首次 OIDC 发版，五包 Trusted Publisher 均 Valid）；T184 别名弹窗关闭修复 + T185 CI bcrypt 提速 + T186 审计 P3 收口随 T187 发布 v0.15.1（2026-12-05，PATCH）。T176v / T74v / T49v / T52v 复验卡已按用户规范取消（2026-12-05，待复验项记入各自任务卡进度行）；延后：T48 macOS 安装器（需 Apple 签名） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠）已由 T174 / T175 / T176 落地，不在本批次 |
 | P11（已完成） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T193 合成 Response 缺省字段契约修复（T188 矩阵发现）；T192 发布 v0.16.0 | T188 / T193 / T189 / T190 / T191 全部 done，v0.16.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.16.0、资产 SHA256 一致）；T191 实测因用户无 Mac 环境未执行，调研保持 open、重启条件为拿到真机；执行顺序 T188 → T193 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
-| P12（已完成） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0；T197 GitHub Actions Node 20 弃用升级（CI 质量，不发版） | T194 / T195 全部 done，v0.17.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.17.0、资产 SHA256 经 npm 更新包与 checksums 互证）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
+| P12（已完成） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0；T197 GitHub Actions Node 20 弃用升级（CI 质量，不发版）；T198 前端依赖警告修复（jsdom 31 去 whatwg-encoding / audit minimatch）；T199 ESLint 10 升级（deferred，等 jsx-a11y） | T194 / T195 全部 done，v0.17.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.17.0、资产 SHA256 经 npm 更新包与 checksums 互证）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -988,6 +988,30 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-05 建卡 用户指令「现在修」；盘点（来源：各仓库 action.yml，2026-12-05）：checkout v4/v5/v6/v7 = node20/24/24/24；setup-go v5/v6/v7 = node20/24/24；setup-node v6 = node24；upload-artifact v4/v5/v6/v7 = node20/20/24/24；softprops v2/v3 = node20/24；gitleaks v2/v3 = node20/24
   - 2026-12-05 执行 两份 workflow 的 `uses:` 替换：checkout v4→v5（7 处）、setup-go v5→v6、upload-artifact v4→v6、softprops/action-gh-release v2→v3、gitleaks/gitleaks-action v2→v3；softprops v3 的 action.yml 输入含本工作流用到的 tag_name / body / generate_release_notes / prerelease / make_latest / files；actionlint（`-shellcheck=`）通过、`node --test scripts/*.test.mjs` 11 例全过
   - 2026-12-05 验证 以 `00a201a` 推送 main；CI `47526012433` 全绿（Quality 5.9 min、Security 0.6 min、macOS skipped），**本次运行日志中「Node.js 20 is deprecated」出现 0 次**（上一次运行 `47514981413` 为 Security / Quality 两处）；setup-go v6 按 `go-version-file: go.mod`（go 1.27.4）正常解析并缓存。Release 工作流的 gh-release@v3 在下一次打 tag 时验证，本卡不发版。观察（不在本卡修）：Quality 日志另有 npm 包层警告 `whatwg-encoding@3.1.1` deprecated、`eslint@9.39.5` 不再受支持，属前端依赖更新，留作 dependabot / 后续小修候选。状态 → done
+
+#### T198: 前端依赖警告修复——jsdom 31 去除 whatwg-encoding 传递依赖、audit minimatch 修复（P2，CI 质量，不发版）
+
+- 目标：消除 CI Quality 日志里 `npm warn deprecated whatwg-encoding@3.1.1`（来自 jsdom@26.1.0）与 `npm audit` 的 1 个 low（minimatch 11.0.6–11.0.9，有非破坏修复）；ESLint 9.x 的 deprecated 警告受 jsx-a11y 阻塞，另记 T199
+- 验收标准：
+  1. `jsdom` devDependency 升到 `^31.0.1`（已改用 `@exodus/bytes`，不再依赖 whatwg-encoding；Node 引擎 `^22.22.2 || ^24.15.0 || >=26`，本机 22.23.2、CI `node-version: 22` 满足）；`npm ls whatwg-encoding` 无结果
+  2. `npm audit fix` 只允许非破坏修复（package-lock 中 minimatch 升到修复版，无主版本跳跃）；`make audit-web` 0 漏洞
+  3. `npm run lint`、`npm test`（node 单测 + vitest 全量）、`npm run build` 通过；`make build` 后 `web/dist` 内容不变（jsdom 仅开发依赖）
+  4. `docs/agents/开发环境.md` 补 Node ≥ 22.22.2 的原因；新增依赖无（只升版本），提交说明记录理由
+- 边界：不动 ESLint 9（见 T199）、不升其它 outdated 大版本（vite 8 / typescript 7 / lucide 1.x 等不属本卡）；不发版
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-05 建卡 用户指令「修复」；盘点：whatwg-encoding 由 jsdom@26.1.0 直接依赖并经 html-encoding-sniffer@4 传递；jsdom@31.0.1 依赖 `@exodus/bytes` + html-encoding-sniffer@7；vitest 5.1.2 的 jsdom peer 为 `*`
+
+#### T199: ESLint 10 升级——受 eslint-plugin-jsx-a11y peer 范围阻塞（P3，延后）
+
+- 目标：消除 `npm warn deprecated eslint@9.39.5: This version is no longer supported`，升级到 ESLint 10（`@eslint/js` 10、`eslint-plugin-react-hooks` 7、typescript-eslint 8.74 已支持 `^10`）
+- 验收标准：`eslint@^10` + `@eslint/js@^10` + `eslint-plugin-react-hooks@^7` + `eslint-plugin-jsx-a11y` 声明支持 eslint 10 的版本；`npm install` 无 ERESOLVE / 无 deprecated；`npm run lint` 通过（按 ESLint 10 迁移指南调整配置）；CI 全绿
+- 边界：不使用 `--legacy-peer-deps` / `--force` 绕过 peer 校验；不替换或移除 jsx-a11y 门禁
+- 阻塞项：`eslint-plugin-jsx-a11y@6.10.2`（最新）peer `eslint: ^3 || … || ^9`，`npm install --dry-run eslint@10.16.0 @eslint/js@10.0.1 eslint-plugin-react-hooks@7.1.1` 实测 `ERESOLVE`（eresolve 报告列出 jsx-a11y）；类型：外部（上游发版）；重启条件：jsx-a11y 发布声明 eslint `^10` 的版本（`npm view eslint-plugin-jsx-a11y peerDependencies.eslint` 含 10）；复查日期：2027-01-15
+- 状态：deferred
+- 进度：
+  - 2026-12-05 建卡 用户指令「修复」→ 实测阻塞后转 deferred；ESLint 9.39.5 为 `maintenance` dist-tag，npm 上整条 9.x 已标 deprecated；RISK 新增一行
 
 ### 受阻 / 延后
 
