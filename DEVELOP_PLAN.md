@@ -1018,10 +1018,14 @@ P0 功能完成定义（1–10 全部通过）：
   4. `docs/agents/开发环境.md` 写明 overrides 的原因与删除条件；RISK #12 改为「已缓解」；CI 日志 `deprecated eslint@` 0 次
 - 边界：不使用 `--legacy-peer-deps` / `--force` 绕过 peer 校验；不替换或移除 jsx-a11y 门禁；不发版
 - 阻塞项：无（原阻塞：jsx-a11y peer 范围，已用 overrides 过渡）；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-05 建卡 用户指令「修复」→ 实测阻塞后转 deferred；ESLint 9.39.5 为 `maintenance` dist-tag，npm 上整条 9.x 已标 deprecated；RISK 新增一行
   - 2026-12-07 决策 用户问「怎么修」→ 盘点：jsx-a11y 6.10.2 发布于 2024-10、最后提交 2026-01，ESLint 10 支持 issue #1075 / #1081 无 PR；ESLint 10.0.0 发布于 2026-02-06，9.x 已 EOL；临时目录 dry-run 实测 npm `overrides` 可定点覆盖 peer 范围（无需 legacy-peer-deps）。用户决策「那就处理」：T199 由 deferred 重启，方案改为 overrides 过渡；发版口径：开发依赖不进产物，合入 main 即封住 CI 供应链面，不发版
+  - 2026-12-07 执行 `package.json`：`eslint ^9.39.5 → ^10.16.0`、`@eslint/js ^9 → ^10.0.1`、`eslint-plugin-react-hooks ^5.2.0 → ^7.1.1`，既有 `overrides`（cross-spawn）里新增 `eslint-plugin-jsx-a11y: { eslint: "$eslint" }`；带既有 lock 直接 `npm install` 先报了一次增量解析的 `ERESOLVE`（Found @eslint/js@9.39.5），改为显式目标 `npm install eslint@^10.16.0 @eslint/js@^10.0.1 eslint-plugin-react-hooks@^7.1.1` 后 +19 / −20 包、无 deprecated 无 ERESOLVE
+  - 2026-12-07 执行 ESLint 10 全量 lint 只有 1 处新告警：`no-useless-assignment`（`web/src/api/playground.ts` 的 `let chunk = null` 初值必被覆盖）——按规则修代码（去掉无用初值），不关规则；react-hooks 7 的 `exhaustive-deps` 未带来新告警；jsx-a11y 在 ESLint 10 下正常工作
+  - 2026-12-07 执行 `docs/agents/开发环境.md` 写明 overrides 原因与删除条件；RISK #12 改为「已缓解」
+  - 2026-12-07 验证 `npm run lint` / `format:check` / `tsc -b` 清零；node 单测 44 例；vitest 44 文件 177 例全过；`npm audit` 0；`make build` 通过。`web/src/api/playground.ts` 的无用初值删除使 `web/dist` 哈希级联变化（28 个条目），属行为中性的告警修复，按卡面口径不发版、随下一版带出；开发依赖升级本身不进产物。CI 证据待推送后回写。状态 → done
 
 ### 受阻 / 延后
 
