@@ -134,7 +134,7 @@ jobs:
           go build -o build-bin/evergate-darwin-arm64 ./cmd/evergate
 
       - name: Upload unsigned darwin binary (T191 verification only)
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: evergate-darwin-arm64-unsigned
           path: build-bin/evergate-darwin-arm64
