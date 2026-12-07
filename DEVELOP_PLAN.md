@@ -41,6 +41,7 @@
 | P10（已完成，1 卡延后） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0）；T173 npm Trusted Publishing（OIDC）+ T174–T176（日志错误码文案、用量页 URL 状态与概览下钻、卸载前备份）+ T177 / T178 审计及其修复 T179–T182 随 T183 发布 v0.15.0（2026-12-05，首次 OIDC 发版，五包 Trusted Publisher 均 Valid）；T184 别名弹窗关闭修复 + T185 CI bcrypt 提速 + T186 审计 P3 收口随 T187 发布 v0.15.1（2026-12-05，PATCH）。T176v / T74v / T49v / T52v 复验卡已按用户规范取消（2026-12-05，待复验项记入各自任务卡进度行）；延后：T48 macOS 安装器（需 Apple 签名） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠）已由 T174 / T175 / T176 落地，不在本批次 |
 | P11（已完成） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T193 合成 Response 缺省字段契约修复（T188 矩阵发现）；T192 发布 v0.16.0 | T188 / T193 / T189 / T190 / T191 全部 done，v0.16.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.16.0、资产 SHA256 一致）；T191 实测因用户无 Mac 环境未执行，调研保持 open、重启条件为拿到真机；执行顺序 T188 → T193 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
 | P12（已完成） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0；T197 GitHub Actions Node 20 弃用升级（CI 质量，不发版）；T198 前端依赖警告修复（jsdom 31 去 whatwg-encoding / audit minimatch）；T199 ESLint 10 升级（overrides 过渡 jsx-a11y 滞后 peer）——T197–T199 均 done，CI 日志依赖弃用警告清零 | T194 / T195 全部 done，v0.17.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.17.0、资产 SHA256 经 npm 更新包与 checksums 互证）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
+| P13（已建卡） | 2026-12-07 MiniMax 供应商预设：T200 按量付费 + M Plan 订阅 × 国内 / 国际 × Chat / Responses / Anthropic；T201 发布 v0.18.0（MINOR，随带 T197–T199 开发链路变更与 dist） | T200 按任务卡验收（官方文档 + 端点探测为据，真实 key 能力由用户升级后用「渠道测试」复验，记进度行）；T201 CI / Release / 五包 / 资产 SHA256 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1027,6 +1028,37 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-07 执行 `docs/agents/开发环境.md` 写明 overrides 原因与删除条件；RISK #12 改为「已缓解」
   - 2026-12-07 验证 `npm run lint` / `format:check` / `tsc -b` 清零；node 单测 44 例；vitest 44 文件 177 例全过；`npm audit` 0；`make build` 通过。`web/src/api/playground.ts` 的无用初值删除使 `web/dist` 哈希级联变化（28 个条目），属行为中性的告警修复，按卡面口径不发版、随下一版带出；开发依赖升级本身不进产物。状态 → done
   - 2026-12-07 验证 以 `815e9bb` 推送 main；CI `47724694105` 全绿（Quality 3.8 min、Security 0.7 min），日志中 `npm warn deprecated` 0 次（含 `deprecated eslint@` 0 次）、`Node.js 20 is deprecated` 0 次——CI 日志的依赖弃用警告至此清零
+
+#### T200: 新增 MiniMax 供应商预设——按量付费与 M Plan 订阅（国内 / 国际），Chat / Responses / Anthropic 三协议（P1，用户需求，v0.18.0）
+
+- 目标：管理台「渠道管理」可直接选 MiniMax 预设：国内（`api.minimax.cn`）与国际（`api.minimax.io`）两站，每站分「按量付费」与「M Plan 订阅」（套餐 key，不与按量付费 key 通用），每个供应商 3 个单协议 profile
+- 依据（官方文档 2026-12-07 抓取：国内 platform.minimaxi.com/docs、国际 platform.minimax.io/docs 的 text-chat / text-anthropic-api / responses-create / m-plan 快速开始与 Codex 指南；端点用无效 key 探测 → 全部 401 而非 404）：
+  - Chat Completions：`{host}/v1/chat/completions`，Bearer；模型目录 `GET {host}/v1/models`
+  - Responses：`{host}/v1/responses`（官方「OpenAI Responses API compatible main endpoint」；M Plan Codex 官方配置 `base_url = https://api.minimax.io/v1` + `wire_api = "responses"`）
+  - Anthropic：`ANTHROPIC_BASE_URL = {host}/anthropic` → `/anthropic/v1/messages`，`x-api-key`；模型目录 `GET {host}/anthropic/v1/models`
+  - 模型：`MiniMax-M4`、`MiniMax-M3.1-Flash`（M Plan 可用 LLM 亦为这两款；`MiniMax-M3` 为旧款不入占位）
+  - M Plan：订阅制 Go / Explore / Build / Scale，M Plan API key 走套餐额度，端点与按量付费相同
+  - 能力边界：M4 / M3.1-Flash 强制 thinking（Anthropic 形态传 `thinking.type=disabled` 返回 400，`reasoning.effort=none` 同）；`output_config.effort` 可调思考深度；Responses 内置工具支持范围以官方文档为准
+- 验收标准：
+  1. `channelPresets.ts` 新增 4 个供应商：`minimax`（国内按量）、`minimax-m-plan`（国内订阅）、`minimax-intl`（国际按量）、`minimax-intl-m-plan`（国际订阅），每个 3 个 profile（chat / responses / anthropic）；`responsesBaseUrl` 与 chat 同根 `{host}/v1`，`messagesBaseUrl = {host}/anthropic`；占位模型 `MiniMax-M4` / `MiniMax-M3.1-Flash`
+  2. zh-CN / en 文案：label + 三条协议 desc（含「M Plan key 与按量付费 key 不通用」与 thinking 边界）
+  3. 测试：`channelPresets.test.ts` 既有通用断言全过；新增 MiniMax 端点 / 协议 / 占位模型断言；与 T170 单协议约束一致
+  4. 文档：CHANGELOG 随 T201 写入；README 供应商列表按既有口径不逐条追加（T168 / T170 新增供应商未改 README）
+- 边界：不改协议层代码（三协议均按现有 OpenAI / Anthropic 规范透传，无厂商分支）；无账号，真实 key 的流式 / 工具 / usage 完整能力不在此验证，由用户升级后用「渠道测试」与调试台复验并记进度行；不做 MiniMax 专属工具（MCP web_search 等）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-07 建卡 用户需求「接入 minimax 包含 m plan 套餐，接入后直接发版」；核验：10 个端点（2 host × 5 路径）探测均 401；官方模型清单含 MiniMax-M4 / MiniMax-M3.1-Flash / MiniMax-M3
+
+#### T201: 发布 v0.18.0（P1，T200 + T197–T199 开发链路，MINOR）
+
+- 目标：发布 v0.18.0，交付 MiniMax 供应商预设（T200），随带 T197 Actions Node 24 升级、T198 jsdom 31 / minimatch、T199 ESLint 10（含 `web/dist` 中 playground 无用初值清理）
+- 验收标准：CHANGELOG `## v0.18.0` 与 tag 对应；openapi 0.18.0（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.0`；RISK 复查日期核对
+- 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-07 建卡 用户决策「接入后直接发版」；T200 done 后执行
 
 ### 受阻 / 延后
 
