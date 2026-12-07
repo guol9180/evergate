@@ -41,7 +41,7 @@
 | P10（已完成，1 卡延后） | 2026-12-03 产品 / UI / UX 评审落地 + 调度可靠性：T156 系统级出站代理（v0.12.0）；T159 Codex 适配度对齐（同批 v0.12.0）；T160 发布 v0.12.0 + T160v 用户已验收；T161 跨协议工具消息配对修复；T163 协议层全量审计（12 项）+ T164 契约修复随 v0.12.1；T165 原生 Responses 优先 + 显式不支持时同请求回退 + T166 发布 v0.12.2（取代卡在 npm 的 v0.12.1）；T168 供应商预设全量核验与协议基础地址修正（DeepSeek / Kimi / 智谱 / Z.ai / OpenCode 原生 Responses / Messages 端点）；T157 渠道×模型熔断（key 不再被单模型故障牵连）；T158 模型别名层（同一对外名多供应商按优先级 / 权重自动切换，令牌白名单按别名，候选按请求协议过滤）；T167 协议层收敛（退役 M→CC / G→CC 桥接，Anthropic / Gemini 仅原生直连）；T170 协议优先的供应商预设与单协议渠道（供应商可提供多个协议 profile，每个渠道实例只绑定一个原生协议）；T169 发布 v0.13.0（2026-12-04 用户决策：T157 / T158 / T167 / T170 合并一次发版，T168 已完成作为协议端点基础）——T157 / T158 / T167 / T170 已全部 done，v0.13.0 于 2026-12-04 发布（CI / Release 全绿、五包 0.13.0、资产 SHA256 一致）；T171 别名绑定按渠道模型列表挑选上游模型 + T172 发布 v0.14.0（2026-12-04，五包 0.14.0）；T173 npm Trusted Publishing（OIDC）+ T174–T176（日志错误码文案、用量页 URL 状态与概览下钻、卸载前备份）+ T177 / T178 审计及其修复 T179–T182 随 T183 发布 v0.15.0（2026-12-05，首次 OIDC 发版，五包 Trusted Publisher 均 Valid）；T184 别名弹窗关闭修复 + T185 CI bcrypt 提速 + T186 审计 P3 收口随 T187 发布 v0.15.1（2026-12-05，PATCH）。T176v / T74v / T49v / T52v 复验卡已按用户规范取消（2026-12-05，待复验项记入各自任务卡进度行）；延后：T48 macOS 安装器（需 Apple 签名） | 按任务卡验收；评审其余优化点（首启自检、错误归因分层、概览↔用量互跳、渠道表单折叠）已由 T174 / T175 / T176 落地，不在本批次 |
 | P11（已完成） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T193 合成 Response 缺省字段契约修复（T188 矩阵发现）；T192 发布 v0.16.0 | T188 / T193 / T189 / T190 / T191 全部 done，v0.16.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.16.0、资产 SHA256 一致）；T191 实测因用户无 Mac 环境未执行，调研保持 open、重启条件为拿到真机；执行顺序 T188 → T193 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
 | P12（已完成） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0；T197 GitHub Actions Node 20 弃用升级（CI 质量，不发版）；T198 前端依赖警告修复（jsdom 31 去 whatwg-encoding / audit minimatch）；T199 ESLint 10 升级（overrides 过渡 jsx-a11y 滞后 peer）——T197–T199 均 done，CI 日志依赖弃用警告清零 | T194 / T195 全部 done，v0.17.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.17.0、资产 SHA256 经 npm 更新包与 checksums 互证）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
-| P13（已建卡） | 2026-12-07 MiniMax 供应商预设：T200 按量付费 + M Plan 订阅 × 国内 / 国际 × Chat / Responses / Anthropic；T201 发布 v0.18.0（MINOR，随带 T197–T199 开发链路变更与 dist） | T200 按任务卡验收（官方文档 + 端点探测为据，真实 key 能力由用户升级后用「渠道测试」复验，记进度行）；T201 CI / Release / 五包 / 资产 SHA256 |
+| P13（已完成） | 2026-12-07 MiniMax 供应商预设：T200 按量付费 + M Plan 订阅 × 国内 / 国际 × Chat / Responses / Anthropic；T201 发布 v0.18.0（MINOR，随带 T197–T199 开发链路变更与 dist） | T200 / T201 全部 done，v0.18.0 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.0、资产 SHA256 经 npm 更新包互证）；MiniMax 真实 key 能力待用户用「渠道测试」复验（T200 进度行，复查 2026-12-14） |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1058,12 +1058,16 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.18.0` 与 tag 对应；openapi 0.18.0（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.0`；RISK 复查日期核对
 - 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-07 建卡 用户决策「接入后直接发版」；T200 done 后执行
   - 2026-12-07 执行 发版准备：CHANGELOG 新增 `## v0.18.0`（T200 + T197 / T198 / T199 开发链路）、openapi 0.18.0
   - 2026-12-07 修正 本地门禁 `go test -p 1 ./...` 首轮 `TestT190_TenThousandRowsAggregateBudget` 偶发超预算（单轮墙钟受开发机负载干扰，单跑 p95 106–109ms 正常）：改为 3 轮取最好一轮判定，预算仍是产品口径 p95 < 200ms（test-only，改后 3 轮 p95 = 104 / 90 / 90ms）
   - 2026-12-07 本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0、scheduler 93.6% / relay 86.2%、`go test -p 1 ./...` 30 包全过、web lint / prettier / `tsc -b` 清零、node 单测 45 例、vitest 44 文件 177 例、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all` 四平台成功、`make audit-web` 0 漏洞、actionlint 两份 workflow 通过
+  - 2026-12-07 执行 以 `c3807b0` 快进合入 main 并推送；CI `47757368700` 全绿（Quality 3.5 min、Security 0.6 min、macOS skipped）
+  - 2026-12-07 执行 打 annotated tag `v0.18.0` → `c3807b0`；Release `47757896532` 全绿（gate-ci 复用 → create-release 0.2 min（`softprops/action-gh-release@v3` 首次实跑，T197 验证通过）→ release 5.8 min → windows-installer 3.9 min → verify-release 2.5 min）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.18.0，2026-12-07T05:39:42Z）：Windows setup 10,864,599 B（SHA256 `850C4A904D90906719F23EFC76A525A77E7C3B8EF8BDFF7C6FAF5DEE7D4208CC`）、Linux tar.gz 11,998,829 B（SHA256 `76C21832FA8815947685992C3A4C372D28BB5CA0DD2B17D6C0B98763B1C776FB`）；无裸二进制、无 DMG
+  - 2026-12-07 验证 资产 SHA256：从官方 npm registry 拉 `@heguoliang/evergate-updates@0.18.0`（22,326,280 B）解包，两个安装资产的大小 / SHA256 与包内 checksums.txt 一致，包内 checksums.txt 与 GitHub Release 的 checksums.txt 字节相同。npm 五包均 0.18.0 且 `latest=0.18.0`：主包与三平台子包即时就位，`evergate-updates` 在官方 registry 约 9.5 分钟后就位（05:49:09Z，与 v0.16.0 同现象），npmmirror 的 updates 包此刻仍在同步
+  - 2026-12-07 说明 RISK 复查日期均未到期，不顺延；发版清单第 4 节升级 / 首装与 MiniMax 真实 key 复验（T200 进度行，复查 2026-12-14）由用户执行。状态 → done
 
 ### 受阻 / 延后
 
