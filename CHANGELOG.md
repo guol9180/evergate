@@ -2,6 +2,11 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.18.0
+
+- 本版本为 `v0.18.0` 正式版（新增功能 → MINOR），发布到 npm `latest` 与 GitHub Latest
+- **MiniMax 供应商预设（T200）**：「渠道管理」新增 MiniMax 四个供应商——国内（`api.minimax.cn`）与国际（`api.minimax.io`）两站，每站分「按量付费」与「M Plan 订阅」（订阅 key 走套餐额度，与按量付费 key 不通用）；每个供应商提供 Chat Completions / Responses / Anthropic Messages 三个单协议 profile，端点以官方文档（2026-12-07）为据并探测存在；占位模型 `MiniMax-M4` / `MiniMax-M3.1-Flash`。Anthropic 文案标注 M4 / M3.1-Flash 强制 thinking
+- 开发链路：GitHub Actions 升到 Node 24 运行时（checkout v5 / setup-go v6 / upload-artifact v6 / gh-release v3 / gitleaks v3，T197）；jsdom 31 去除已弃用的 whatwg-encoding 传递依赖、audit 清零（T198）；ESLint 10 + react-hooks 7，jsx-a11y 滞后的 peer 范围用 npm overrides 定点过渡（T199），顺带清理调试台流解析里一处无用赋值；openapi 0.18.0（无下游契约变化）
 ## v0.17.0
 
 - 本版本为 `v0.17.0` 正式版（修复 + 可解释性 → MINOR），发布到 npm `latest` 与 GitHub Latest

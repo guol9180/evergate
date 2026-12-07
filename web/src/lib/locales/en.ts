@@ -334,6 +334,34 @@ const en: Record<MessageKey, string> = {
   'preset.bigmodel-coding.responses.desc': 'Coding plan Responses endpoint https://open.bigmodel.cn/api/v1, native pass-through.',
   'preset.bigmodel-coding.anthropic.desc':
     'Coding plan Anthropic-compatible endpoint https://open.bigmodel.cn/api/anthropic; the gateway appends /v1/messages.',
+  'preset.minimax.label': 'MiniMax (China, pay-as-you-go)',
+  'preset.minimax.chat.desc':
+    'Official OpenAI-compatible endpoint https://api.minimax.cn/v1: Base URL + /chat/completions, model catalog /v1/models; use a pay-as-you-go API key.',
+  'preset.minimax.responses.desc':
+    'Official Responses-compatible endpoint https://api.minimax.cn/v1: Base URL + /responses, native pass-through; built-in tool coverage follows the official docs.',
+  'preset.minimax.anthropic.desc':
+    'Official Anthropic-compatible endpoint https://api.minimax.cn/anthropic (gateway appends /v1/messages); M4 / M3.1-Flash always think, sending disabled returns 400.',
+  'preset.minimax-m-plan.label': 'MiniMax M Plan (China subscription)',
+  'preset.minimax-m-plan.chat.desc':
+    'M Plan subscription endpoint https://api.minimax.cn/v1 on plan quota; use an M Plan API key (not interchangeable with pay-as-you-go keys).',
+  'preset.minimax-m-plan.responses.desc':
+    'M Plan subscription Responses endpoint https://api.minimax.cn/v1, same as the official Codex setup; use an M Plan API key.',
+  'preset.minimax-m-plan.anthropic.desc':
+    'M Plan subscription Anthropic-compatible endpoint https://api.minimax.cn/anthropic, same as the official Claude Code setup; use an M Plan API key.',
+  'preset.minimax-intl.label': 'MiniMax (International, pay-as-you-go)',
+  'preset.minimax-intl.chat.desc':
+    'International OpenAI-compatible endpoint https://api.minimax.io/v1: Base URL + /chat/completions; use an international pay-as-you-go API key.',
+  'preset.minimax-intl.responses.desc':
+    'International Responses-compatible endpoint https://api.minimax.io/v1: Base URL + /responses, native pass-through; built-in tool coverage follows the official docs.',
+  'preset.minimax-intl.anthropic.desc':
+    'International Anthropic-compatible endpoint https://api.minimax.io/anthropic (gateway appends /v1/messages); M4 / M3.1-Flash always think.',
+  'preset.minimax-intl-m-plan.label': 'MiniMax M Plan (International subscription)',
+  'preset.minimax-intl-m-plan.chat.desc':
+    'International M Plan subscription endpoint https://api.minimax.io/v1 on plan quota; use an international M Plan API key (not interchangeable with pay-as-you-go keys).',
+  'preset.minimax-intl-m-plan.responses.desc':
+    'International M Plan subscription Responses endpoint https://api.minimax.io/v1, same as the official Codex setup; use an international M Plan API key.',
+  'preset.minimax-intl-m-plan.anthropic.desc':
+    'International M Plan subscription Anthropic-compatible endpoint https://api.minimax.io/anthropic, same as the official Claude Code setup; use an international M Plan API key.',
   'preset.opencode-go.label': 'OpenCode Go',
   'preset.opencode-go.desc':
     'OpenCode Go subscription endpoint: Chat Completions and Anthropic Messages each have their own endpoint; get the API key from the OpenCode Console.',

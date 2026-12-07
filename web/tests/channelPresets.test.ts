@@ -10,6 +10,7 @@ import {
   uniquePresetName,
   vendorOfPreset,
 } from '../src/lib/channelPresets.ts'
+import { dict } from '../src/lib/i18n.ts'
 
 // T170：预设按「供应商 + 协议」拆 profile，每个 profile 只声明一个已核验的原生协议
 test('every preset profile declares exactly one protocol and a reachable endpoint', () => {
@@ -110,4 +111,34 @@ test('preset channel names avoid the unique index with -2 / -3 suffixes', () => 
   assert.equal(uniquePresetName('bigmodel-main', []), 'bigmodel-main')
   assert.equal(uniquePresetName('bigmodel-main', ['bigmodel-main']), 'bigmodel-main-2')
   assert.equal(uniquePresetName('bigmodel-main', ['bigmodel-main', 'bigmodel-main-2', 'bigmodel-main-3']), 'bigmodel-main-4')
+})
+// T200：MiniMax 预设按「国内 / 国际 × 按量付费 / M Plan 订阅」拆供应商，端点以官方文档（2026-12-07）为据，
+// 每个供应商三个单协议 profile；M Plan 与按量付费端点相同、只是 key 不同，文案必须提醒 key 不通用。
+test('MiniMax presets (T200): CN/intl x pay-as-you-go/M Plan, three single-protocol profiles on official endpoints', () => {
+  const hosts = {
+    minimax: 'https://api.minimax.cn',
+    'minimax-m-plan': 'https://api.minimax.cn',
+    'minimax-intl': 'https://api.minimax.io',
+    'minimax-intl-m-plan': 'https://api.minimax.io',
+  }
+  for (const [vendor, host] of Object.entries(hosts)) {
+    const found = findChannelVendor(vendor)
+    assert.ok(found, vendor)
+    const byProtocol = Object.fromEntries(found.profiles.map((p) => [p.protocol, p]))
+    assert.deepEqual(Object.keys(byProtocol).sort(), ['anthropic', 'chat', 'responses'], vendor)
+    assert.equal(byProtocol.chat.id, vendor, `${vendor}: chat profile id keeps the vendor id`)
+    assert.equal(byProtocol.chat.baseUrl, `${host}/v1`, `${vendor}: chat base`)
+    assert.equal(byProtocol.responses.baseUrl, `${host}/v1`, `${vendor}: responses base`)
+    assert.equal(byProtocol.responses.responsesBaseUrl, undefined, `${vendor}: responses stays on the chat root`)
+    assert.equal(byProtocol.anthropic.messagesBaseUrl, `${host}/anthropic`, `${vendor}: anthropic base`)
+    for (const preset of found.profiles) {
+      assert.ok(preset.modelsPlaceholder.includes('MiniMax-M4'), `${preset.id}: M4 placeholder`)
+      assert.ok(preset.modelsPlaceholder.includes('MiniMax-M3.1-Flash'), `${preset.id}: M3.1 Flash placeholder`)
+      assert.ok((dict['zh-CN'] as Record<string, string>)[preset.descKey], `${preset.id}: zh desc`)
+      assert.ok((dict.en as Record<string, string>)[preset.descKey], `${preset.id}: en desc`)
+    }
+    const mPlan = (dict['zh-CN'] as Record<string, string>)[found.profiles[0].descKey]
+    if (vendor.endsWith('m-plan')) assert.match(mPlan, /不通用/, `${vendor}: must warn keys are not interchangeable`)
+  }
+  assert.equal(findChannelPreset('minimax'), findChannelVendor('minimax')?.profiles[0])
 })

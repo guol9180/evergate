@@ -65,6 +65,9 @@ function profile(
   }
 }
 
+/** MiniMax 当前在售 LLM（M Plan 可用亦为这两款；MiniMax-M3 为旧款不入占位）。 */
+const MINIMAX_MODELS = 'MiniMax-M4\nMiniMax-M3.1-Flash'
+
 export const CHANNEL_VENDORS: ChannelVendor[] = [
   {
     id: 'openai',
@@ -174,6 +177,60 @@ export const CHANNEL_VENDORS: ChannelVendor[] = [
       profile('zai-coding', 'anthropic', 'https://api.z.ai/api/coding/paas/v4', {
         messagesBaseUrl: 'https://api.z.ai/api/anthropic',
         modelsPlaceholder: 'glm-5.4',
+      }),
+    ],
+  },
+  // MiniMax（T200，官方文档 2026-12-07 核验）：国内 host 为 api.minimax.cn（不是旧文档的 api.minimax.chat）。
+  // 按量付费与 M Plan 订阅端点相同、只是 key 不同（M Plan key 走套餐额度，与按量付费 key 不通用），按用户选套餐的方式拆成两个供应商。
+  // 三个协议均为官方兼容端点：Chat / Responses 在 {host}/v1，Anthropic 在 {host}/anthropic；每个 profile 只绑定一个协议。
+  {
+    id: 'minimax',
+    labelKey: 'preset.minimax.label',
+    profiles: [
+      profile('minimax', 'chat', 'https://api.minimax.cn/v1', { defaultName: 'minimax-main', modelsPlaceholder: MINIMAX_MODELS }),
+      profile('minimax', 'responses', 'https://api.minimax.cn/v1', { modelsPlaceholder: MINIMAX_MODELS }),
+      profile('minimax', 'anthropic', 'https://api.minimax.cn/v1', {
+        messagesBaseUrl: 'https://api.minimax.cn/anthropic',
+        modelsPlaceholder: MINIMAX_MODELS,
+      }),
+    ],
+  },
+  {
+    id: 'minimax-m-plan',
+    labelKey: 'preset.minimax-m-plan.label',
+    profiles: [
+      profile('minimax-m-plan', 'chat', 'https://api.minimax.cn/v1', { defaultName: 'minimax-m-plan', modelsPlaceholder: MINIMAX_MODELS }),
+      profile('minimax-m-plan', 'responses', 'https://api.minimax.cn/v1', { modelsPlaceholder: MINIMAX_MODELS }),
+      profile('minimax-m-plan', 'anthropic', 'https://api.minimax.cn/v1', {
+        messagesBaseUrl: 'https://api.minimax.cn/anthropic',
+        modelsPlaceholder: MINIMAX_MODELS,
+      }),
+    ],
+  },
+  {
+    id: 'minimax-intl',
+    labelKey: 'preset.minimax-intl.label',
+    profiles: [
+      profile('minimax-intl', 'chat', 'https://api.minimax.io/v1', { defaultName: 'minimax-intl', modelsPlaceholder: MINIMAX_MODELS }),
+      profile('minimax-intl', 'responses', 'https://api.minimax.io/v1', { modelsPlaceholder: MINIMAX_MODELS }),
+      profile('minimax-intl', 'anthropic', 'https://api.minimax.io/v1', {
+        messagesBaseUrl: 'https://api.minimax.io/anthropic',
+        modelsPlaceholder: MINIMAX_MODELS,
+      }),
+    ],
+  },
+  {
+    id: 'minimax-intl-m-plan',
+    labelKey: 'preset.minimax-intl-m-plan.label',
+    profiles: [
+      profile('minimax-intl-m-plan', 'chat', 'https://api.minimax.io/v1', {
+        defaultName: 'minimax-intl-m-plan',
+        modelsPlaceholder: MINIMAX_MODELS,
+      }),
+      profile('minimax-intl-m-plan', 'responses', 'https://api.minimax.io/v1', { modelsPlaceholder: MINIMAX_MODELS }),
+      profile('minimax-intl-m-plan', 'anthropic', 'https://api.minimax.io/v1', {
+        messagesBaseUrl: 'https://api.minimax.io/anthropic',
+        modelsPlaceholder: MINIMAX_MODELS,
       }),
     ],
   },

@@ -320,6 +320,34 @@ const zhCN = {
   'preset.bigmodel-coding.chat.desc': 'Coding 套餐 Chat Completions 端点 /api/coding/paas/v4。',
   'preset.bigmodel-coding.responses.desc': 'Coding 套餐 Responses 端点 https://open.bigmodel.cn/api/v1，原生透传。',
   'preset.bigmodel-coding.anthropic.desc': 'Coding 套餐 Anthropic 兼容端点 https://open.bigmodel.cn/api/anthropic，网关拼接 /v1/messages。',
+  'preset.minimax.label': 'MiniMax（国内 · 按量付费）',
+  'preset.minimax.chat.desc':
+    '官方 OpenAI 兼容端点 https://api.minimax.cn/v1：Base URL + /chat/completions，模型目录 /v1/models；填按量付费 API key。',
+  'preset.minimax.responses.desc':
+    '官方 Responses 兼容端点 https://api.minimax.cn/v1：Base URL + /responses，原生透传；内置工具支持范围以官方文档为准。',
+  'preset.minimax.anthropic.desc':
+    '官方 Anthropic 兼容端点 https://api.minimax.cn/anthropic，网关拼接 /v1/messages；M4 / M3.1-Flash 强制 thinking，传 disabled 会返回 400。',
+  'preset.minimax-m-plan.label': 'MiniMax M Plan（国内订阅）',
+  'preset.minimax-m-plan.chat.desc':
+    'M Plan 订阅端点 https://api.minimax.cn/v1，走套餐额度；必须填 M Plan API key（与按量付费 key 不通用）。',
+  'preset.minimax-m-plan.responses.desc':
+    'M Plan 订阅 Responses 端点 https://api.minimax.cn/v1，Codex 官方配置同此；必须填 M Plan API key。',
+  'preset.minimax-m-plan.anthropic.desc':
+    'M Plan 订阅 Anthropic 兼容端点 https://api.minimax.cn/anthropic，Claude Code 官方配置同此；必须填 M Plan API key。',
+  'preset.minimax-intl.label': 'MiniMax（国际 · 按量付费）',
+  'preset.minimax-intl.chat.desc':
+    '国际站官方 OpenAI 兼容端点 https://api.minimax.io/v1：Base URL + /chat/completions；填国际站按量付费 API key。',
+  'preset.minimax-intl.responses.desc':
+    '国际站官方 Responses 兼容端点 https://api.minimax.io/v1：Base URL + /responses，原生透传；内置工具支持范围以官方文档为准。',
+  'preset.minimax-intl.anthropic.desc':
+    '国际站官方 Anthropic 兼容端点 https://api.minimax.io/anthropic，网关拼接 /v1/messages；M4 / M3.1-Flash 强制 thinking。',
+  'preset.minimax-intl-m-plan.label': 'MiniMax M Plan（国际订阅）',
+  'preset.minimax-intl-m-plan.chat.desc':
+    '国际站 M Plan 订阅端点 https://api.minimax.io/v1，走套餐额度；必须填国际站 M Plan API key（与按量付费 key 不通用）。',
+  'preset.minimax-intl-m-plan.responses.desc':
+    '国际站 M Plan 订阅 Responses 端点 https://api.minimax.io/v1，Codex 官方配置同此；必须填国际站 M Plan API key。',
+  'preset.minimax-intl-m-plan.anthropic.desc':
+    '国际站 M Plan 订阅 Anthropic 兼容端点 https://api.minimax.io/anthropic，Claude Code 官方配置同此；必须填国际站 M Plan API key。',
   'preset.opencode-go.label': 'OpenCode Go',
   'preset.opencode-go.desc':
     'OpenCode Go 订阅端点：Chat Completions 与 Anthropic Messages 各有独立端点；API key 从 OpenCode Console 获取。',
