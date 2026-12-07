@@ -43,6 +43,7 @@
 | P12（已完成） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0；T197 GitHub Actions Node 20 弃用升级（CI 质量，不发版）；T198 前端依赖警告修复（jsdom 31 去 whatwg-encoding / audit minimatch）；T199 ESLint 10 升级（overrides 过渡 jsx-a11y 滞后 peer）——T197–T199 均 done，CI 日志依赖弃用警告清零 | T194 / T195 全部 done，v0.17.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.17.0、资产 SHA256 经 npm 更新包与 checksums 互证）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
 | P13（已完成） | 2026-12-07 MiniMax 供应商预设：T200 按量付费 + M Plan 订阅 × 国内 / 国际 × Chat / Responses / Anthropic；T201 发布 v0.18.0（MINOR，随带 T197–T199 开发链路变更与 dist） | T200 / T201 全部 done，v0.18.0 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.0、资产 SHA256 经 npm 更新包互证）；MiniMax 真实 key 能力待用户用「渠道测试」复验（T200 进度行，复查 2026-12-14） |
 | P14（已完成） | 2026-12-07 渠道表单供应商下拉修复：T202 切换供应商不回写 vendorId、自定义渠道供应商显示空白；T203 发布 v0.18.1（PATCH） | T202 / T203 全部 done，v0.18.1 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.1、资产 SHA256 互证）；T190 性能预算用例改显式开启（EVERGATE_PERF_TESTS=1） |
+| P15（已建卡） | 2026-12-07 请求日志详情按运维排障习惯重做：T204 错误优先 / 全文可展开可复制 / 失败请求 Token 诚实 / 上游 request_id / 复制诊断信息 / 时间与客户端上下文；T205 发布 v0.18.2（PATCH） | T204 按任务卡验收（UI 用例覆盖失败请求的完整排障路径）；T205 CI / Release / 五包 / 资产 SHA256 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1101,6 +1102,34 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-07 执行 以 `a362d7b` 快进合入 main 并推送；CI `47773473600` 全绿（Quality 4.6 min、Security 0.6 min、macOS skipped）
   - 2026-12-07 执行 打 annotated tag `v0.18.1` → `a362d7b`；Release `47774177331` 全绿（gate-ci → create-release 0.4 min → release 5.1 min → windows-installer 3.6 min → verify-release 2.5 min）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.18.1，2026-12-07T07:44:10Z）：Windows setup 10,863,107 B（SHA256 `3AF0588A74D0CAF77052D8EF2CCE224A22C97D4179A83704B87005A1C3BC304A`）、Linux tar.gz 11,998,479 B（SHA256 `24C36E023A6B1D62DE144F80833E4CD1605423DC5DD882D71C67ADD0464FE357`）；无裸二进制、无 DMG
   - 2026-12-07 验证 资产 SHA256 经 `@heguoliang/evergate-updates@0.18.1` 解包与 GitHub checksums.txt 互证一致；npm 五包均 0.18.1 且 `latest=0.18.1`（本次 registry 即时就位）。RISK 复查日期均未到期，不顺延；发版清单第 4 节升级 / 首装由用户自行决定。状态 → done
+
+#### T204: 请求日志详情按运维排障习惯重做——错误优先、全文可展开可复制、失败请求 Token 诚实、上游 request_id、复制诊断信息（P2，用户报告，v0.18.2）
+
+- 目标：用户截图：失败请求详情里重试轨迹的上游错误被 2 行截断且无法复制、顶层「错误」节整段缺失、失败请求仍显示「合计 tokens 0」。按运维排障顺序（是什么失败了 → 为什么 → 在哪一步 → 消耗多少 → 谁发的）重做详情，让它真正能用于排障与提工单
+- 事实（本机实例 #17740）：`status_code=400`，顶层 `error_type / error_message` 均为空，失败原因只在 retry_trace 最后一次尝试里（上游 400 JSON，含 `request_id`）；前端「错误」节以顶层字段为条件渲染 → 整段不出现
+- 验收标准：
+  1. 错误优先：详情分区顺序改为 摘要 → 错误 → 重试轨迹 → 用量 → 请求上下文；顶层错误为空时用最后一次真实尝试的 `error_type / error_message` 兜底（历史日志同样生效）
+  2. 全文不截断：错误正文与每次尝试的错误都全文换行显示，超过 240 字折叠为 6 行并可展开；每处都有复制按钮复制全文（不再是 `title` 提示）
+  3. 上游 request_id：从错误原文提取 `request_id`（大小写不敏感）单独展示并一键复制，便于找供应商工单
+  4. 失败请求 Token 诚实：失败时摘要「合计 tokens」与用量三格显示「—」并提示「失败请求不计 usage」；成功但 usage 缺失沿用原提示
+  5. 摘要带补「客户端」（UA 第一段，如 `Codex Desktop/0.174.0-alpha.17`）；请求上下文补「发生时间」（本地完整）与「UTC」（ISO 可复制）便于与上游日志对时；`key #0`（熔断标记 / 无 key）不再显示
+  6. 「复制诊断信息」：纯文本汇总（编号 / UTC 时间 / 状态 / 模型链 / 渠道与 key / 令牌 / 客户端 / IP / 耗时 / Token / 错误分类与原文 / 逐次尝试），不含任何密钥；复制后 Toast
+  7. UI 用例 `logsDetailOps.test.tsx`：失败请求（顶层错误为空、两次尝试、长错误含 request_id）→ 错误节在用量之前且含全文与 request_id；两次尝试全文在 DOM 中、长文有展开按钮、每处有复制按钮；用量与摘要 Token 为「—」；客户端短名、UTC 行存在；复制诊断信息得到的文本含编号 / 模型 / 渠道 / 错误原文；熔断标记不显示 `key #0`。既有 `logsPage` / `feedbackAndNavDetails` 用例全过；lint / tsc / vitest / build 通过；`web/dist` 入库
+- 边界：只改详情展示与前端派生，不改后端日志字段与存储；不新增管理 API；不保存请求体（沿用隐私边界）
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-07 建卡 用户报告（截图 + 「整个详情的信息都审查调整，要符合运维操作习惯，真正起到作用」）；本机库副本核实 #17740 顶层错误为空、原因仅在轨迹
+
+#### T205: 发布 v0.18.2（P1，T204，PATCH）
+
+- 目标：发布 v0.18.2，交付请求日志详情重做
+- 验收标准：CHANGELOG `## v0.18.2` 与 tag 对应；openapi 0.18.2（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.2`；RISK 复查日期核对
+- 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-07 建卡 体验修复 → PATCH；T204 done 后执行
 
 ### 受阻 / 延后
 
