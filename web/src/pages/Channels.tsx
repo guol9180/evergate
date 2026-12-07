@@ -809,6 +809,8 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
   const close = guard.guard(onClose)
 
   const applyProfile = (next: ChannelPresetProfile) => {
+    // profile 隐含其供应商：供应商下拉与 profile 一起回写，否则下拉停在初始值（T202）
+    setValue('vendorId', next.vendor, { shouldDirty: true })
     setValue('profileId', next.id, { shouldDirty: true })
     setValue('protocol', next.protocol, { shouldDirty: true })
     setValue('baseUrl', next.baseUrl, { shouldDirty: true })
@@ -818,6 +820,12 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     if (!channel) setValue('name', next.defaultName, { shouldDirty: true })
   }
   const selectVendor = (id: string) => {
+    if (id === CUSTOM_CHANNEL_PRESET) {
+      // 切到自定义：保留当前地址与协议作为起点，解锁名称 / 协议 / 调度字段
+      setValue('vendorId', CUSTOM_CHANNEL_PRESET, { shouldDirty: true })
+      setValue('profileId', CUSTOM_CHANNEL_PRESET, { shouldDirty: true })
+      return
+    }
     const next = findChannelVendor(id)
     if (!next) return
     applyProfile(next.profiles[0])
@@ -952,7 +960,10 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
             <Select
               value={vendorId}
               onValueChange={selectVendor}
-              options={CHANNEL_VENDORS.map((v) => ({ value: v.id, label: t(v.labelKey) }))}
+              options={[
+                { value: CUSTOM_CHANNEL_PRESET, label: t('preset.custom.label') },
+                ...CHANNEL_VENDORS.map((v) => ({ value: v.id, label: t(v.labelKey) })),
+              ]}
             />
           </Field>
           <Field label={t('channels.form.profile')} hint={t('channels.form.profileHint')}>
