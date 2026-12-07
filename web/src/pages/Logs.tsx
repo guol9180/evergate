@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react'
 import { parseAsInteger, parseAsIsoDateTime, parseAsString, useQueryState } from 'nuqs'
 import { endOfDay, startOfDay } from 'date-fns'
 import type { DateRange } from 'react-day-picker'
-import { ArrowRight, ChevronDown, ChevronUp, Download, Filter, RefreshCw, RotateCcw, ScrollText } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, Copy, Download, Filter, RefreshCw, RotateCcw, ScrollText } from 'lucide-react'
 import { buildLogQuery, downloadAdminFile, useChannels, useLogModels, useLogs, useTokens } from '../api/hooks'
 import {
   Alert,
@@ -31,7 +31,8 @@ import type { ColumnVisibilityState } from '@tanstack/react-table'
 import { notify } from '../components/Toaster'
 import RetryTimeline, { lastAttempt } from '../components/RetryTimeline'
 import type { RequestLog } from '../api/types'
-import { describeUpstreamError, fmtInt, fmtMs, httpStatusTone, kindText, kindTone, statusTone } from '../lib/format'
+import { describeUpstreamError, fmtDateTimeFull, fmtInt, fmtMs, httpStatusTone, kindText, kindTone, statusTone } from '../lib/format'
+import { copyText } from '../lib/clipboard'
 import { usePageTitle } from '../lib/usePageTitle'
 import { modelFacetOptions } from '../lib/logModels'
 import { colon, t, tf, type MessageKey } from '../lib/i18n'
@@ -470,6 +471,7 @@ function LogDrawer({ log, onClose, onFilter }: { log: RequestLog | null; onClose
 // 日志详情：摘要带先回答「成败 / 模型 / 渠道 / 耗时 / 成本」；下方分组只放摘要带没有的信息，同一事实不出现第二次。
 function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: DetailFilter) => void }) {
   const ok = log.status_code >= 200 && log.status_code < 400
+  const failed = !ok
   const tone = httpStatusTone(log.status_code)
   const last = lastAttempt(log.retry_trace)
   const channelID = log.channel_id || last?.channel_id
@@ -479,17 +481,64 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
     log.channel_name ||
     (last?.channel_name ? tf('logs.detail.lastAttemptOf', { channel: last.channel_name, note: t('logs.detail.lastAttempt') }) : '')
   const chain = modelChain(log)
-  const upstream = describeUpstreamError(log.error_message)
+  // 顶层错误为空（如上游 400 直通只落在轨迹里）时，用最后一次真实尝试的错误兜底，历史日志同样能看到原因
+  const errorType = log.error_type || last?.error_type || ''
+  const errorMessage = log.error_message || last?.error_message || ''
+  const upstream = describeUpstreamError(errorMessage)
+  // 上游 request_id 单独拎出来：找供应商工单时直接复制
+  const upstreamRequestId = /request_id["':\s]+([A-Za-z0-9-]{8,})/i.exec(errorMessage)?.[1]
   // 成功但输入 / 输出 token 均为 0：上游没有返回 usage，Token 数字不可信（口径与用量页 no_usage_requests 一致）
-  const noUsage = log.status_code >= 200 && log.status_code < 400 && (log.prompt_tokens || 0) + (log.completion_tokens || 0) === 0
+  const noUsage = ok && (log.prompt_tokens || 0) + (log.completion_tokens || 0) === 0
   const attempts = log.retry_trace ?? []
+  const client = shortClient(log.user_agent)
+  // 失败请求不结算 usage：Token 一律显示「—」，不用 0 冒充已知值
+  const tokenCell = (n: number | null | undefined) => (failed ? '—' : fmtInt(n))
   const tint =
     tone === 'success'
       ? 'border-success-border bg-success-subtle'
       : tone === 'warning'
         ? 'border-warning-border bg-warning-subtle'
         : 'border-danger-border bg-danger-subtle'
+  const copyDiagnostics = async () => {
+    const copied = await copyText(diagnosticsText(log, { type: errorType, message: errorMessage }, chain, channelLabel, keyID))
+    notify.success(copied ? t('common.copied') : t('toast.failed'))
+  }
+  const errorSection =
+    errorType || errorMessage ? (
+      <Disclosure
+        title={t('logs.section.error')}
+        badge={
+          <Badge tone={kindTone(errorType)} compact>
+            {kindText(errorType)}
+          </Badge>
+        }
+      >
+        <Alert
+          tone="danger"
+          data-upstream="true"
+          title={upstreamSummary(upstream.text) ?? undefined}
+          action={<CopyButton compact value={errorMessage} label={t('logs.error.copy')} />}
+        >
+          {upstream.code && (
+            <div className="mb-1">
+              <Badge tone="neutral" compact>
+                {tf('retry.upstreamCode', { code: upstream.code })}
+              </Badge>
+            </div>
+          )}
+          {upstreamRequestId && (
+            <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-subtle">{t('logs.detail.requestId')}</span>
+              <code className="break-all font-mono text-foreground-soft">{upstreamRequestId}</code>
+              <CopyButton compact value={upstreamRequestId} label={t('common.copy')} side="left" />
+            </div>
+          )}
+          <ErrorBlock text={upstream.text} />
+        </Alert>
+      </Disclosure>
+    ) : null
 
+  // 分区顺序即排障顺序：摘要（成败 / 模型 / 渠道 / 耗时）→ 错误（为什么失败）→ 重试轨迹（在哪一步）→ 用量（消耗多少）→ 上下文（谁发的）
   return (
     <div className="space-y-[var(--eg-control-gap)]">
       <section className={`rounded-lg border p-3 ${tint}`}>
@@ -542,13 +591,23 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
             {colon()}
             <span className="font-medium text-foreground-soft">{log.token_name || '—'}</span>
           </span>
+          {client && (
+            <span>
+              {t('logs.detail.client')}
+              {colon()}
+              <span className="font-medium text-foreground-soft">{client}</span>
+            </span>
+          )}
         </div>
         <dl className="mt-3 grid grid-cols-3 gap-2">
           <SummaryStat label={t('table.firstToken')} value={fmtMs(log.first_token_ms || undefined)} />
           <SummaryStat label={t('table.totalMs')} value={fmtMs(log.total_ms || undefined)} />
-          <SummaryStat label={t('log.field.totalTokens')} value={fmtInt(log.total_tokens || 0)} />
+          <SummaryStat label={t('log.field.totalTokens')} value={failed ? '—' : fmtInt(log.total_tokens || 0)} />
         </dl>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-line-strong/50 pt-3">
+          <Button size="sm" variant="outline" className="bg-surface" onClick={() => void copyDiagnostics()}>
+            <Copy size={12} /> {t('logs.detail.copyDiagnostics')}
+          </Button>
           {channelID ? (
             <Button size="sm" variant="outline" className="bg-surface" onClick={() => onFilter({ channel_id: String(channelID) })}>
               <Filter size={12} /> {t('logs.detail.filterChannel')}
@@ -565,48 +624,7 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
         </div>
       </section>
 
-      <Disclosure title={t('logs.section.usage')}>
-        <div className="grid grid-cols-3 gap-2">
-          <TokenStat label={t('log.field.promptTokens')} value={fmtInt(log.prompt_tokens)} />
-          <TokenStat label={t('log.field.completionTokens')} value={fmtInt(log.completion_tokens)} />
-          <TokenStat label={t('log.field.totalTokens')} value={fmtInt(log.total_tokens || 0)} />
-          {!!log.cached_tokens && <TokenStat label={t('log.field.cachedTokens')} value={fmtInt(log.cached_tokens)} />}
-          {!!log.cache_write_tokens && <TokenStat label={t('log.field.cacheWriteTokens')} value={fmtInt(log.cache_write_tokens)} />}
-          {!!log.reasoning_tokens && <TokenStat label={t('log.field.reasoningTokens')} value={fmtInt(log.reasoning_tokens)} />}
-        </div>
-        {noUsage && (
-          <Alert tone="neutral" className="mt-2">
-            <p>{t('logs.detail.noUsage')}</p>
-          </Alert>
-        )}
-      </Disclosure>
-
-      {(log.error_message || log.error_type) && (
-        <Disclosure
-          title={t('logs.section.error')}
-          badge={
-            <Badge tone={kindTone(log.error_type)} compact>
-              {kindText(log.error_type)}
-            </Badge>
-          }
-        >
-          <Alert
-            tone="danger"
-            data-upstream="true"
-            title={upstreamSummary(upstream.text) ?? undefined}
-            action={<CopyButton compact value={log.error_message} label={t('logs.error.copy')} />}
-          >
-            {upstream.code && (
-              <div className="mb-1">
-                <Badge tone="neutral" compact>
-                  {tf('retry.upstreamCode', { code: upstream.code })}
-                </Badge>
-              </div>
-            )}
-            <ErrorBlock text={upstream.text} />
-          </Alert>
-        </Disclosure>
-      )}
+      {errorSection}
 
       <Disclosure
         title={t('logs.trace.title')}
@@ -621,9 +639,31 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
         <RetryTimeline attempts={log.retry_trace} />
       </Disclosure>
 
+      <Disclosure title={t('logs.section.usage')}>
+        <div className="grid grid-cols-3 gap-2">
+          <TokenStat label={t('log.field.promptTokens')} value={tokenCell(log.prompt_tokens)} />
+          <TokenStat label={t('log.field.completionTokens')} value={tokenCell(log.completion_tokens)} />
+          <TokenStat label={t('log.field.totalTokens')} value={tokenCell(log.total_tokens || 0)} />
+          {!!log.cached_tokens && <TokenStat label={t('log.field.cachedTokens')} value={fmtInt(log.cached_tokens)} />}
+          {!!log.cache_write_tokens && <TokenStat label={t('log.field.cacheWriteTokens')} value={fmtInt(log.cache_write_tokens)} />}
+          {!!log.reasoning_tokens && <TokenStat label={t('log.field.reasoningTokens')} value={fmtInt(log.reasoning_tokens)} />}
+        </div>
+        {failed ? (
+          <Alert tone="neutral" className="mt-2">
+            <p>{t('logs.detail.failedNoUsage')}</p>
+          </Alert>
+        ) : noUsage ? (
+          <Alert tone="neutral" className="mt-2">
+            <p>{t('logs.detail.noUsage')}</p>
+          </Alert>
+        ) : null}
+      </Disclosure>
+
       <Disclosure title={t('logs.section.context')} defaultOpen={false}>
         <FieldGrid
           rows={[
+            { label: t('logs.detail.time'), value: fmtDateTimeFull(log.created_at) },
+            { label: t('logs.detail.timeUtc'), value: log.created_at, mono: true, copy: log.created_at },
             { label: t('log.field.clientIP'), value: log.ip || '—', mono: true, copy: log.ip || undefined },
             { label: t('log.field.userAgent'), value: log.user_agent || '—', mono: true, copy: log.user_agent || undefined, wide: true },
             { label: t('log.field.configOverride'), value: log.config_override || '—', mono: true, wide: true },
@@ -633,6 +673,58 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
       </Disclosure>
     </div>
   )
+}
+
+/** 客户端短名：UA 第一段（`Codex Desktop/0.174.0-alpha.17 (Windows …)` → `Codex Desktop/0.174.0-alpha.17`），全文留在请求上下文。 */
+function shortClient(ua: string | null | undefined): string {
+  const head = (ua ?? '').split(' (')[0].trim()
+  return head.length > 48 ? `${head.slice(0, 48)}…` : head
+}
+
+/** 诊断信息纯文本：贴到工单 / 聊天里就能看懂一条请求的来龙去脉；不含任何密钥（令牌名不是密钥）。 */
+function diagnosticsText(
+  log: RequestLog,
+  error: { type: string; message: string },
+  chain: { model: string }[],
+  channelLabel: string,
+  keyID: number | undefined,
+): string {
+  const ok = log.status_code >= 200 && log.status_code < 400
+  const lines = [
+    tf('logs.detail.title', { id: log.id }),
+    `${t('logs.detail.timeUtc')}: ${log.created_at}`,
+    `${t('table.status')}: ${log.status_code} ${ok ? t('logs.detail.success') : t('logs.detail.failed')}${log.stream ? ` · ${t('log.field.stream')}` : ''}`,
+    `${t('table.model')}: ${chain.map((seg) => seg.model).join(' → ')}`,
+    `${t('table.channel')}: ${channelLabel || '—'}${keyID ? ` · ${t('log.field.keyId')} #${keyID}` : ''}`,
+    `${t('table.token')}: ${log.token_name || '—'}`,
+    `${t('log.field.userAgent')}: ${log.user_agent || '—'}`,
+    `${t('log.field.clientIP')}: ${log.ip || '—'}`,
+    `${t('table.firstToken')}: ${fmtMs(log.first_token_ms || undefined)} · ${t('table.totalMs')}: ${fmtMs(log.total_ms || undefined)}`,
+    `${t('log.field.totalTokens')}: ${ok ? fmtInt(log.total_tokens || 0) : '—'} (${t('log.field.promptTokens')} ${ok ? fmtInt(log.prompt_tokens) : '—'} / ${t('log.field.completionTokens')} ${ok ? fmtInt(log.completion_tokens) : '—'})`,
+  ]
+  if (error.type || error.message) {
+    lines.push(`${t('logs.section.error')}: ${error.type ? kindText(error.type) : ''}`.trim())
+    if (error.message) lines.push(error.message)
+  }
+  const attempts = log.retry_trace ?? []
+  if (attempts.length > 0) lines.push(`${t('logs.trace.title')}:`)
+  for (const a of attempts) {
+    const head = [
+      tf('retry.attempt', { n: a.attempt }),
+      a.channel_name || '—',
+      a.key_id ? `key #${a.key_id}` : '',
+      a.status_code ? `HTTP ${a.status_code}` : '',
+      fmtMs(a.elapsed_ms),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    const reason =
+      a.error_type || a.error_message
+        ? `\n    ${[a.error_type ? kindText(a.error_type) : '', a.error_message ?? ''].filter(Boolean).join(' ')}`
+        : ''
+    lines.push(`  ${head}${reason}`)
+  }
+  return lines.join('\n')
 }
 /** 模型映射链：原始模型（仅降级时存在）→ 对外模型 → 上游模型；相邻重名合并。 */
 function modelChain(log: RequestLog): { model: string; role: 'original' | 'public' | 'upstream' }[] {
@@ -702,13 +794,16 @@ function FieldGrid({ rows }: { rows: FieldRow[] }) {
   )
 }
 
-/** 错误正文：超过 3 行先折叠，可展开。 */
+/** 错误正文：超过 240 字先折叠为 6 行，可展开；与重试轨迹的尝试级错误同一口径（T204）。 */
 function ErrorBlock({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false)
-  const long = text.length > 160
+  const long = text.length > 240
   return (
     <>
-      <div className={`whitespace-pre-wrap break-all font-mono text-[11px] leading-5 ${long && !expanded ? 'line-clamp-3' : ''}`}>
+      <div
+        data-upstream="true"
+        className={`whitespace-pre-wrap break-all font-mono text-[11px] leading-5 ${long && !expanded ? 'line-clamp-6' : ''}`}
+      >
         {text}
       </div>
       {long && (

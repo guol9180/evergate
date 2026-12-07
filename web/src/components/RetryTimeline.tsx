@@ -1,8 +1,12 @@
-import { ArrowRight, CornerDownRight } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight, ChevronDown, ChevronUp, CornerDownRight } from 'lucide-react'
 import type { RetryAttempt } from '../api/types'
 import { describeUpstreamError, fmtMs, httpStatusTone, kindText, kindTone } from '../lib/format'
 import { t, tf } from '../lib/i18n'
-import { Badge } from './ui'
+import { Badge, Button, CopyButton } from './ui'
+
+/** 尝试级错误全文超过该长度先折叠为 6 行；复制按钮始终复制全文（T204）。 */
+const ATTEMPT_ERROR_CLAMP_CHARS = 240
 
 /** 最后一次真实上游尝试（跳过模型降级边界）；失败请求的渠道 / key 以它为准。 */
 export function lastAttempt(attempts: RetryAttempt[] | null | undefined): RetryAttempt | null {
@@ -63,12 +67,15 @@ function FallbackBoundary({ a }: { a: RetryAttempt }) {
 function AttemptRow({ a, last }: { a: RetryAttempt; last: boolean }) {
   const ok = !a.error_type && !a.error_message
   const upstream = describeUpstreamError(a.error_message)
+  const [expanded, setExpanded] = useState(false)
+  const long = upstream.text.length > ATTEMPT_ERROR_CLAMP_CHARS
   return (
     <div className={`min-w-0 flex-1 ${last ? 'pb-0' : 'pb-4'}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <span className="font-semibold text-foreground-soft">{tf('retry.attempt', { n: a.attempt })}</span>
         <span className="font-medium text-foreground">{a.channel_name || '—'}</span>
-        <span className="text-subtle">key #{a.key_id}</span>
+        {/* 熔断跳过 / 模型降级边界没有 key，不显示误导性的 key #0（T204） */}
+        {!!a.key_id && <span className="text-subtle">key #{a.key_id}</span>}
         {!!a.status_code && (
           <Badge tone={httpStatusTone(a.status_code)} compact>
             HTTP {a.status_code}
@@ -79,18 +86,37 @@ function AttemptRow({ a, last }: { a: RetryAttempt; last: boolean }) {
       {ok ? (
         <div className="mt-0.5 text-xs text-success-text">{t('retry.success')}</div>
       ) : (
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-          <Badge tone={kindTone(a.error_type)} compact>
-            {kindText(a.error_type)}
-          </Badge>
-          {upstream.code && (
-            <Badge tone="neutral" compact>
-              {tf('retry.upstreamCode', { code: upstream.code })}
+        <div className="mt-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <Badge tone={kindTone(a.error_type)} compact>
+              {kindText(a.error_type)}
             </Badge>
-          )}
-          <span className="line-clamp-2 min-w-0 break-all text-muted-foreground" data-upstream="true" title={upstream.text}>
+            {upstream.code && (
+              <Badge tone="neutral" compact>
+                {tf('retry.upstreamCode', { code: upstream.code })}
+              </Badge>
+            )}
+            <CopyButton compact value={a.error_message ?? ''} label={t('logs.error.copy')} className="ml-auto" side="left" />
+          </div>
+          {/* 排障要的是全文：换行显示、长文折叠 6 行可展开，复制按钮复制全文（T204） */}
+          <div
+            data-upstream="true"
+            className={`mt-1 whitespace-pre-wrap break-all font-mono text-[11px] leading-5 text-muted-foreground ${long && !expanded ? 'line-clamp-6' : ''}`}
+          >
             {upstream.text}
-          </span>
+          </div>
+          {long && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-1 -ml-2 h-7 px-2 text-[11px]"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              {expanded ? t('logs.error.collapse') : t('logs.error.expand')}
+            </Button>
+          )}
         </div>
       )}
     </div>

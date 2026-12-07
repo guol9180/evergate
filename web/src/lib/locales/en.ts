@@ -1160,6 +1160,13 @@ const en: Record<MessageKey, string> = {
   'chart.noUsageCount': '{count}',
   'dashboard.kpi.todayTokens': 'Tokens today',
   'logs.detail.noUsage': 'The upstream returned no usage; token counts for this request are unknown. Request and latency are recorded.',
+  'logs.detail.failedNoUsage':
+    'Failed requests are not charged for usage, so tokens show as —; the request and latency are still recorded.',
+  'logs.detail.copyDiagnostics': 'Copy diagnostics',
+  'logs.detail.client': 'Client',
+  'logs.detail.time': 'Time',
+  'logs.detail.timeUtc': 'UTC',
+  'logs.detail.requestId': 'Upstream request_id',
 }
 
 export default en

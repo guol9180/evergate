@@ -1113,6 +1113,12 @@ const zhCN = {
   'chart.noUsageCount': '{count} 条',
   'dashboard.kpi.todayTokens': '今日 Token',
   'logs.detail.noUsage': '上游未返回 usage，这条请求的 Token 数不可信；请求与延迟已正常记录。',
+  'logs.detail.failedNoUsage': '失败请求不结算 usage，Token 显示「—」；请求与耗时已正常记录。',
+  'logs.detail.copyDiagnostics': '复制诊断信息',
+  'logs.detail.client': '客户端',
+  'logs.detail.time': '发生时间',
+  'logs.detail.timeUtc': 'UTC',
+  'logs.detail.requestId': '上游 request_id',
 }
 
 export default zhCN

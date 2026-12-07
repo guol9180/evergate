@@ -1117,9 +1117,11 @@ P0 功能完成定义（1–10 全部通过）：
   7. UI 用例 `logsDetailOps.test.tsx`：失败请求（顶层错误为空、两次尝试、长错误含 request_id）→ 错误节在用量之前且含全文与 request_id；两次尝试全文在 DOM 中、长文有展开按钮、每处有复制按钮；用量与摘要 Token 为「—」；客户端短名、UTC 行存在；复制诊断信息得到的文本含编号 / 模型 / 渠道 / 错误原文；熔断标记不显示 `key #0`。既有 `logsPage` / `feedbackAndNavDetails` 用例全过；lint / tsc / vitest / build 通过；`web/dist` 入库
 - 边界：只改详情展示与前端派生，不改后端日志字段与存储；不新增管理 API；不保存请求体（沿用隐私边界）
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-07 建卡 用户报告（截图 + 「整个详情的信息都审查调整，要符合运维操作习惯，真正起到作用」）；本机库副本核实 #17740 顶层错误为空、原因仅在轨迹
+  - 2026-12-07 执行 `Logs.tsx` LogDetail 重做：分区顺序 摘要 → 错误 → 重试轨迹 → 用量 → 请求上下文；顶层错误为空时用 `lastAttempt` 兜底；错误节提取 `request_id` 单独展示 + 复制；`ErrorBlock` 阈值 240 字 / 折叠 6 行；失败请求 `tokenCell` 一律「—」+ `failedNoUsage` 提示；摘要带补「客户端」短名与「复制诊断信息」（`diagnosticsText` 纯文本，不含密钥）；请求上下文补「发生时间」（`fmtDateTimeFull`）与「UTC」（可复制）。`RetryTimeline.tsx` 尝试行：全文换行、>240 字折叠 6 行可展开、每次尝试独立「复制错误原文」、`key #0` 不显示。zh-CN / en 各 6 条新文案
+  - 2026-12-07 验证 `logsDetailOps.test.tsx` 2 例（复刻 #17740：顶层错误为空 + 熔断标记 + 网络层长错误 + 上游 400 JSON）：分区顺序、错误节全文与 request_id、尝试级全文在 DOM、长文展开 / 收起、复制按钮数、无 `key #0`、失败 Token「—」与提示、客户端短名；复制诊断信息（mock `copyText` 捕获）文本含编号 / UTC / 模型 / 渠道 / 错误原文 / request_id / 逐次尝试。调试中发现 jsdom 下 `navigator.clipboard` 桩拦不到应用内的 `copyText`（DOM 点击已到达按钮、无未处理拒绝），改用模块 mock 捕获文本，`copyText` 自身仍由 `clipboard.test` 覆盖。既有 `logsPage` 14 例 / `feedbackAndNavDetails` 5 例全过；vitest 46 文件 182 例、node 单测 45 例、lint / prettier / `tsc -b` 清零；`make build` 通过，`web/dist` 重建入库。未跑 `audit:layout`（需 Chrome + 运行中的新构建实例；本机 8787 跑的是已安装的 v0.18.1）。状态 → done
 
 #### T205: 发布 v0.18.2（P1，T204，PATCH）
 
@@ -1127,9 +1129,11 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.18.2` 与 tag 对应；openapi 0.18.2（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.2`；RISK 复查日期核对
 - 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：in-progress
 - 进度：
   - 2026-12-07 建卡 体验修复 → PATCH；T204 done 后执行
+  - 2026-12-07 执行 发版准备：CHANGELOG `## v0.18.2`、openapi 0.18.2
+  - 2026-12-07 本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0、`go test -p 1 ./...` 30 包全过、web lint / prettier / `tsc -b` 清零、node 单测 45 例、vitest 46 文件 182 例、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all` 四平台成功、actionlint 通过；`make audit-web` 首次因 npm audit 端点请求失败（`registry.npmjs.org/-/npm/v1/security/audits/quick` 返回错误，网络瞬时）退出 2，重试后 0 漏洞通过
 
 ### 受阻 / 延后
 
