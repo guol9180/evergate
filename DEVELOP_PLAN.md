@@ -1008,15 +1008,20 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-05 验证 `npm run lint` / `format:check` / `tsc -b` 清零；node 单测 44 例；vitest 44 文件 177 例全过；`npm run build` 与 `make build` 通过且 `web/dist` 内容无变化（jsdom 仅开发依赖，不发版）；`make audit-web` 0 漏洞；`package.json` 只改 jsdom 一行、无新增依赖。状态 → done
   - 2026-12-05 验证 以 `b61d398` 推送 main；CI `47531856518` 全绿（Quality 3.4 min、Security 0.6 min），日志中 `whatwg-encoding` deprecated 0 次、`Node.js 20 is deprecated` 0 次，仅剩 `eslint@9.39.5` deprecated 1 次（T199 deferred，上游阻塞）
 
-#### T199: ESLint 10 升级——受 eslint-plugin-jsx-a11y peer 范围阻塞（P3，延后）
+#### T199: ESLint 10 升级——用 npm overrides 过渡 jsx-a11y 滞后的 peer 范围（P3，延后→重启，不发版）
 
-- 目标：消除 `npm warn deprecated eslint@9.39.5: This version is no longer supported`，升级到 ESLint 10（`@eslint/js` 10、`eslint-plugin-react-hooks` 7、typescript-eslint 8.74 已支持 `^10`）
-- 验收标准：`eslint@^10` + `@eslint/js@^10` + `eslint-plugin-react-hooks@^7` + `eslint-plugin-jsx-a11y` 声明支持 eslint 10 的版本；`npm install` 无 ERESOLVE / 无 deprecated；`npm run lint` 通过（按 ESLint 10 迁移指南调整配置）；CI 全绿
-- 边界：不使用 `--legacy-peer-deps` / `--force` 绕过 peer 校验；不替换或移除 jsx-a11y 门禁
-- 阻塞项：`eslint-plugin-jsx-a11y@6.10.2`（最新）peer `eslint: ^3 || … || ^9`，`npm install --dry-run eslint@10.16.0 @eslint/js@10.0.1 eslint-plugin-react-hooks@7.1.1` 实测 `ERESOLVE`（eresolve 报告列出 jsx-a11y）；类型：外部（上游发版）；重启条件：jsx-a11y 发布声明 eslint `^10` 的版本（`npm view eslint-plugin-jsx-a11y peerDependencies.eslint` 含 10）；复查日期：2027-01-15
-- 状态：deferred
+- 目标：消除 `npm warn deprecated eslint@9.39.5: This version is no longer supported`，升级到 ESLint 10（`@eslint/js` 10、`eslint-plugin-react-hooks` 7、typescript-eslint 8.74 已支持 `^10`）；jsx-a11y 最新版 peer 仍为 `^3..^9` 且上游两年未发版、无 ESLint 10 PR，不再等待，改用 npm `overrides` 定点覆盖其 peer 范围作过渡
+- 验收标准：
+  1. `eslint@^10` + `@eslint/js@^10` + `eslint-plugin-react-hooks@^7`；`package.json` `overrides` 里 `"eslint-plugin-jsx-a11y": { "eslint": "$eslint" }`（dry-run 实测：有 overrides 解析成功，去掉即 `ERESOLVE`），`npm install` 无 ERESOLVE / 无 deprecated
+  2. `npm run lint` 通过（`--max-warnings=0`）：ESLint 10 `recommended` 新规则与 react-hooks 7 更严的 `exhaustive-deps` 若带来新告警，逐条判断——修代码或给出有理由的配置，不整体关闭
+  3. `tsc -b`、node 单测、vitest 全过；若 `web/src` 产品代码有改动则 `make build` 并按改动性质决定是否随下一版发（卡面预期：只动 lint 配置 / 测试 / 告警修复，不发版）
+  4. `docs/agents/开发环境.md` 写明 overrides 的原因与删除条件；RISK #12 改为「已缓解」；CI 日志 `deprecated eslint@` 0 次
+- 边界：不使用 `--legacy-peer-deps` / `--force` 绕过 peer 校验；不替换或移除 jsx-a11y 门禁；不发版
+- 阻塞项：无（原阻塞：jsx-a11y peer 范围，已用 overrides 过渡）；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
 - 进度：
   - 2026-12-05 建卡 用户指令「修复」→ 实测阻塞后转 deferred；ESLint 9.39.5 为 `maintenance` dist-tag，npm 上整条 9.x 已标 deprecated；RISK 新增一行
+  - 2026-12-07 决策 用户问「怎么修」→ 盘点：jsx-a11y 6.10.2 发布于 2024-10、最后提交 2026-01，ESLint 10 支持 issue #1075 / #1081 无 PR；ESLint 10.0.0 发布于 2026-02-06，9.x 已 EOL；临时目录 dry-run 实测 npm `overrides` 可定点覆盖 peer 范围（无需 legacy-peer-deps）。用户决策「那就处理」：T199 由 deferred 重启，方案改为 overrides 过渡；发版口径：开发依赖不进产物，合入 main 即封住 CI 供应链面，不发版
 
 ### 受阻 / 延后
 
