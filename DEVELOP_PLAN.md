@@ -42,6 +42,7 @@
 | P11（已完成） | 2026-12-05 产品路线图决策批次（用途：内部路线图；主画像：个人开发者）：T188 客户端请求语料与协议契约自动化；T189 令牌页按客户端复制完整配置 + 验证此令牌；T190 概览故障切换事实条；T191 macOS 零签名分发路径可行性验证（只出结论不出安装器）；T193 合成 Response 缺省字段契约修复（T188 矩阵发现）；T192 发布 v0.16.0 | T188 / T193 / T189 / T190 / T191 全部 done，v0.16.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.16.0、资产 SHA256 一致）；T191 实测因用户无 Mac 环境未执行，调研保持 open、重启条件为拿到真机；执行顺序 T188 → T193 → T189 → T190，T191 只交付调研 + 验证脚本、实测需 macOS 真机并记入进度行；Windows 代码签名不购买，文档替代随 T192 |
 | P12（已完成） | 2026-12-05 别名路由修复与可解释性（用户报告：别名未走最高优先级）：T194 亲和按绑定优先级判断组边界；T195 绑定协议徽标 + 原生优先提示 + `native_preferred` 轨迹标记；T196 发布 v0.17.0；T197 GitHub Actions Node 20 弃用升级（CI 质量，不发版）；T198 前端依赖警告修复（jsdom 31 去 whatwg-encoding / audit minimatch）；T199 ESLint 10 升级（overrides 过渡 jsx-a11y 滞后 peer）——T197–T199 均 done，CI 日志依赖弃用警告清零 | T194 / T195 全部 done，v0.17.0 于 2026-12-05 发布（CI / Release 全绿、五包 0.17.0、资产 SHA256 经 npm 更新包与 checksums 互证）；根因结论：Codex 为 Responses 请求、优先级 1 绑定是 Chat 渠道，被原生优先后移（策略不变，见 FAQ） |
 | P13（已完成） | 2026-12-07 MiniMax 供应商预设：T200 按量付费 + M Plan 订阅 × 国内 / 国际 × Chat / Responses / Anthropic；T201 发布 v0.18.0（MINOR，随带 T197–T199 开发链路变更与 dist） | T200 / T201 全部 done，v0.18.0 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.0、资产 SHA256 经 npm 更新包互证）；MiniMax 真实 key 能力待用户用「渠道测试」复验（T200 进度行，复查 2026-12-14） |
+| P14（已建卡） | 2026-12-07 渠道表单供应商下拉修复：T202 切换供应商不回写 vendorId、自定义渠道供应商显示空白；T203 发布 v0.18.1（PATCH） | T202 按任务卡验收（UI 回归先红后绿）；T203 CI / Release / 五包 / 资产 SHA256 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1068,6 +1069,30 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-07 执行 打 annotated tag `v0.18.0` → `c3807b0`；Release `47757896532` 全绿（gate-ci 复用 → create-release 0.2 min（`softprops/action-gh-release@v3` 首次实跑，T197 验证通过）→ release 5.8 min → windows-installer 3.9 min → verify-release 2.5 min）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.18.0，2026-12-07T05:39:42Z）：Windows setup 10,864,599 B（SHA256 `850C4A904D90906719F23EFC76A525A77E7C3B8EF8BDFF7C6FAF5DEE7D4208CC`）、Linux tar.gz 11,998,829 B（SHA256 `76C21832FA8815947685992C3A4C372D28BB5CA0DD2B17D6C0B98763B1C776FB`）；无裸二进制、无 DMG
   - 2026-12-07 验证 资产 SHA256：从官方 npm registry 拉 `@heguoliang/evergate-updates@0.18.0`（22,326,280 B）解包，两个安装资产的大小 / SHA256 与包内 checksums.txt 一致，包内 checksums.txt 与 GitHub Release 的 checksums.txt 字节相同。npm 五包均 0.18.0 且 `latest=0.18.0`：主包与三平台子包即时就位，`evergate-updates` 在官方 registry 约 9.5 分钟后就位（05:49:09Z，与 v0.16.0 同现象），npmmirror 的 updates 包此刻仍在同步
   - 2026-12-07 说明 RISK 复查日期均未到期，不顺延；发版清单第 4 节升级 / 首装与 MiniMax 真实 key 复验（T200 进度行，复查 2026-12-14）由用户执行。状态 → done
+
+#### T202: 渠道表单供应商下拉修复——切换供应商不回写 vendorId、自定义渠道供应商显示空白（P1，用户报告，v0.18.1）
+
+- 目标：修复两条用户可见缺陷：① 新建 / 编辑渠道时切换供应商，供应商下拉一直停在初始值（新建即 OpenAI）——`selectVendor` 只调 `applyProfile` 写 profile / 协议 / 地址，从不写 `vendorId`（git 历史：`setValue('vendorId'` 从未出现过，自 T170 起如此；靠 profile 下拉仍能选出正确 profile 才没被察觉，用户本次以截图报告）；② `preset_id` 为空的自定义渠道（用户以 OpenAI 兼容方式建的 `minimax`，库中 preset_id=''、protocol=responses）编辑时供应商显示空白——初始值落到 `custom`，但供应商下拉没有该选项
+- 验收标准：
+  1. `applyProfile` 同时回写 `vendorId`（profile 隐含其供应商），切换供应商 / 切换 profile 后供应商下拉立即显示所选供应商
+  2. 供应商下拉新增首项「自定义」（`CUSTOM_CHANNEL_PRESET`）：自定义渠道编辑时显示「自定义」而非空白；从其它供应商切到「自定义」时 profile 同步切为自定义（保留地址作为起点、解锁字段）
+  3. UI 回归 `channelsVendorSelect.test.tsx`：新建切到 DeepSeek → 供应商显示 DeepSeek、profile 落 deepseek-main；编辑 `preset_id` 为空的渠道 → 供应商 / profile 均显示「自定义」，切到 DeepSeek 后地址变为官方根地址；供应商选「自定义」→ profile 变自定义且调度字段解锁
+  4. 既有 `channelsAndLogsBehavior` 用例全过；lint / tsc / vitest / build 通过；`web/dist` 入库；随 T203 发 v0.18.1（PATCH）
+- 边界：不改保存逻辑（`preset_id` 仍由 profileId 推导）；不改预设数据
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-07 建卡 用户报告（两张截图 + 「新增时供应商无法切换一直显示 openai」）；本机实例库副本核实：`minimax` 渠道 preset_id='' / protocol=responses / base_url=https://api.minimax.cn/v1
+
+#### T203: 发布 v0.18.1（P1，T202，PATCH）
+
+- 目标：发布 v0.18.1，交付渠道表单供应商下拉修复
+- 验收标准：CHANGELOG `## v0.18.1` 与 tag 对应；openapi 0.18.1（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.1`；RISK 复查日期核对
+- 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-07 建卡 修复 → PATCH；T202 done 后执行
 
 ### 受阻 / 延后
 
