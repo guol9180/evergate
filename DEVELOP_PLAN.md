@@ -45,7 +45,7 @@
 | P14（已完成） | 2026-12-07 渠道表单供应商下拉修复：T202 切换供应商不回写 vendorId、自定义渠道供应商显示空白；T203 发布 v0.18.1（PATCH） | T202 / T203 全部 done，v0.18.1 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.1、资产 SHA256 互证）；T190 性能预算用例改显式开启（EVERGATE_PERF_TESTS=1） |
 | P15（已完成） | 2026-12-07 请求日志详情按运维排障习惯重做：T204 错误优先 / 全文可展开可复制 / 失败请求 Token 诚实 / 上游 request_id / 复制诊断信息 / 时间与客户端上下文；T205 发布 v0.18.2（PATCH） | T204 / T205 全部 done，v0.18.2 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.2、资产 SHA256 互证） |
 | P16（已完成） | 2026-12-08 日志详情两处修正：T206 轨迹「复制错误原文」在无原文的过程标记上复制空串 → 无原文不显示按钮；2xx + 结算标记（usage_missing 等）由红色「错误」改为中性「结算说明」；T207 发布 v0.18.3（PATCH） | T206 / T207 全部 done，v0.18.3 于 2026-12-08 发布（CI / Release 全绿、五包 0.18.3、资产 SHA256 互证） |
-| P17（已建卡） | 2026-12-08 让「只能用 Chat 协议」的供应商（command-code-goat）也能服务 Codex：T208 R→CC 桥接产出的 assistant tool-call 消息补 `content: ""`（严格校验的上游拒绝缺省 content）；T209 发布 v0.18.4（PATCH） | T208 按任务卡验收（桥接用例锁定 content 形态）；T209 CI / Release / 五包 / 资产 SHA256 |
+| P17（已完成） | 2026-12-08 让「只能用 Chat 协议」的供应商（command-code-goat）也能服务 Codex：T208 R→CC 桥接产出的 assistant tool-call 消息补 `content: ""`（严格校验的上游拒绝缺省 content）；T209 发布 v0.18.4（PATCH） | T208 / T209 全部 done，v0.18.4 于 2026-12-08 发布（CI / Release 全绿、五包 0.18.4、资产 SHA256 互证）；用户侧配置：别名只绑 command-code-goat 的 Chat 渠道 → Codex 走 R→CC 桥接 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1192,11 +1192,14 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.18.4` 与 tag 对应；openapi 0.18.4（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.4`；RISK 复查日期核对
 - 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-08 建卡 修复 → PATCH；T208 done 后执行
   - 2026-12-08 执行 发版准备：CHANGELOG `## v0.18.4`、openapi 0.18.4
   - 2026-12-08 本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0、relay 86.2% / scheduler 93.6%、`go test -p 1 ./...` 30 包全过、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all` 四平台成功、`make audit-web` 0 漏洞、actionlint 通过；无前端改动
+  - 2026-12-08 执行 以 `a70d8eb` 快进合入 main 并推送；CI `48002574978` 全绿（Quality 3.9 min、Security 0.6 min、macOS skipped）
+  - 2026-12-08 执行 打 annotated tag `v0.18.4` → `a70d8eb`；Release `48003169414` 全绿（gate-ci → create-release 0.2 min → release 4.8 min → windows-installer 3.3 min → verify-release 2.5 min）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.18.4，2026-12-08T06:33:34Z）：Windows setup 10,865,532 B（SHA256 `9C6BD36EBF18C064B4960C1B82AEFAA3CCD56A8FE425BF19FF0F8EA5C824633B`）、Linux tar.gz 11,999,572 B（SHA256 `42BC722A698F852E5B3FC42F30895716A40D12CA12CA971474EA4331664E9068`）；无裸二进制、无 DMG
+  - 2026-12-08 验证 资产 SHA256 经 `@heguoliang/evergate-updates@0.18.4` 解包与 GitHub checksums.txt 互证一致；npm 五包均 0.18.4 且 `latest=0.18.4`（`evergate-updates` 在官方 registry 约 8.5 分钟后就位，与 v0.16.0 同现象）。RISK 复查日期均未到期；发版清单第 4 节升级 / 首装由用户自行决定。状态 → done
 
 ### 受阻 / 延后
 
