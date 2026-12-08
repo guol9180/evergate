@@ -503,10 +503,12 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
     const copied = await copyText(diagnosticsText(log, { type: errorType, message: errorMessage }, chain, channelLabel, keyID))
     notify.success(copied ? t('common.copied') : t('toast.failed'))
   }
+  // 2xx 上的 error_type 是结算标记（usage_missing 等）：只写日志、不影响使用，用中性「结算说明」呈现，不冒充失败（T206）
+  const settlementOnly = ok && (errorType !== '' || errorMessage !== '')
   const errorSection =
     errorType || errorMessage ? (
       <Disclosure
-        title={t('logs.section.error')}
+        title={settlementOnly ? t('logs.section.settlement') : t('logs.section.error')}
         badge={
           <Badge tone={kindTone(errorType)} compact>
             {kindText(errorType)}
@@ -514,12 +516,12 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
         }
       >
         <Alert
-          tone="danger"
+          tone={settlementOnly ? 'neutral' : 'danger'}
           data-upstream="true"
-          title={upstreamSummary(upstream.text) ?? undefined}
-          action={<CopyButton compact value={errorMessage} label={t('logs.error.copy')} />}
+          title={settlementOnly ? kindText(errorType) || undefined : (upstreamSummary(upstream.text) ?? undefined)}
+          action={errorMessage ? <CopyButton compact value={errorMessage} label={t('logs.error.copy')} /> : undefined}
         >
-          {upstream.code && (
+          {!settlementOnly && upstream.code && (
             <div className="mb-1">
               <Badge tone="neutral" compact>
                 {tf('retry.upstreamCode', { code: upstream.code })}
@@ -533,7 +535,7 @@ function LogDetail({ log, onFilter }: { log: RequestLog; onFilter: (patch: Detai
               <CopyButton compact value={upstreamRequestId} label={t('common.copy')} side="left" />
             </div>
           )}
-          <ErrorBlock text={upstream.text} />
+          {upstream.text ? <ErrorBlock text={upstream.text} /> : null}
         </Alert>
       </Disclosure>
     ) : null

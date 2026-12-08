@@ -66,6 +66,8 @@ function FallbackBoundary({ a }: { a: RetryAttempt }) {
 
 function AttemptRow({ a, last }: { a: RetryAttempt; last: boolean }) {
   const ok = !a.error_type && !a.error_message
+  // 熔断跳过 / 原生优先后移这类过程标记只有分类、没有原文：不能给一个复制空串的按钮（T206）
+  const message = (a.error_message ?? '').trim()
   const upstream = describeUpstreamError(a.error_message)
   const [expanded, setExpanded] = useState(false)
   const long = upstream.text.length > ATTEMPT_ERROR_CLAMP_CHARS
@@ -96,26 +98,30 @@ function AttemptRow({ a, last }: { a: RetryAttempt; last: boolean }) {
                 {tf('retry.upstreamCode', { code: upstream.code })}
               </Badge>
             )}
-            <CopyButton compact value={a.error_message ?? ''} label={t('logs.error.copy')} className="ml-auto" side="left" />
+            {!!message && <CopyButton compact value={message} label={t('logs.error.copy')} className="ml-auto" side="left" />}
           </div>
           {/* 排障要的是全文：换行显示、长文折叠 6 行可展开，复制按钮复制全文（T204） */}
-          <div
-            data-upstream="true"
-            className={`mt-1 whitespace-pre-wrap break-all font-mono text-[11px] leading-5 text-muted-foreground ${long && !expanded ? 'line-clamp-6' : ''}`}
-          >
-            {upstream.text}
-          </div>
-          {long && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="mt-1 -ml-2 h-7 px-2 text-[11px]"
-              aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-              {expanded ? t('logs.error.collapse') : t('logs.error.expand')}
-            </Button>
+          {message && (
+            <>
+              <div
+                data-upstream="true"
+                className={`mt-1 whitespace-pre-wrap break-all font-mono text-[11px] leading-5 text-muted-foreground ${long && !expanded ? 'line-clamp-6' : ''}`}
+              >
+                {upstream.text}
+              </div>
+              {long && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="mt-1 -ml-2 h-7 px-2 text-[11px]"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  {expanded ? t('logs.error.collapse') : t('logs.error.expand')}
+                </Button>
+              )}
+            </>
           )}
         </div>
       )}

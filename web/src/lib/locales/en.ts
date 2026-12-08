@@ -737,6 +737,7 @@ const en: Record<MessageKey, string> = {
   'logs.section.usage': 'Usage',
   'logs.section.error': 'Error',
   'logs.section.context': 'Request context',
+  'logs.section.settlement': 'Billing note',
   'logs.error.expand': 'Show full message',
   'logs.error.collapse': 'Collapse',
   'logs.error.copy': 'Copy raw error',

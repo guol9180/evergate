@@ -1149,9 +1149,11 @@ P0 功能完成定义（1–10 全部通过）：
   4. UI 用例：轨迹中熔断标记行无复制按钮；点击有原文的尝试复制按钮，`copyText` 收到完整 `error_message`（含长错误与 400 JSON 原文）；成功 + `usage_missing` 的日志详情标题为「结算说明」、Alert 为 status 角色而非 alert、含徽标文案与英文原文。既有 `logsDetailOps` / `logsPage` 用例全过；lint / tsc / vitest / build 通过；`web/dist` 入库；随 T207 发 v0.18.3
 - 边界：不改后端、不改日志数据；不改失败请求的错误节呈现
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-08 建卡 用户报告两条（复制为空；结算标记影响使用的疑虑——排查结论：结算标记只写日志，不影响重试 / 熔断 / 亲和 / 指标 / 告警，见本会话排查记录：本机 491 条 usage_missing 全部 2xx）
+  - 2026-12-08 执行 `RetryTimeline.tsx`：尝试行 `message = error_message.trim()`，复制按钮与全文块都只在有原文时渲染（过程标记只剩分类徽标）；`Logs.tsx`：`settlementOnly = ok && errorType/Message 非空` → 2xx 结算标记用「结算说明」标题 + 中性 Alert + 本地化徽标文案为标题，英文原文等宽小字可复制；失败请求仍为红色「错误」节；错误 / 结算节复制按钮仅在原文非空时渲染。zh-CN / en 新增 `logs.section.settlement`
+  - 2026-12-08 验证 `logsDetailOps.test.tsx` 扩到 3 例：熔断标记行（`model_breaker_open`，无原文）无复制按钮；点击尝试 2 / 3 的复制按钮，`copyText` 收到的正是完整 `error_message`（长网络错误与 400 JSON 原文）；成功 + `usage_missing` 的日志详情标题为「结算说明」、无 alert 角色、结算块含徽标文案与英文原文、用量节沿用「上游未返回 usage」提示且无「失败」字样。既有 `logsPage` / `feedbackAndNavDetails` / `playgroundStreaming` 全过；vitest 46 文件 183 例、node 单测 45 例、lint / prettier / `tsc -b` 清零；`make build` 通过，`web/dist` 重建入库。状态 → done
 
 #### T207: 发布 v0.18.3（P1，T206，PATCH）
 
@@ -1159,9 +1161,11 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.18.3` 与 tag 对应；openapi 0.18.3（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.3`；RISK 复查日期核对
 - 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：in-progress
 - 进度：
   - 2026-12-08 建卡 修复 → PATCH；T206 done 后执行
+  - 2026-12-08 执行 发版准备：CHANGELOG `## v0.18.3`、openapi 0.18.3
+  - 2026-12-08 本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0、`go test -p 1 ./...` 30 包全过、web lint / prettier / `tsc -b` 清零、node 单测 45 例、vitest 46 文件 183 例、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all` 四平台成功、`make audit-web` 0 漏洞、actionlint 通过
 
 ### 受阻 / 延后
 

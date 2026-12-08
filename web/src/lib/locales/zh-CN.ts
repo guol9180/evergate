@@ -703,6 +703,7 @@ const zhCN = {
   'logs.section.usage': '用量',
   'logs.section.error': '错误',
   'logs.section.context': '请求上下文',
+  'logs.section.settlement': '结算说明',
   'logs.error.expand': '展开全文',
   'logs.error.collapse': '收起',
   'logs.error.copy': '复制错误原文',

@@ -66,6 +66,41 @@ const failedLog: RequestLog = {
 
 // 复制走 lib/clipboard.copyText：这里只捕获组件传入的诊断文本（copyText 自身由 clipboard.test 覆盖）
 const copied: string[] = []
+// 每个用例自行设置日志列表（失败请求 / 成功但无 usage 的结算标记）
+
+const state = vi.hoisted(() => ({ logs: [] as unknown[] }))
+
+// 成功请求 + 结算标记：2xx 上的 error_type 只是「未扣额度」的备注，不是失败
+
+const settlementLog: RequestLog = {
+  ...failedLog,
+
+  id: 18175,
+
+  status_code: 200,
+
+  error_type: 'usage_missing',
+
+  error_message: 'upstream success response did not include usage; quota not charged',
+
+  retry_trace: [
+    {
+      channel_id: 6,
+      channel_name: 'command-code-goat',
+      key_id: 9,
+      attempt: 1,
+      status_code: 200,
+      error_type: '',
+      error_message: '',
+      elapsed_ms: 4728,
+    },
+  ],
+
+  total_ms: 4728,
+
+  first_token_ms: 2112,
+}
+
 vi.mock('../../src/lib/clipboard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/lib/clipboard')>()
   return {
@@ -83,13 +118,15 @@ vi.mock('../../src/api/hooks', async (importOriginal) => {
     ...actual,
     useChannels: () => ({ data: { items: [] }, isPending: false }),
     useTokens: () => ({ data: { items: [] }, isPending: false }),
-    useLogs: () => ({ data: { items: [failedLog], total: 1 }, isPending: false, isFetching: false, refetch: vi.fn() }),
+    useLogs: () => ({ data: { items: state.logs, total: state.logs.length }, isPending: false, isFetching: false, refetch: vi.fn() }),
     useLogModels: () => ({ data: { items: [] }, isPending: false }),
   }
 })
 
 describe('请求日志详情按运维排障顺序重做（T204）', () => {
   it('puts the error first with the full upstream text and request_id, even when top-level error fields are empty', async () => {
+    state.logs = [failedLog]
+
     const user = userEvent.setup()
     render(
       <MemoryRouter>
@@ -124,6 +161,32 @@ describe('请求日志详情按运维排障顺序重做（T204）', () => {
     expect(within(dialog).getByRole('button', { name: t('logs.error.collapse') })).toBeTruthy()
     expect(within(dialog).getAllByRole('button', { name: t('logs.error.copy') }).length).toBeGreaterThanOrEqual(3)
 
+    // 熔断跳过这类过程标记只有分类没有原文：不显示复制按钮（T206 修复前复制出来是空串）
+
+    const breakerItem = within(dialog).getByText(kindText('model_breaker_open')).closest('li')
+
+    expect(breakerItem).not.toBeNull()
+
+    expect(within(breakerItem as HTMLElement).queryByRole('button', { name: t('logs.error.copy') })).toBeNull()
+
+    // 有原文的尝试：复制按钮传入的就是完整 error_message
+
+    copied.length = 0
+
+    const attempt2 = within(dialog)
+      .getByText(tf('retry.attempt', { n: 2 }))
+      .closest('li')
+
+    const attempt3 = within(dialog)
+      .getByText(tf('retry.attempt', { n: 3 }))
+      .closest('li')
+
+    await user.click(within(attempt2 as HTMLElement).getByRole('button', { name: t('logs.error.copy') }))
+
+    await user.click(within(attempt3 as HTMLElement).getByRole('button', { name: t('logs.error.copy') }))
+
+    expect(copied).toEqual([longNetworkError, upstream400])
+
     // 熔断跳过标记没有 key：不显示误导性的 key #0
     expect(within(dialog).queryByText(/key #0/)).toBeNull()
 
@@ -138,6 +201,8 @@ describe('请求日志详情按运维排障顺序重做（T204）', () => {
   })
 
   it('copy diagnostics produces a plain-text summary with id, models, channels and error text', async () => {
+    state.logs = [failedLog]
+
     const user = userEvent.setup()
     render(
       <MemoryRouter>
@@ -148,6 +213,7 @@ describe('请求日志详情按运维排障顺序重做（T204）', () => {
     )
     await user.click((await screen.findAllByRole('row'))[1])
     const dialog = await screen.findByRole('dialog', {}, { timeout: 4000 })
+    copied.length = 0
     await user.click(within(dialog).getByRole('button', { name: t('logs.detail.copyDiagnostics') }))
     expect(copied).toHaveLength(1)
     const text = copied[0]
@@ -163,5 +229,32 @@ describe('请求日志详情按运维排障顺序重做（T204）', () => {
     ]) {
       expect(text).toContain(needle)
     }
+  })
+  it('shows a 2xx settlement marker as a neutral billing note instead of a red error block (T206)', async () => {
+    state.logs = [settlementLog]
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <NuqsAdapter>
+          <Logs />
+        </NuqsAdapter>
+      </MemoryRouter>,
+    )
+    await user.click((await screen.findAllByRole('row'))[1])
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 4000 })
+    // 标题是「结算说明」而不是「错误」，Alert 是 status 不是 alert
+    expect(within(dialog).getByText(t('logs.section.settlement'))).toBeTruthy()
+    expect(within(dialog).queryByText(t('logs.section.error'))).toBeNull()
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    // 用量节的「上游未返回 usage」提示也是 status，按内容找到结算说明那一块
+    const note = within(dialog)
+      .getAllByRole('status')
+      .find((el) => within(el).queryByText(kindText('usage_missing')))
+    expect(note).toBeDefined()
+    expect(within(note as HTMLElement).getByText(kindText('usage_missing'))).toBeTruthy()
+    expect(within(note as HTMLElement).getByText(/quota not charged/)).toBeTruthy()
+    // 成功请求照常显示 Token（这里是 0 → 用量节按既有口径提示上游未返回 usage），不再出现「失败」字样
+    expect(within(dialog).queryByText(t('logs.detail.failedNoUsage'))).toBeNull()
+    expect(within(dialog).getByText(t('logs.detail.noUsage'))).toBeTruthy()
   })
 })
