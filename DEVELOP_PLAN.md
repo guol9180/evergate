@@ -44,7 +44,7 @@
 | P13（已完成） | 2026-12-07 MiniMax 供应商预设：T200 按量付费 + M Plan 订阅 × 国内 / 国际 × Chat / Responses / Anthropic；T201 发布 v0.18.0（MINOR，随带 T197–T199 开发链路变更与 dist） | T200 / T201 全部 done，v0.18.0 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.0、资产 SHA256 经 npm 更新包互证）；MiniMax 真实 key 能力待用户用「渠道测试」复验（T200 进度行，复查 2026-12-14） |
 | P14（已完成） | 2026-12-07 渠道表单供应商下拉修复：T202 切换供应商不回写 vendorId、自定义渠道供应商显示空白；T203 发布 v0.18.1（PATCH） | T202 / T203 全部 done，v0.18.1 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.1、资产 SHA256 互证）；T190 性能预算用例改显式开启（EVERGATE_PERF_TESTS=1） |
 | P15（已完成） | 2026-12-07 请求日志详情按运维排障习惯重做：T204 错误优先 / 全文可展开可复制 / 失败请求 Token 诚实 / 上游 request_id / 复制诊断信息 / 时间与客户端上下文；T205 发布 v0.18.2（PATCH） | T204 / T205 全部 done，v0.18.2 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.2、资产 SHA256 互证） |
-| P16（已建卡） | 2026-12-08 日志详情两处修正：T206 轨迹「复制错误原文」在无原文的过程标记上复制空串 → 无原文不显示按钮；2xx + 结算标记（usage_missing 等）由红色「错误」改为中性「结算说明」；T207 发布 v0.18.3（PATCH） | T206 按任务卡验收（UI 用例先红后绿）；T207 CI / Release / 五包 / 资产 SHA256 |
+| P16（已完成） | 2026-12-08 日志详情两处修正：T206 轨迹「复制错误原文」在无原文的过程标记上复制空串 → 无原文不显示按钮；2xx + 结算标记（usage_missing 等）由红色「错误」改为中性「结算说明」；T207 发布 v0.18.3（PATCH） | T206 / T207 全部 done，v0.18.3 于 2026-12-08 发布（CI / Release 全绿、五包 0.18.3、资产 SHA256 互证） |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1161,11 +1161,14 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.18.3` 与 tag 对应；openapi 0.18.3（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.3`；RISK 复查日期核对
 - 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-08 建卡 修复 → PATCH；T206 done 后执行
   - 2026-12-08 执行 发版准备：CHANGELOG `## v0.18.3`、openapi 0.18.3
   - 2026-12-08 本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0、`go test -p 1 ./...` 30 包全过、web lint / prettier / `tsc -b` 清零、node 单测 45 例、vitest 46 文件 183 例、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all` 四平台成功、`make audit-web` 0 漏洞、actionlint 通过
+  - 2026-12-08 执行 以 `b58bb1d` 快进合入 main 并推送；CI `47962860112` 全绿（Quality 4.6 min、Security 0.6 min、macOS skipped）
+  - 2026-12-08 执行 打 annotated tag `v0.18.3` → `b58bb1d`；Release `47963716725` 全绿（gate-ci → create-release 0.2 min → release 5.4 min → windows-installer 3.8 min → verify-release 2.6 min）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.18.3，2026-12-08T01:35:08Z）：Windows setup 10,861,853 B（SHA256 `EA3F0103AFB75479D1E45D86CB92BE4C7A765F2CA03B123A14A31A4E7C7F1650`）、Linux tar.gz 11,999,665 B（SHA256 `543C01598ABCF1886DE6F2710473D4306C2BB715D488496DCC49B4EEA07CE306`）；无裸二进制、无 DMG
+  - 2026-12-08 验证 资产 SHA256 经 `@heguoliang/evergate-updates@0.18.3` 解包与 GitHub checksums.txt 互证一致；npm 五包均 0.18.3 且 `latest=0.18.3`。RISK 复查日期均未到期；发版清单第 4 节升级 / 首装由用户自行决定。状态 → done
 
 ### 受阻 / 延后
 
