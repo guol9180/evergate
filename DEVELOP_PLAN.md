@@ -44,6 +44,7 @@
 | P13（已完成） | 2026-12-07 MiniMax 供应商预设：T200 按量付费 + M Plan 订阅 × 国内 / 国际 × Chat / Responses / Anthropic；T201 发布 v0.18.0（MINOR，随带 T197–T199 开发链路变更与 dist） | T200 / T201 全部 done，v0.18.0 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.0、资产 SHA256 经 npm 更新包互证）；MiniMax 真实 key 能力待用户用「渠道测试」复验（T200 进度行，复查 2026-12-14） |
 | P14（已完成） | 2026-12-07 渠道表单供应商下拉修复：T202 切换供应商不回写 vendorId、自定义渠道供应商显示空白；T203 发布 v0.18.1（PATCH） | T202 / T203 全部 done，v0.18.1 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.1、资产 SHA256 互证）；T190 性能预算用例改显式开启（EVERGATE_PERF_TESTS=1） |
 | P15（已完成） | 2026-12-07 请求日志详情按运维排障习惯重做：T204 错误优先 / 全文可展开可复制 / 失败请求 Token 诚实 / 上游 request_id / 复制诊断信息 / 时间与客户端上下文；T205 发布 v0.18.2（PATCH） | T204 / T205 全部 done，v0.18.2 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.2、资产 SHA256 互证） |
+| P16（已建卡） | 2026-12-08 日志详情两处修正：T206 轨迹「复制错误原文」在无原文的过程标记上复制空串 → 无原文不显示按钮；2xx + 结算标记（usage_missing 等）由红色「错误」改为中性「结算说明」；T207 发布 v0.18.3（PATCH） | T206 按任务卡验收（UI 用例先红后绿）；T207 CI / Release / 五包 / 资产 SHA256 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1137,6 +1138,30 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-07 执行 以 `ab78366` 快进合入 main 并推送；CI `47785108727` 全绿（Quality 4.3 min、Security 0.8 min、macOS skipped）
   - 2026-12-07 执行 打 annotated tag `v0.18.2` → `ab78366`；Release `47785960042` 全绿（gate-ci → create-release 0.2 min → release 4.5 min → windows-installer 3.9 min → verify-release 2.4 min）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.18.2，2026-12-07T09:02:45Z）：Windows setup 10,865,304 B（SHA256 `9120483D983D896DCCC9D12D513777D9A1905DA4B16D51C05CCD37209B057A98`）、Linux tar.gz 12,000,048 B（SHA256 `85471B068F7861B28B4006CB1941CFDFA65FBB8516466190B2B1CFF2163039AB`）；无裸二进制、无 DMG
   - 2026-12-07 验证 资产 SHA256 经 `@heguoliang/evergate-updates@0.18.2` 解包与 GitHub checksums.txt 互证一致；npm 五包均 0.18.2 且 `latest=0.18.2`。RISK 复查日期均未到期；发版清单第 4 节升级 / 首装由用户自行决定。状态 → done
+
+#### T206: 日志详情修正——轨迹复制原文为空、成功请求的结算标记不再显示为红色错误（P1，用户报告，v0.18.3）
+
+- 目标：① 用户报告「重试轨迹中的复制错误原文，复制出来是空的」：T204 给每个失败分支都渲染了复制按钮，但熔断跳过（`model_breaker_open`）/ 原生优先后移（`native_preferred`）这类过程标记只有 `error_type`、没有 `error_message`，按钮复制的是空串；② 用户前一条问题的排查结论：`usage_missing` 等结算标记只写日志、不影响使用，但 T204 后 2xx 成功请求只要 `error_type` 非空就渲染红色「错误」块 + 英文原文，看起来像失败
+- 验收标准：
+  1. `RetryTimeline` 尝试行：`error_message` 为空（过程标记）时不渲染「复制错误原文」按钮，只显示分类徽标；有原文的行复制按钮传入完整 `error_message`
+  2. 日志详情：2xx 且 `error_type` 非空（结算标记）时，分区标题改为「结算说明」、Alert 用中性色、标题为本地化徽标文案（如「上游未返回 usage（未扣额度）」），英文原文以等宽小字保留并可复制；失败请求（非 2xx）仍为红色「错误」节
+  3. 错误节 / 结算节的复制按钮仅在原文非空时渲染
+  4. UI 用例：轨迹中熔断标记行无复制按钮；点击有原文的尝试复制按钮，`copyText` 收到完整 `error_message`（含长错误与 400 JSON 原文）；成功 + `usage_missing` 的日志详情标题为「结算说明」、Alert 为 status 角色而非 alert、含徽标文案与英文原文。既有 `logsDetailOps` / `logsPage` 用例全过；lint / tsc / vitest / build 通过；`web/dist` 入库；随 T207 发 v0.18.3
+- 边界：不改后端、不改日志数据；不改失败请求的错误节呈现
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-08 建卡 用户报告两条（复制为空；结算标记影响使用的疑虑——排查结论：结算标记只写日志，不影响重试 / 熔断 / 亲和 / 指标 / 告警，见本会话排查记录：本机 491 条 usage_missing 全部 2xx）
+
+#### T207: 发布 v0.18.3（P1，T206，PATCH）
+
+- 目标：发布 v0.18.3，交付日志详情两处修正
+- 验收标准：CHANGELOG `## v0.18.3` 与 tag 对应；openapi 0.18.3（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.3`；RISK 复查日期核对
+- 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-08 建卡 修复 → PATCH；T206 done 后执行
 
 ### 受阻 / 延后
 
