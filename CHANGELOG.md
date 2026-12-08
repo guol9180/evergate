@@ -2,6 +2,11 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.18.4
+
+- 本版本为 `v0.18.4` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest
+- **R→CC 桥接兼容严格校验的上游（T208）**：桥接把 Codex 的 Responses 请求转成 Chat Completions 时，「只带 tool_calls 的 assistant 消息」此前省略 `content`（OpenAI 接受缺省），但 command-code-goat 这类用 Zod 风格校验的上游会返回 `Invalid input` / `param: messages.N.content`。现在这类消息显式带 `content: ""`（OpenAI 同样接受），带正文的 assistant 消息不变。用途：原生 Responses 实现有缺陷的供应商（如 command-code-goat）可以通过「只绑 Chat 渠道 → 网关自动桥接」继续服务 Codex
+- 开发链路：openapi 0.18.4（无下游契约变化）
 ## v0.18.3
 
 - 本版本为 `v0.18.3` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest

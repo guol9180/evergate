@@ -1180,9 +1180,11 @@ P0 功能完成定义（1–10 全部通过）：
   3. 既有 Responses 桥接 / 流式 / 原生透传用例全过；relay 语句覆盖 ≥81%；lint / vitest / build 通过（无前端改动则 dist 不变）；随 T209 发 v0.18.4
 - 边界：不改原生 Responses 透传；不改 Messages / Gemini；不把 `content: ""` 用于 user / tool 消息
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：in-progress
+- 状态：done
 - 进度：
   - 2026-12-08 建卡 用户问「只能用 chat 协议怎么办」；证据：#13823 轨迹（原生拒 item reference → 桥接 → 同上游 Chat 端点 `Invalid input` @ messages.1126.content）与 #13166 文案「expected string, received undefined」
+  - 2026-12-08 执行 `responses.go` `appendToolCall` 与 `chat_messages.go` 孤儿 tool 输出补配处：只带 tool_calls 的 assistant 消息显式 `Content: ""`（`chatMessage.Content` 是 omitempty 的 any，接口非空时照常输出 `"content":""`）
+  - 2026-12-08 验证 `t208_bridge_assistant_content_test.go`：两次 function_call 并入一条 assistant 消息且 `content` 为 JSON 字符串 ""，带正文的 assistant 消息保留正文；既有 Responses 桥接 / 工具往返 / T161 配对 / T159 Codex 语料用例全过；relay 语句覆盖 86.2%、`go test -p 1 ./...` 30 包全过；无前端改动，`web/dist` 内容无变化。状态 → done
 
 #### T209: 发布 v0.18.4（P1，T208，PATCH）
 
@@ -1190,9 +1192,11 @@ P0 功能完成定义（1–10 全部通过）：
 - 验收标准：CHANGELOG `## v0.18.4` 与 tag 对应；openapi 0.18.4（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.4`；RISK 复查日期核对
 - 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
 - 阻塞项：无；类型：—；重启条件：—；复查日期：—
-- 状态：planned
+- 状态：in-progress
 - 进度：
   - 2026-12-08 建卡 修复 → PATCH；T208 done 后执行
+  - 2026-12-08 执行 发版准备：CHANGELOG `## v0.18.4`、openapi 0.18.4
+  - 2026-12-08 本地门禁 `make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0、relay 86.2% / scheduler 93.6%、`go test -p 1 ./...` 30 包全过、`node --test scripts/*.test.mjs` 11 例、`make build` / `make build-all` 四平台成功、`make audit-web` 0 漏洞、actionlint 通过；无前端改动
 
 ### 受阻 / 延后
 

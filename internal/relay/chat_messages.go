@@ -93,7 +93,7 @@ func normalizeChatToolMessages(messages []chatMessage) []chatMessage {
 				} else {
 					used[id] = true
 				}
-				out = append(out, chatMessage{Role: "assistant", ToolCalls: []chatToolCall{{
+				out = append(out, chatMessage{Role: "assistant", Content: "", ToolCalls: []chatToolCall{{
 					ID: id, Type: "function",
 					Function: chatCallFunc{Name: name, Arguments: "{}"},
 				}}})

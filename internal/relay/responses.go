@@ -532,9 +532,11 @@ func shellCallToolName(itemType string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(name, "-", "_"), " ", "_")
 }
 
+// appendToolCall 把工具调用并入一条 assistant 消息；只带 tool_calls 的 assistant 消息 content 显式给空串：
+// OpenAI 接受缺省，但严格校验的上游（如 command-code-goat 的 Zod 校验）要求 content 为字符串（T208）。
 func appendToolCall(msgs *[]chatMessage, assistantWithTools *int, callID, name, arguments string) {
 	if *assistantWithTools < 0 {
-		*msgs = append(*msgs, chatMessage{Role: "assistant"})
+		*msgs = append(*msgs, chatMessage{Role: "assistant", Content: ""})
 		*assistantWithTools = len(*msgs) - 1
 	}
 	(*msgs)[*assistantWithTools].ToolCalls = append((*msgs)[*assistantWithTools].ToolCalls, chatToolCall{
