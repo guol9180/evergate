@@ -45,6 +45,7 @@
 | P14（已完成） | 2026-12-07 渠道表单供应商下拉修复：T202 切换供应商不回写 vendorId、自定义渠道供应商显示空白；T203 发布 v0.18.1（PATCH） | T202 / T203 全部 done，v0.18.1 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.1、资产 SHA256 互证）；T190 性能预算用例改显式开启（EVERGATE_PERF_TESTS=1） |
 | P15（已完成） | 2026-12-07 请求日志详情按运维排障习惯重做：T204 错误优先 / 全文可展开可复制 / 失败请求 Token 诚实 / 上游 request_id / 复制诊断信息 / 时间与客户端上下文；T205 发布 v0.18.2（PATCH） | T204 / T205 全部 done，v0.18.2 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.2、资产 SHA256 互证） |
 | P16（已完成） | 2026-12-08 日志详情两处修正：T206 轨迹「复制错误原文」在无原文的过程标记上复制空串 → 无原文不显示按钮；2xx + 结算标记（usage_missing 等）由红色「错误」改为中性「结算说明」；T207 发布 v0.18.3（PATCH） | T206 / T207 全部 done，v0.18.3 于 2026-12-08 发布（CI / Release 全绿、五包 0.18.3、资产 SHA256 互证） |
+| P17（已建卡） | 2026-12-08 让「只能用 Chat 协议」的供应商（command-code-goat）也能服务 Codex：T208 R→CC 桥接产出的 assistant tool-call 消息补 `content: ""`（严格校验的上游拒绝缺省 content）；T209 发布 v0.18.4（PATCH） | T208 按任务卡验收（桥接用例锁定 content 形态）；T209 CI / Release / 五包 / 资产 SHA256 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1169,6 +1170,29 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-08 执行 以 `b58bb1d` 快进合入 main 并推送；CI `47962860112` 全绿（Quality 4.6 min、Security 0.6 min、macOS skipped）
   - 2026-12-08 执行 打 annotated tag `v0.18.3` → `b58bb1d`；Release `47963716725` 全绿（gate-ci → create-release 0.2 min → release 5.4 min → windows-installer 3.8 min → verify-release 2.6 min）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.18.3，2026-12-08T01:35:08Z）：Windows setup 10,861,853 B（SHA256 `EA3F0103AFB75479D1E45D86CB92BE4C7A765F2CA03B123A14A31A4E7C7F1650`）、Linux tar.gz 11,999,665 B（SHA256 `543C01598ABCF1886DE6F2710473D4306C2BB715D488496DCC49B4EEA07CE306`）；无裸二进制、无 DMG
   - 2026-12-08 验证 资产 SHA256 经 `@heguoliang/evergate-updates@0.18.3` 解包与 GitHub checksums.txt 互证一致；npm 五包均 0.18.3 且 `latest=0.18.3`。RISK 复查日期均未到期；发版清单第 4 节升级 / 首装由用户自行决定。状态 → done
+
+#### T208: R→CC 桥接的 assistant tool-call 消息补 content 空串——兼容只接受字符串 content 的严格校验上游（P1，用户需求，v0.18.4）
+
+- 目标：用户想让 Codex（Responses）用 command-code-goat 的模型只能走 Chat 协议（其原生 Responses 实现对长会话有缺陷）。路径是别名只绑 Chat 渠道 → 网关 R→CC 桥接。但桥接对「只带 tool_calls 的 assistant 消息」省略了 `content`（`chatMessage.Content` 为 omitempty 的 `any`），OpenAI 接受，command-code-goat 的 Zod 风格校验拒绝：12-03 桥接后的请求在同一上游 Chat 端点报 `Invalid input` / `param: messages.1126.content`，其另一条文案「expected string, received undefined」印证它要求字符串。改为 `content: ""`（OpenAI 亦接受）
+- 验收标准：
+  1. `appendToolCall` 与 `chat_messages.go` 中构造「只带 tool_calls 的 assistant 消息」处显式 `Content: ""`；带正文的 assistant 消息不变；`tool` 角色消息不变
+  2. 用例：Codex 语料（T159 fixture，含 function / namespace 工具调用）桥接后，上游收到的每条 assistant 消息都带 `content` 字符串（无正文者为 ""）；T161 tool 配对用例全过
+  3. 既有 Responses 桥接 / 流式 / 原生透传用例全过；relay 语句覆盖 ≥81%；lint / vitest / build 通过（无前端改动则 dist 不变）；随 T209 发 v0.18.4
+- 边界：不改原生 Responses 透传；不改 Messages / Gemini；不把 `content: ""` 用于 user / tool 消息
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-08 建卡 用户问「只能用 chat 协议怎么办」；证据：#13823 轨迹（原生拒 item reference → 桥接 → 同上游 Chat 端点 `Invalid input` @ messages.1126.content）与 #13166 文案「expected string, received undefined」
+
+#### T209: 发布 v0.18.4（P1，T208，PATCH）
+
+- 目标：发布 v0.18.4，交付桥接 content 兼容修复
+- 验收标准：CHANGELOG `## v0.18.4` 与 tag 对应；openapi 0.18.4（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.4`；RISK 复查日期核对
+- 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：planned
+- 进度：
+  - 2026-12-08 建卡 修复 → PATCH；T208 done 后执行
 
 ### 受阻 / 延后
 
