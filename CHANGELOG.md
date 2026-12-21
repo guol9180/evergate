@@ -2,6 +2,14 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.18.5
+
+- 本版本为 `v0.18.5` 正式版（修复 + 依赖 → PATCH），发布到 npm `latest` 与 GitHub Latest
+- **模型别名删除后确认弹窗未关闭（T210，用户报告）**：删除成功后「删除别名」确认框仍然打开，再点一次触发 404「模型别名不存在」——`remove` 的成功回调漏了关闭弹窗（令牌页 / 渠道页都有）。现在成功即关；目标已不存在（`alias_not_found`，别处已删 / 重复点击）时同样关闭并刷新列表，其它失败保留弹窗供重试
+- **Drawer 桌面态补 `aria-modal`（T211，随 Dependabot #30 暴露的真实无障碍缺陷）**：jsdom 31.2 首次实现 `matchMedia`，测试里 Drawer 从 vaul 分支切到 Radix Sheet 分支，发现该分支的对话框没有 `aria-modal="true"`；现在显式声明，不改 shadcn 原语
+- **依赖升级（Dependabot #28 / #30）**：`actions/upload-artifact` 6 → 7；web 16 个 minor/patch（`@hookform/resolvers`、`@tanstack/react-query`、`radix-ui` 1.8.4、`react-aria-components` 1.23.0、`react-hook-form` 7.93、`jsdom` 31.2、`prettier` 3.10.2、`typescript-eslint` 8.75 等）
+- **Go 安全修复**：`golang.org/x/net` v0.60.0 → v0.64.0、Go 工具链 1.27.4 → 1.27.5，修复 GO-2026-7039 / 7049 / 7051 / 7052（http2），`govulncheck` 清零
+- 开发链路：openapi 0.18.5（无下游契约变化）
 ## v0.18.4
 
 - 本版本为 `v0.18.4` 正式版（修复 → PATCH），发布到 npm `latest` 与 GitHub Latest

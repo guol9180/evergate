@@ -46,6 +46,7 @@
 | P15（已完成） | 2026-12-07 请求日志详情按运维排障习惯重做：T204 错误优先 / 全文可展开可复制 / 失败请求 Token 诚实 / 上游 request_id / 复制诊断信息 / 时间与客户端上下文；T205 发布 v0.18.2（PATCH） | T204 / T205 全部 done，v0.18.2 于 2026-12-07 发布（CI / Release 全绿、五包 0.18.2、资产 SHA256 互证） |
 | P16（已完成） | 2026-12-08 日志详情两处修正：T206 轨迹「复制错误原文」在无原文的过程标记上复制空串 → 无原文不显示按钮；2xx + 结算标记（usage_missing 等）由红色「错误」改为中性「结算说明」；T207 发布 v0.18.3（PATCH） | T206 / T207 全部 done，v0.18.3 于 2026-12-08 发布（CI / Release 全绿、五包 0.18.3、资产 SHA256 互证） |
 | P17（已完成） | 2026-12-08 让「只能用 Chat 协议」的供应商（command-code-goat）也能服务 Codex：T208 R→CC 桥接产出的 assistant tool-call 消息补 `content: ""`（严格校验的上游拒绝缺省 content）；T209 发布 v0.18.4（PATCH） | T208 / T209 全部 done，v0.18.4 于 2026-12-08 发布（CI / Release 全绿、五包 0.18.4、资产 SHA256 互证）；用户侧配置：别名只绑 command-code-goat 的 Chat 渠道 → Codex 走 R→CC 桥接 |
+| P18（已建卡） | 2026-12-21 三项：T210 模型别名删除后确认弹窗未关闭（用户报告）；T211 处理两个 Dependabot PR——#28 upload-artifact v7 直接合并、#30 web 16 包升级在 Drawer Sheet 分支补 `aria-modal` 后合并（jsdom 31.2 首次实现 matchMedia 暴露的真实无障碍缺陷）；T212 发布 v0.18.5（PATCH） | T210 / T211 按任务卡验收（UI 用例先红后绿；两个 PR CI 全绿后 squash 合入 main）；T212 CI / Release / 五包 / 资产 SHA256 |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1200,6 +1201,49 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-08 执行 以 `a70d8eb` 快进合入 main 并推送；CI `48002574978` 全绿（Quality 3.9 min、Security 0.6 min、macOS skipped）
   - 2026-12-08 执行 打 annotated tag `v0.18.4` → `a70d8eb`；Release `48003169414` 全绿（gate-ci → create-release 0.2 min → release 4.8 min → windows-installer 3.3 min → verify-release 2.5 min）。GitHub Release 正式版（draft=false / prerelease=false，Latest=v0.18.4，2026-12-08T06:33:34Z）：Windows setup 10,865,532 B（SHA256 `9C6BD36EBF18C064B4960C1B82AEFAA3CCD56A8FE425BF19FF0F8EA5C824633B`）、Linux tar.gz 11,999,572 B（SHA256 `42BC722A698F852E5B3FC42F30895716A40D12CA12CA971474EA4331664E9068`）；无裸二进制、无 DMG
   - 2026-12-08 验证 资产 SHA256 经 `@heguoliang/evergate-updates@0.18.4` 解包与 GitHub checksums.txt 互证一致；npm 五包均 0.18.4 且 `latest=0.18.4`（`evergate-updates` 在官方 registry 约 8.5 分钟后就位，与 v0.16.0 同现象）。RISK 复查日期均未到期；发版清单第 4 节升级 / 首装由用户自行决定。状态 → done
+
+#### T210: 模型别名删除后确认弹窗未关闭（P1，用户报告，v0.18.5）
+
+- 目标：用户截图：删除别名后列表已空（删除成功），「删除别名」确认框仍然打开；再点一次触发 `alias_not_found`（404）→「操作失败 模型别名不存在」。根因：`ModelAliases.remove` 的 `onSuccess` 没有清 `deleteTarget`（令牌页 / 渠道页都有这一行）
+- 验收标准：
+  1. 删除成功后立即关闭确认框；删除目标已不存在（`alias_not_found`，别处已删 / 重复点击）时同样关闭并刷新列表，不留一个必然失败的弹窗
+  2. UI 用例 `modelAliasesDelete.test.tsx`：① 点击删除 → 确认 → `useDeleteModelAlias` 成功回调后 `queryByRole('alertdialog')` 为空；② 失败回调带 `ApiError(…, 404, 'alias_not_found')` 时弹窗同样关闭；③ 其它错误弹窗保留（不误关）
+  3. 既有 `modelAliases` / `modelAliasesProtocolBadge` 用例全过；lint / tsc / vitest / build 通过；`web/dist` 入库
+- 边界：不改后端删除接口；不改确认框组件
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-21 建卡 用户报告（截图：列表已空 + 确认框仍开 + 「模型别名不存在」toast）
+  - 2026-12-21 执行 `ModelAliases.remove`：成功回调补 `setDeleteTarget(null)`；`onError` 命中 `alias_not_found` 时关闭弹窗并 `aliases.refetch()`，其它错误不动
+  - 2026-12-21 验证 `modelAliasesDelete.test.tsx` 3 例（成功即关 / 404 关并刷新 / 其它错误保留）；既有 `modelAliases` / `modelAliasesProtocolBadge` / `dialogAccessibility` 全过（main 依赖 23 例）。状态 → done
+
+#### T211: 处理两个 Dependabot PR——#28 合并、#30 补 Drawer Sheet 的 aria-modal 后合并（P2，CI 质量，v0.18.5）
+
+- 目标：远端两个 open PR：#28 `actions/upload-artifact` 6→7（CI 全绿）；#30 web 16 个 npm minor/patch（CI Quality 红：`Drawer also closes on Escape` 断言 `aria-modal` 为 null）。排查：radix-ui 降回 1.8.1 仍红，根因是 **jsdom 31.2.0 首次实现 `matchMedia`**（`innerWidth=1024` → `(min-width: 1024px)` 命中），测试里 Drawer 走了 Sheet 分支，而 `SheetContent` 展开的 Radix Content 不带 `aria-modal`——真实无障碍缺陷（之前 jsdom 不支持媒体查询，测试只覆盖 vaul 分支）
+- 验收标准：
+  1. #28：确认 `upload-artifact@v7` 与现有用法（name / path / retention-days / if-no-files-found）兼容后 squash 合并，main CI 全绿
+  2. #30：在 PR 分支上给 Drawer 的 `SheetContent` 传 `aria-modal="true"`（只改 Drawer，不改 shadcn sheet 原语），既有 `dialogAccessibility` 用例在 PR 依赖下全过；推送到 PR 分支，CI 全绿后 squash 合并
+  3. 合并后 main 上 `npm ci` + 全量 web 门禁（lint / prettier / tsc / node 单测 / vitest / build）通过，`web/dist` 重建入库（运行时依赖升级会改 dist）
+- 边界：不修改测试断言（它恰好抓到了真实缺陷）；不改 shadcn 原语；不处理 Dependabot 之外的手动升级
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：done
+- 进度：
+  - 2026-12-21 建卡 用户问「两个 pull request 是干什么的，能处理不」；已核实两 PR 内容与 #30 失败根因（本机复现：PR 依赖下 1 失败；radix-ui 回 1.8.1 仍失败；jsdom 31.2 `matchMedia=function innerWidth=1024`）
+  - 2026-12-21 执行 #28：确认 `upload-artifact@v7` 用法兼容后 squash 合并 → main `728e81f`
+  - 2026-12-21 执行 #30：在 PR 分支补 Drawer Sheet `aria-modal="true"`（`951c8a0`）后 web 46 文件 183 例本地全过；推送后 CI 仍红——govulncheck 新报 GO-2026-7039/7049/7051/7052（x/net http2 + 标准库），再升 `golang.org/x/net` v0.64.0、go 指令 1.27.5（本机 `go mod edit -go=1.27.5` 两种工具链均报 invalid，改为直接改 go.mod 后 `go mod tidy`），govulncheck 清零、`go test -p 1 ./...` 30 包过、`make build-all` 过，`web/dist` 按新依赖重建（`f413017`）；CI `50716136540` 全绿后 squash 合并 → main `2ca88fe`
+  - 2026-12-21 验证 两个 PR 均 MERGED；修复分支变基到 main 后 go.mod 为 1.27.5 / x/net v0.64.0。状态 → done
+
+#### T212: 发布 v0.18.5（P1，T210 + T211，PATCH）
+
+- 目标：发布 v0.18.5，交付别名删除弹窗修复、Drawer Sheet 无障碍修复与依赖升级
+- 验收标准：CHANGELOG `## v0.18.5` 与 tag 对应；openapi 0.18.5（无下游契约变化只升版本）；本地门禁全过；CI 全绿后打 tag；Release 全绿；资产 SHA256 一致；npm 五包 `latest=0.18.5`；RISK 复查日期核对
+- 边界：不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-21 建卡 修复 + 依赖 → PATCH；T210 / T211 done 后执行
+  - 2026-12-21 执行 发版准备：CHANGELOG `## v0.18.5`、openapi 0.18.5；修复分支变基到含 #28 / #30 的 main
+  - 2026-12-21 本地门禁（变基后，node_modules 与 main 锁一致、Go 1.27.5）：`make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0 漏洞（GO-2026-7039/7049/7051/7052 已修）、relay 86.2% / scheduler 93.6%、`go test -p 1 ./...` 30 包全过、web lint / prettier / `tsc -b` 清零、node 单测 45 例、vitest 47 文件 186 例、`node --test scripts/*.test.mjs` 11 例、`make audit-web` 0 漏洞、actionlint 通过、`make build`（`web/dist` 重建入库）/ `make build-all` 四平台成功；首轮 audit / 脚本测试 / actionlint 因工作目录误在 web/ 下未真正执行，已在根目录重跑补齐
 
 ### 受阻 / 延后
 
