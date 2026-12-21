@@ -95,6 +95,7 @@ export function Drawer({
     </>
   )
   if (desktop) {
+    // 桌面态走 Radix Dialog 底座，aria-modal 必须显式声明（vaul 分支自带；jsdom 31.2 起测试才会走到这里）
     return (
       <Sheet
         open={open}
@@ -104,6 +105,7 @@ export function Drawer({
       >
         <SheetContent
           side="right"
+          aria-modal="true"
           showCloseButton={false}
           aria-describedby={description ? descId : undefined}
           onCloseAutoFocus={restoreFocus}
