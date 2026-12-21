@@ -78,7 +78,7 @@ func TestPrereleaseEligibility(t *testing.T) {
 func TestCheckerFetchesLatestRelease(t *testing.T) {
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/repos/guol9180/evergate/releases/latest" {
+		if r.URL.Path != "/repos/imhgl/evergate/releases/latest" {
 			t.Errorf("path = %q", r.URL.Path)
 		}
 		if r.Header.Get("Accept") != "application/vnd.github+json" || r.Header.Get("User-Agent") == "" {
@@ -94,7 +94,7 @@ func TestCheckerFetchesLatestRelease(t *testing.T) {
 
 	checker := NewCheckerWithOptions(Options{
 		CurrentVersion: "v0.1.3",
-		APIURL:         server.URL + "/repos/guol9180/evergate/releases/latest",
+		APIURL:         server.URL + "/repos/imhgl/evergate/releases/latest",
 		Registries:     []string{},
 		Now:            func() time.Time { return now },
 	})
@@ -143,7 +143,7 @@ func TestCheckerRejectsInvalidVersion(t *testing.T) {
 func TestCheckerFallsBackToAtomWhenRateLimited(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/guol9180/evergate/releases/latest":
+		case "/repos/imhgl/evergate/releases/latest":
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"message":"API rate limit exceeded"}`))
 		case "/releases.atom":
@@ -155,7 +155,7 @@ func TestCheckerFallsBackToAtomWhenRateLimited(t *testing.T) {
 	defer server.Close()
 	checker := NewCheckerWithOptions(Options{
 		CurrentVersion: "v0.1.3",
-		APIURL:         server.URL + "/repos/guol9180/evergate/releases/latest",
+		APIURL:         server.URL + "/repos/imhgl/evergate/releases/latest",
 		Registries:     []string{},
 		Now:            time.Now,
 	})
@@ -174,7 +174,7 @@ func TestCheckerFallsBackToAtomWhenRateLimited(t *testing.T) {
 func TestAtomFallbackSelectsStableReleaseForStableVersion(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/guol9180/evergate/releases/latest":
+		case "/repos/imhgl/evergate/releases/latest":
 			w.WriteHeader(http.StatusForbidden)
 		case "/releases.atom":
 			_, _ = w.Write([]byte(`<?xml version="1.0"?><feed>
@@ -188,7 +188,7 @@ func TestAtomFallbackSelectsStableReleaseForStableVersion(t *testing.T) {
 	defer server.Close()
 	checker := NewCheckerWithOptions(Options{
 		CurrentVersion: "v0.1.29",
-		APIURL:         server.URL + "/repos/guol9180/evergate/releases/latest",
+		APIURL:         server.URL + "/repos/imhgl/evergate/releases/latest",
 		Registries:     []string{},
 		Now:            time.Now,
 	})
@@ -204,7 +204,7 @@ func TestAtomFallbackSelectsStableReleaseForStableVersion(t *testing.T) {
 func TestAtomFallbackIgnoresPrereleaseOnlyForStableVersion(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/guol9180/evergate/releases/latest":
+		case "/repos/imhgl/evergate/releases/latest":
 			w.WriteHeader(http.StatusForbidden)
 		case "/releases.atom":
 			_, _ = w.Write([]byte(`<?xml version="1.0"?><feed>
@@ -217,7 +217,7 @@ func TestAtomFallbackIgnoresPrereleaseOnlyForStableVersion(t *testing.T) {
 	defer server.Close()
 	checker := NewCheckerWithOptions(Options{
 		CurrentVersion: "v0.1.29",
-		APIURL:         server.URL + "/repos/guol9180/evergate/releases/latest",
+		APIURL:         server.URL + "/repos/imhgl/evergate/releases/latest",
 		Registries:     []string{},
 		Now:            time.Now,
 	})

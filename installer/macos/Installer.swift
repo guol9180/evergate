@@ -115,7 +115,7 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     for path in candidates {
       if let body = try? String(contentsOf: path, encoding: .utf8) { return body }
     }
-    return "MIT License\n\nCopyright (c) 2026 guol9180"
+    return "MIT License\n\nCopyright (c) 2026 imhgl"
   }
 
   @objc private func cancel() {

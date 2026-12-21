@@ -2,6 +2,12 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.18.6
+
+- 本版本为 `v0.18.6` 正式版（GitHub 账户改名迁移 → PATCH），发布到 npm `latest` 与 GitHub Latest
+- **GitHub 账户改名 `guol9180 → imhgl`（T213）**：仓库地址变为 `github.com/imhgl/evergate`。npm 五包（`@heguoliang/evergate`、三个平台子包、`evergate-updates`）的包元数据（Repository / Homepage / Bugs）、README 与启动脚本的下载提示全部指向新地址；内置更新检查的默认 GitHub API / Atom 地址改为新仓库（自定义 API 地址时的 Atom 推导同步）；macOS 安装器的兜底版权串同步。npm 侧五包的 Trusted Publisher 已重建为 `imhgl/evergate`，本版本即新连接的首次 OIDC 发布验证
+- 注意：旧地址 `github.com/guol9180/evergate` 目前由 GitHub 重定向到新仓库，但不保证永久保留；书签与外部链接请改为 `imhgl/evergate`
+- 开发链路：openapi 0.18.6（无下游契约变化）
 ## v0.18.5
 
 - 本版本为 `v0.18.5` 正式版（修复 + 依赖 → PATCH），发布到 npm `latest` 与 GitHub Latest

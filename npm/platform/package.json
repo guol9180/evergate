@@ -2,10 +2,10 @@
   "name": "evergate-platform",
   "version": "0.0.0",
   "description": "EverGate platform binary (installed automatically by the evergate package)",
-  "homepage": "https://github.com/guol9180/evergate",
+  "homepage": "https://github.com/imhgl/evergate",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/guol9180/evergate.git"
+    "url": "git+https://github.com/imhgl/evergate.git"
   },
   "license": "MIT",
   "os": [],

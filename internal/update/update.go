@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	DefaultAPIURL   = "https://api.github.com/repos/guol9180/evergate/releases/latest"
-	DefaultAtomURL  = "https://github.com/guol9180/evergate/releases.atom"
+	DefaultAPIURL   = "https://api.github.com/repos/imhgl/evergate/releases/latest"
+	DefaultAtomURL  = "https://github.com/imhgl/evergate/releases.atom"
 	userAgent       = "EverGate-Update-Checker"
 	maxResponseSize = 1 << 20
 
@@ -98,7 +98,7 @@ func NewCheckerWithOptions(opt Options) *Checker {
 	if atomURL == "" {
 		atomURL = DefaultAtomURL
 		if apiURL != DefaultAPIURL {
-			atomURL = strings.TrimSuffix(apiURL, "/repos/guol9180/evergate/releases/latest") + "/releases.atom"
+			atomURL = strings.TrimSuffix(apiURL, "/repos/imhgl/evergate/releases/latest") + "/releases.atom"
 		}
 	}
 	now := opt.Now

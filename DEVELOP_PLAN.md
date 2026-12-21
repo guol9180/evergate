@@ -47,6 +47,7 @@
 | P16（已完成） | 2026-12-08 日志详情两处修正：T206 轨迹「复制错误原文」在无原文的过程标记上复制空串 → 无原文不显示按钮；2xx + 结算标记（usage_missing 等）由红色「错误」改为中性「结算说明」；T207 发布 v0.18.3（PATCH） | T206 / T207 全部 done，v0.18.3 于 2026-12-08 发布（CI / Release 全绿、五包 0.18.3、资产 SHA256 互证） |
 | P17（已完成） | 2026-12-08 让「只能用 Chat 协议」的供应商（command-code-goat）也能服务 Codex：T208 R→CC 桥接产出的 assistant tool-call 消息补 `content: ""`（严格校验的上游拒绝缺省 content）；T209 发布 v0.18.4（PATCH） | T208 / T209 全部 done，v0.18.4 于 2026-12-08 发布（CI / Release 全绿、五包 0.18.4、资产 SHA256 互证）；用户侧配置：别名只绑 command-code-goat 的 Chat 渠道 → Codex 走 R→CC 桥接 |
 | P18（已完成） | 2026-12-21 三项：T210 模型别名删除后确认弹窗未关闭（用户报告）；T211 处理两个 Dependabot PR——#28 upload-artifact v7 直接合并、#30 web 16 包升级在 Drawer Sheet 分支补 `aria-modal` 后合并（jsdom 31.2 首次实现 matchMedia 暴露的真实无障碍缺陷）；T212 发布 v0.18.5（PATCH） | T210–T212 全部 done；Dependabot #28 / #30 已合入 main（#30 补 Drawer aria-modal + x/net v0.64.0 + Go 1.27.5 后 CI 全绿）；v0.18.5 于 2026-12-21 发布（五包 0.18.5、资产 SHA256 与 checksums 一致） |
+| P19（进行中） | 2026-12-21 GitHub 账户改名 `guol9180 → imhgl` 迁移：T213 仓库内剩余引用收口 + npm 五包 Trusted Publisher 重建为 `imhgl/evergate` + 发布 v0.18.6（PATCH，首次以新连接 OIDC 发布） | T213 done；v0.18.6 发布成功、五个 Trusted Publisher 状态由 Pending validation 变为 Valid |
 
 P0 功能完成定义（1–10 全部通过）：
 
@@ -1245,6 +1246,24 @@ P0 功能完成定义（1–10 全部通过）：
   - 2026-12-21 执行 发版准备：CHANGELOG `## v0.18.5`、openapi 0.18.5；修复分支变基到含 #28 / #30 的 main
   - 2026-12-21 本地门禁（变基后，node_modules 与 main 锁一致、Go 1.27.5）：`make gofmt-check` 无 diff、`go vet ./...`、`make staticcheck` 清零、`make govulncheck` 0 漏洞（GO-2026-7039/7049/7051/7052 已修）、relay 86.2% / scheduler 93.6%、`go test -p 1 ./...` 30 包全过、web lint / prettier / `tsc -b` 清零、node 单测 45 例、vitest 47 文件 186 例、`node --test scripts/*.test.mjs` 11 例、`make audit-web` 0 漏洞、actionlint 通过、`make build`（`web/dist` 重建入库）/ `make build-all` 四平台成功；首轮 audit / 脚本测试 / actionlint 因工作目录误在 web/ 下未真正执行，已在根目录重跑补齐
   - 2026-12-21 执行 以 `ff1a206` 快进合入 main 并推送；CI `50718498511` 全绿（Quality 4.6 min、Security 0.7 min、macOS skipped）；打 annotated tag `v0.18.5` → `ff1a206`；Release `50719136989` 全绿（release 5.4 min → windows-installer 3.2 min → verify-release 2.5 min）。GitHub Release 正式版（Latest=v0.18.5，2026-12-21T03:10:04Z）：Windows setup 10,885,529 B（SHA256 `C5E35C4658C26BE1250CAA484B900C7A9D97993B8D33BE789BB2A025CA223655`）、Linux tar.gz 12,021,255 B（SHA256 `3113AC168FBA3F004C9A4EECD33DA3B18DA8E06484322FCDABA7E97C58DA346E`），与 checksums.txt 一致；npm 五包均 0.18.5 且 `latest=0.18.5`。RISK 复查日期均未到期；发版清单第 4 节升级 / 首装由用户自行决定。状态 → done
+
+#### T213: GitHub 账户改名 `guol9180 → imhgl` 的仓库侧迁移 + npm Trusted Publisher 重建 + 发布 v0.18.6（P1，基础设施 / 发布安全，PATCH）
+
+- 目标：用户已把 GitHub 账户 `guol9180` 改名为 `imhgl`（远程 `origin` 已指向 `imhgl/evergate`；README / ISSUE_TEMPLATE / Windows 安装器 / LICENSE / 发版清单已在 `68ed21f`、`2baedd9` 迁移）。npm 侧五包 Trusted Publisher 绑定的仍是 `guol9180/evergate`——改名后 OIDC 的 `repository_owner` 变为 `imhgl`，旧连接永远匹配不上；且 `guol9180` 用户名可被他人注册后借旧连接发布。2026-12-21 已在 npmjs.com 为五包重建 `imhgl/evergate · release.yml · publish + dist-tag` 连接并删除旧连接（各一次安全密钥 2FA），新连接 Pending validation，**须在 2026-12-23 06:46 UTC 前真实发版一次**。本卡收口仓库内剩余 `guol9180` 引用并发 v0.18.6 触发首次 OIDC 发布验证
+- 验收标准：
+  1. `git grep -n guol9180 -- . ':!web/dist'` 只剩历史记录（`DEVELOP_PLAN.md`、`docs/archive/`）；`npm/platform|updates|wrapper/package.json`（homepage / repository / bugs）、`npm/platform|wrapper/README.md`、`npm/wrapper/bin/evergate.js`、`internal/update/update.go` 及其测试、`installer/macos/Installer.swift` 兜底版权串全部指向 `imhgl`
+  2. `update.go` 的 `DefaultAPIURL` / `DefaultAtomURL` 与「从自定义 API URL 推导 Atom URL」的后缀同步改为 `imhgl`；`go test ./internal/update/...` 通过
+  3. CHANGELOG `## v0.18.6`；openapi 0.18.6（无下游契约变化只升版本）；本地门禁全过（gofmt / vet / staticcheck / govulncheck / `go test -p 1 ./...` / `make build` / 脚本单测；前端不改、不重建 `web/dist`）
+  4. 发版：ff 合入 main → CI 全绿 → annotated tag `v0.18.6` → Release 全绿；release / verify-release 日志出现 `--provenance` 且五包 OIDC 发布成功（无 token 回退）；资产 SHA256 与 checksums 一致；npm 五包 `latest=0.18.6`，包页 Repository / Homepage 显示 `github.com/imhgl/evergate`
+  5. npm 站点五个 Trusted Publisher 状态由 Pending validation 变为 Valid（五包逐页读取）
+- 边界：不改 `DEVELOP_PLAN.md` / `docs/archive/` / CHANGELOG 历史段里的历史 `guol9180` 记录；不迁移 npm scope `@heguoliang`（npm 用户名，与 GitHub 改名无关）；不含 T48；发版清单第 4 节升级 / 首装由用户自行决定
+- 阻塞项：无；类型：—；重启条件：—；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-21 建卡 用户要求「我改了 GitHub 账户，操作浏览器改一下 npm 包」：npm 侧五包 Trusted Publisher 已重建为 `imhgl/evergate` 并删除旧连接（每包新建 / 删除各一次安全密钥 2FA 由用户完成；终态复核五包各仅一条 `imhgl` 连接，Pending validation，截止 2026-12-23 06:46–06:51 UTC）；仓库侧迁移与发版待用户确认
+  - 2026-12-21 确认 用户确认卡面（改动范围 + v0.18.6 PATCH 发版）；`git pull --rebase` 已是最新，分支 `fix/t213-github-rename-imhgl` 开工
+  - 2026-12-21 执行 仓库侧迁移：9 个文件 `guol9180 → imhgl`（npm 三个 package.json 模板的 homepage / repository / bugs、两个 README、启动脚本的 releases 提示；`update.go` 默认 API / Atom 地址 + 自定义 API URL 推导 Atom 的后缀，测试同步八处；`Installer.swift` 兜底版权串）；CHANGELOG `## v0.18.6`、openapi 0.18.6；`git grep guol9180` 在非历史文件中归零
+  - 2026-12-21 本地门禁：`make gofmt-check` 无 diff、`go vet ./...` 0、`make staticcheck` 0、`make govulncheck` No vulnerabilities、`go test -p 1 ./...` 30 包全过、`node --test scripts/*.test.mjs` 11/11、`release-gate --tag v0.18.6 --main-ref HEAD` passed（npm --tag latest）、scheduler 93.6% / relay 86.2%（语句覆盖率）、`make build` 成功；`web/dist` 随 build 重建后内容与库内一致（仅行尾差异），不提交
 
 ### 受阻 / 延后
 

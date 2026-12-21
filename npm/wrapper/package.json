@@ -11,13 +11,13 @@
     "failover",
     "self-hosted"
   ],
-  "homepage": "https://github.com/guol9180/evergate",
+  "homepage": "https://github.com/imhgl/evergate",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/guol9180/evergate.git"
+    "url": "git+https://github.com/imhgl/evergate.git"
   },
   "bugs": {
-    "url": "https://github.com/guol9180/evergate/issues"
+    "url": "https://github.com/imhgl/evergate/issues"
   },
   "license": "MIT",
   "bin": {

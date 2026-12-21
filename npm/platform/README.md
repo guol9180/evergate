@@ -8,4 +8,4 @@ Do not install it directly; use:
 npm i -g @heguoliang/evergate
 ```
 
-MIT © guol9180
+MIT © imhgl
