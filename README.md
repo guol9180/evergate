@@ -6,10 +6,10 @@
 
 **适用**：个人或小团队在本机 / 局域网聚合多个上游供应商与 key；单二进制 + SQLite，无需 Docker / Redis / 外部数据库。不适合多租户计费场景。
 
-[![Release](https://img.shields.io/github/v/release/guol9180/evergate?style=flat-square)](https://github.com/guol9180/evergate/releases/latest)
+[![Release](https://img.shields.io/github/v/release/imhgl/evergate?style=flat-square)](https://github.com/imhgl/evergate/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go&logoColor=white&style=flat-square)](https://go.dev)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=flat-square)](https://github.com/guol9180/evergate/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=flat-square)](https://github.com/imhgl/evergate/releases/latest)
 
 ## 能力概览
 
@@ -24,7 +24,7 @@
 
 | 平台 | 方式 | 说明 |
 |---|---|---|
-| Windows x64 | [GitHub Releases](https://github.com/guol9180/evergate/releases/latest) 的 `evergate_<version>_windows_amd64_setup.exe` | 安装器含系统托盘；**未做代码签名**，首次运行 SmartScreen 会提示，见 [FAQ](./docs/agents/FAQ.md#windows-smartscreen-拦截怎么办) |
+| Windows x64 | [GitHub Releases](https://github.com/imhgl/evergate/releases/latest) 的 `evergate_<version>_windows_amd64_setup.exe` | 安装器含系统托盘；**未做代码签名**，首次运行 SmartScreen 会提示，见 [FAQ](./docs/agents/FAQ.md#windows-smartscreen-拦截怎么办) |
 | Linux x64 | `evergate_<version>_linux_amd64.tar.gz` | 解压即用，可放入 Docker 镜像 |
 | macOS Apple Silicon | `npm i -g @heguoliang/evergate` | **仅 CLI / npm 渠道**；图形安装器需 Apple 开发者签名与公证凭据，尚未提供，无时间承诺 |
 | 任意平台 | `npm i -g @heguoliang/evergate` | 自动选择本平台子包，实际运行仍是原生单二进制 |
@@ -135,7 +135,7 @@ curl http://localhost:8787/v1/messages \
 
 ## License
 
-[MIT](./LICENSE) © 2026 guol9180
+[MIT](./LICENSE) © 2026 imhgl
 
 ---
 
