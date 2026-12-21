@@ -26,7 +26,7 @@ import { ChannelProtocolBadge } from '../components/ChannelProtocolBadge'
 import { notify } from '../components/Toaster'
 import { usePageTitle } from '../lib/usePageTitle'
 import { t, tf } from '../lib/i18n'
-import { errorMessage } from '../lib/errors'
+import { errorCode, errorMessage } from '../lib/errors'
 import { upstreamModelOptions, withCurrentUpstream } from '../lib/modelSelection'
 import { useUnsavedGuard } from '../lib/useUnsavedGuard'
 
@@ -47,6 +47,14 @@ export default function ModelAliases() {
       onSuccess: () => {
         notify.success(tf('aliases.deleted', { name: alias.name }))
         if (selected === alias.name) setSelected(null)
+        setDeleteTarget(null)
+      },
+      onError: (error) => {
+        // 目标已不存在（别处已删 / 重复点击）：确认框必然失败，关掉它并刷新列表，不留一个只会报 404 的弹窗（T210）
+        if (errorCode(error) === 'alias_not_found') {
+          setDeleteTarget(null)
+          aliases.refetch()
+        }
       },
     })
 
