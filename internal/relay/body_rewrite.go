@@ -274,6 +274,14 @@ func scanStrictString(body []byte, i int) (int, bool) {
 	if i >= len(body) || body[i] != '"' {
 		return 0, false
 	}
+	// Most request bodies contain large plain message strings. Let the
+	// standard library validate that token after locating its closing quote.
+	if rel := bytes.IndexByte(body[i+1:], '"'); rel >= 0 {
+		end := i + 1 + rel + 1
+		if bytes.IndexByte(body[i:end], '\\') < 0 {
+			return end, json.Valid(body[i:end])
+		}
+	}
 	for i++; i < len(body); i++ {
 		switch body[i] {
 		case '"':
