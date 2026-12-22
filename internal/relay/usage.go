@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"bytes"
 	"encoding/json"
 )
 
@@ -89,6 +90,9 @@ func firstPositive(values ...int64) int64 {
 }
 
 func parseUsage(data []byte, hit *hitRecord) {
+	if !bytes.Contains(data, []byte(`"usage"`)) {
+		return
+	}
 	var top struct {
 		Usage *usageWire `json:"usage"`
 	}
@@ -99,6 +103,9 @@ func parseUsage(data []byte, hit *hitRecord) {
 }
 
 func parseResponsesEventUsage(data []byte, hit *hitRecord) {
+	if !bytes.Contains(data, []byte(`"usage"`)) {
+		return
+	}
 	var event struct {
 		Response struct {
 			Usage *usageWire `json:"usage"`

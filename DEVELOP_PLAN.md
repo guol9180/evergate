@@ -47,6 +47,7 @@
   - 2026-12-22 执行 加固严格 JSON 边界：自实现顶层扫描拒绝尾逗号、非法转义/数字、尾随内容，补充无效 JSON 回归；完整 relay 测试通过，8MB `BenchmarkParseChatRequest` 约 5.46ms/op、456B/op、9 allocs
   - 2026-12-22 执行 将 Gemini dispatch model/stream 注入和 Ktor ZAI thinking 注入收敛到严格顶层字段补丁器，禁止只为少量字段重编码大载荷；修复多字段插入解析边界并补回归
   - 2026-12-22 执行 为长普通 JSON 字符串增加标准库 fast path，避免小字段补丁拖慢大消息；8MB body rewrite 三次中位约 5.36ms/op，8MB parse 三次中位约 4.37ms/op；完整 `go test ./internal/relay` 通过
+  - 2026-12-22 执行 为流式每 chunk 的 usage 解析增加 `"usage"` 快速跳过路径；普通内容 chunk 约 38ns/op、0 allocs，usage 帧约 1.15µs/op、104B/op；usage 相关协议回归通过
 
 ### 待执行（自上而下即执行顺序）
 

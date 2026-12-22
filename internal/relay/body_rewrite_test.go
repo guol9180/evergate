@@ -169,6 +169,24 @@ func BenchmarkParseChatRequest(b *testing.B) {
 	}
 }
 
+func BenchmarkParseUsageChunks(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		data []byte
+	}{
+		{"plain-content", []byte(`{"id":"c","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"hello"}}]}`)},
+		{"usage", []byte(`{"id":"c","object":"chat.completion.chunk","choices":[],"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3}}`)},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				var hit hitRecord
+				parseUsage(tc.data, &hit)
+			}
+		})
+	}
+}
+
 func TestPatchJSONFieldsPreservesUnknownData(t *testing.T) {
 	body := []byte(` { "vendor_ext": {"nested":[1,2,3]}, "model": "public", "contents": [ {"parts":[ {"text":"hi"} ]} ] } `)
 	out, err := patchJSONFields(body, map[string][]byte{
