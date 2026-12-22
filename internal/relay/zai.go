@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-var zaiDisabledThinking = json.RawMessage(`{"type":"disabled"}`)
+var zaiDisabledThinking = []byte(`{"type":"disabled"}`)
 
 // applyKtorZAIThinkingPolicy avoids reasoning-only streams on JetBrains clients.
 // Ktor waits for visible content and may cancel before ZAI emits the first
@@ -18,23 +18,25 @@ func applyKtorZAIThinkingPolicy(userAgent, baseURL string, stream bool, body []b
 		return body
 	}
 
-	var wire map[string]json.RawMessage
-	if err := json.Unmarshal(body, &wire); err != nil {
+	members, _, err := scanTopLevelFields(body, "model", "thinking", "reasoning", "reasoning_effort")
+	if err != nil {
 		return body
 	}
 	for _, field := range []string{"thinking", "reasoning", "reasoning_effort"} {
-		if raw, ok := wire[field]; ok && len(raw) > 0 && string(raw) != "null" {
+		if raw, ok := members[field]; ok && raw.end > raw.start && string(body[raw.start:raw.end]) != "null" {
 			return body
 		}
 	}
+	modelSpan, ok := members["model"]
+	if !ok {
+		return body
+	}
 	var model string
-	if err := json.Unmarshal(wire["model"], &model); err != nil ||
+	if json.Unmarshal(body[modelSpan.start:modelSpan.end], &model) != nil ||
 		!strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "glm-") {
 		return body
 	}
-
-	wire["thinking"] = zaiDisabledThinking
-	out, err := json.Marshal(wire)
+	out, err := patchJSONFields(body, map[string][]byte{"thinking": zaiDisabledThinking})
 	if err != nil {
 		return body
 	}

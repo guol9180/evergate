@@ -20,6 +20,33 @@
 
 ### 执行中
 
+#### T216: 实测热点优化与架构级收敛
+
+- 目标：基于仓库现有基准和可量化指标优化请求热路径的分配、查询与重复逻辑，并重新审视包边界、依赖方向和超大模块；同步加固上下游渠道的协议兼容、输入校验与故障边界，不改变既有功能，记录改造前后可复现数据
+- 验收标准：
+  - [ ] 建立并记录请求体重写、key stats 入队、channel key summary 与 SQLite 提交基线，基准可重复运行
+  - [ ] 对选定的热路径减少分配或数据库往返，并用 `go test`、`go vet`、`git diff --check` 验证行为不变
+  - [ ] 删除重复实现或冗余开销，但不删除测试、历史兼容逻辑或公开功能
+  - [ ] 复核 `relay`、`admin`、`store`、`router/pool/retry` 的职责和依赖方向，给出保留、拆分、暂不抽离的架构结论
+  - [ ] 请求体快路径与 `encoding/json` 的语法拒绝边界等价；真实客户端语料、未知字段字节保留、四协议回归全部通过；上下游渠道不新增厂商硬编码或兼容降级
+  - [ ] 报告实际改善倍数与未达到“全局 100 倍 / 总代码减半”的原因，不把局部基准冒充全局结论
+- 边界：不修改四协议语义、数据库 schema、API 契约、安装发布行为或测试断言；不通过生成物、注释、测试或功能删除凑指标；不改写已有的用户内容
+- 阻塞项：无；类型：技术；重启条件：不适用；复查日期：—
+- 状态：in-progress
+- 进度：
+  - 2026-12-22 计划 用户要求按速度与代码减半目标优化项目；先建立可复现基线，再逐项做不破坏功能的改造
+  - 2026-12-22 执行 已测得 `BenchmarkBodyRewrite` 1MB cached 约 31.8ns/op、1MB first-attempt 约 2.04ms/op，`BenchmarkKeyStatsPersistence` async-enqueue 约 16.6ns/op，`BenchmarkChannelKeySummary` grouped 约 4.69ms/op，`BenchmarkInsertCommitSyncModes` normal 约 149µs/op
+  - 2026-12-22 执行 将 `rewriteUpstreamBody` 改为仅扫描顶层字段并原位替换 model / stream_options；1MB legacy 约 4.34ms/op、4.74MB/op、55 allocs 降至约 1.60ms/op、1.06MB/op、16 allocs；cached 降至约 19.6ns/op、0 B/op；补未知字段字节保留测试；删除不再使用的 `replaceModel`
+  - 2026-12-22 验证 `go test ./internal/relay -count=1` 通过
+  - 2026-12-22 执行 评估单分配 copy 方案：分配降到 12 次但 8MB 延迟回退，已回退；保留 append 版本的当前实现
+  - 2026-12-22 执行 架构盘点：`relay` 约 1.55 万行，融合协议处理、R→CC 桥接、SSE、usage、playground 与调度编排；`admin` 直接依赖 health/provider/router/pool/selfupdate/usage 等子系统；依赖方向总体单向，当前先收敛高内聚问题，不进行无测试保障的跨包大搬迁
+  - 2026-12-22 计划 确认 P20 产品定位：EverGate 定位为本地运行时 LLM 网关，cc-switch 是配置控制面而非直接替代；后续优化优先保运行时可靠性、协议边界和本地数据控制，不把配置切换按钮作为核心竞争点
+  - 2026-12-22 执行 `parseChatRequest` 改用共享顶层字段扫描，不再整包解码；1MB 请求由约 1.18ms/op、1.06MB/op、10 allocs 降至约 1.02–1.15ms/op、约 0.4KB/op、7 allocs；8MB 分配由约 8.4MB/op 降至约 0.4KB/op，但延迟仍受 `json.Valid` 扫描决定
+  - 2026-12-22 执行 `stream_options` 合并也收敛为顶层字段扫描与补丁，统一请求体解析/替换路径；8MB legacy 最新约 9.57ms/op、8.40MB/op、16 allocs
+  - 2026-12-22 执行 `parseChatRequest` 去掉额外 `json.Valid` 全量校验，改为共享单遍顶层字段扫描；8MB 约 7.3–8.6ms/op 降至约 6.67ms/op，分配约 0.4KB/op、7 allocs；`go test ./internal/relay -count=1` 通过
+  - 2026-12-22 执行 加固严格 JSON 边界：自实现顶层扫描拒绝尾逗号、非法转义/数字、尾随内容，补充无效 JSON 回归；完整 relay 测试通过，8MB `BenchmarkParseChatRequest` 约 5.46ms/op、456B/op、9 allocs
+  - 2026-12-22 执行 将 Gemini dispatch model/stream 注入和 Ktor ZAI thinking 注入收敛到严格顶层字段补丁器，禁止只为少量字段重编码大载荷；修复多字段插入解析边界并补回归
+
 ### 待执行（自上而下即执行顺序）
 
 ### 受阻

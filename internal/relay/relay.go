@@ -1054,35 +1054,18 @@ func applyTimeoutOverride(connect, firstToken, overall time.Duration, ov *reqcon
 
 // parseChatRequest 提取 model 与 stream 标志。
 func parseChatRequest(body []byte) (model string, stream bool, ok bool) {
-	var wire map[string]json.RawMessage
-	if err := json.Unmarshal(body, &wire); err != nil {
+	members, streamValue, err := scanTopLevelFields(body, "model", "stream")
+	if err != nil {
 		return "", false, false
 	}
-	raw, exists := wire["model"]
-	if !exists {
+	span, exists := members["model"]
+	if !exists || json.Unmarshal(body[span.start:span.end], &model) != nil || model == "" {
 		return "", false, false
 	}
-	if err := json.Unmarshal(raw, &model); err != nil || model == "" {
-		return "", false, false
-	}
-	if s, exists := wire["stream"]; exists {
-		_ = json.Unmarshal(s, &stream)
+	if streamValue != "" {
+		_ = json.Unmarshal([]byte(streamValue), &stream)
 	}
 	return model, stream, true
-}
-
-// replaceModel 用映射后的上游模型名替换请求体中的 model 字段，其余字段原样保留。
-func replaceModel(body []byte, upstreamModel string) ([]byte, error) {
-	var wire map[string]json.RawMessage
-	if err := json.Unmarshal(body, &wire); err != nil {
-		return nil, err
-	}
-	m, err := json.Marshal(upstreamModel)
-	if err != nil {
-		return nil, err
-	}
-	wire["model"] = m
-	return json.Marshal(wire)
 }
 
 // writeOpenAIError 输出 OpenAI 格式错误体（对外契约）。

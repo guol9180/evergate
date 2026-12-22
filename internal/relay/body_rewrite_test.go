@@ -21,7 +21,7 @@ func decodeRewritten(t *testing.T, body []byte) rewrittenBody {
 	t.Helper()
 	var out rewrittenBody
 	if err := json.Unmarshal(body, &out); err != nil {
-		t.Fatalf("decode rewritten body: %v", err)
+		t.Fatalf("decode rewritten body: %v (%s)", err, body)
 	}
 	return out
 }
@@ -81,6 +81,39 @@ func TestBodyRewriterFallsBackForBridgeBodies(t *testing.T) {
 	}
 }
 
+func TestRewriteUpstreamBodyPreservesUnknownTopLevelBytes(t *testing.T) {
+	body := []byte(` { "vendor_ext": {"nested":[1,2,3]}, "model": "public", "messages": [ {"content":"x"} ], "stream_options": {"vendor":true} } `)
+	out, err := rewriteUpstreamBody(body, `upstream/"x"`, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeRewritten(t, out); got.Model != `upstream/"x"` || got.StreamOptions.IncludeUsage == nil || !*got.StreamOptions.IncludeUsage {
+		t.Fatalf("rewritten body = %+v", got)
+	}
+	if !strings.Contains(string(out), `"nested":[1,2,3]`) || !strings.Contains(string(out), `"vendor":true`) {
+		t.Fatalf("unknown bytes were not preserved: %s", out)
+	}
+}
+
+func TestRewriteUpstreamBodyRejectsInvalidJSON(t *testing.T) {
+	for name, body := range map[string][]byte{
+		"trailing comma": []byte(`{"model":"public",}`),
+		"bad escape":     []byte(`{"model":"pub\qlic"}`),
+		"bad number":     []byte(`{"model":"public","n":01}`),
+		"mismatched":     []byte(`{"model":"public","messages":[1,2}`),
+		"tail garbage":   []byte(`{"model":"public"} trailing`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := rewriteUpstreamBody(body, "upstream", true); err == nil {
+				t.Fatalf("invalid JSON accepted: %s", body)
+			}
+			if _, _, ok := parseChatRequest(body); ok {
+				t.Fatalf("parseChatRequest accepted invalid JSON: %s", body)
+			}
+		})
+	}
+}
+
 // 对比每次尝试重建（旧路径）与一次解析 + 缓存命中（新路径）在 1MB / 8MB 请求体下的成本。
 func BenchmarkBodyRewrite(b *testing.B) {
 	for _, size := range []int{1 << 20, 8 << 20} {
@@ -116,6 +149,65 @@ func BenchmarkBodyRewrite(b *testing.B) {
 				if _, err := rw.rewrite(body, "upstream", true); err != nil {
 					b.Fatalf("first attempt: %v", err)
 				}
+			}
+		})
+	}
+}
+
+func BenchmarkParseChatRequest(b *testing.B) {
+	for _, size := range []int{1 << 20, 8 << 20} {
+		body := bigChatBody(size)
+		b.Run(sizeName(size), func(b *testing.B) {
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				if _, _, ok := parseChatRequest(body); !ok {
+					b.Fatal("parse failed")
+				}
+			}
+		})
+	}
+}
+
+func TestPatchJSONFieldsPreservesUnknownData(t *testing.T) {
+	body := []byte(` { "vendor_ext": {"nested":[1,2,3]}, "model": "public", "contents": [ {"parts":[ {"text":"hi"} ]} ] } `)
+	out, err := patchJSONFields(body, map[string][]byte{
+		"model":  []byte(`"upstream"`),
+		"stream": []byte(`true`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `"nested":[1,2,3]`) || !strings.Contains(string(out), `"parts":[ {"text":"hi"} ]`) {
+		t.Fatalf("unknown payload changed: %s", out)
+	}
+	var wire map[string]json.RawMessage
+	if err := json.Unmarshal(out, &wire); err != nil {
+		t.Fatalf("patched JSON invalid: %v (%s)", err, out)
+	}
+	var model string
+	var stream bool
+	if json.Unmarshal(wire["model"], &model) != nil || model != "upstream" || json.Unmarshal(wire["stream"], &stream) != nil || !stream {
+		t.Fatalf("patched fields = %s", out)
+	}
+}
+
+func TestPatchJSONFieldsHandlesEmptyAndMixedObjects(t *testing.T) {
+	for name, body := range map[string][]byte{
+		"empty": []byte(`{}`),
+		"mixed": []byte(`{"model":"old","vendor":{"x":[1,2]}}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, err := patchJSONFields(body, map[string][]byte{"model": []byte(`"new"`), "stream": []byte(`true`)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wire map[string]json.RawMessage
+			if err := json.Unmarshal(out, &wire); err != nil {
+				t.Fatalf("invalid patched JSON: %v (%s)", err, out)
+			}
+			if string(wire["model"]) != `"new"` || string(wire["stream"]) != `true` {
+				t.Fatalf("patched fields = %s", out)
 			}
 		})
 	}

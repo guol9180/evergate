@@ -91,15 +91,9 @@ func (r *Relay) HandleGemini(c *gin.Context) {
 }
 
 func geminiDispatchBody(body []byte, model, method string) ([]byte, error) {
-	var wire map[string]json.RawMessage
-	if err := json.Unmarshal(body, &wire); err != nil {
-		return nil, err
-	}
 	modelJSON, _ := json.Marshal(model)
 	streamJSON, _ := json.Marshal(method == geminiMethodStream)
-	wire["model"] = modelJSON
-	wire["stream"] = streamJSON
-	return json.Marshal(wire)
+	return patchJSONFields(body, map[string][]byte{"model": modelJSON, "stream": streamJSON})
 }
 
 func parseGeminiAction(action string) (model, method string, err error) {
