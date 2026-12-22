@@ -51,7 +51,7 @@ EverGate 不估算金额：Coding Plan / 包月 / 包年等套餐的真实费用
 
 1. 在弹窗里点「更多信息」（Windows 11 为「更多信息」链接，Windows 10 为「更多信息」按钮）
 2. 弹窗底部出现「仍要运行」，点它继续安装
-3. 校验完整性：在下载目录打开 PowerShell，运行 `(Get-FileHash .\evergate_<version>_windows_amd64_setup.exe -Algorithm SHA256).Hash`，与同版本 `evergate_<version>_checksums.txt` 中的值比对（忽略大小写）
+3. 校验完整性：在下载目录打开 PowerShell，运行 `(Get-FileHash .\evergate_<version>_windows_x64.exe -Algorithm SHA256).Hash`，与同版本 `checksums.txt` 中的值比对（忽略大小写）
 
 代码签名在路线图中（需购买证书）。
 

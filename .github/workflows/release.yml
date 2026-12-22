@@ -193,7 +193,7 @@ jobs:
           CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -ldflags "$LDFLAGS" -o build-bin/evergate-linux-amd64   ./cmd/evergate
           CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -ldflags "$LDFLAGS" -o build-bin/evergate-darwin-arm64  ./cmd/evergate
           bash scripts/package-linux-release.sh "$VERSION" build-bin/evergate-linux-amd64 release
-          (cd release && sha256sum evergate_*_linux_amd64.tar.gz > "evergate_${VERSION#v}_checksums.txt")
+          (cd release && sha256sum "evergate_${VERSION#v}_linux_x64.tar.gz" > checksums.txt)
 
       - name: Stage npm packages
         run: node scripts/stage-npm.mjs "${RELEASE_TAG#v}" "$PWD/build-bin" "$PWD/dist-npm"
@@ -369,21 +369,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:RELEASE_TAG.TrimStart('v')
-          $installer = "release-installer/evergate_${version}_windows_amd64_setup.exe"
+          $installer = "release-installer/evergate_${version}_windows_x64.exe"
           if (-not (Test-Path $installer)) { throw "installer asset missing: $installer" }
           gh release upload $env:RELEASE_TAG $installer --clobber
 
   macos-installer:
     needs: create-release
-    if: ${{ !cancelled() && vars.ENABLE_MACOS_INSTALLER == 'true' && needs.create-release.result == 'success' }}
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     runs-on: macos-14
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-      REQUIRE_MACOS_SIGNING: "true"
-      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+      REQUIRE_MACOS_SIGNING: "false"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -407,34 +403,6 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Check signing credentials
-        run: |
-          for name in MACOS_SIGN_IDENTITY APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
-            if [ -z "${!name}" ]; then
-              echo "::error::macOS release requires secret $name"
-              exit 1
-            fi
-          done
-
-      - name: Import Developer ID certificate
-        env:
-          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-        run: |
-          if [ -z "$MACOS_CERTIFICATE_P12" ] || [ -z "$MACOS_CERTIFICATE_PASSWORD" ]; then
-            echo "::error::macOS release requires MACOS_CERTIFICATE_P12 and MACOS_CERTIFICATE_PASSWORD"
-            exit 1
-          fi
-          keychain="$RUNNER_TEMP/evergate-signing.keychain-db"
-          cert="$RUNNER_TEMP/evergate-signing.p12"
-          echo "$MACOS_CERTIFICATE_P12" | base64 -D > "$cert"
-          security create-keychain -p "$RUNNER_TEMP" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$RUNNER_TEMP" "$keychain"
-          security import "$cert" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$RUNNER_TEMP" "$keychain"
-          security list-keychains -d user -s "$keychain" login.keychain-db
-
       - name: Build macOS app and installer
         env:
           CGO_ENABLED: "1"
@@ -456,19 +424,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${RELEASE_TAG#v}"
-          installer="release-macos/evergate_${version}_macos_arm64_setup.dmg"
+          installer="release-macos/evergate_${version}_macos_arm64.zip"
           test -f "$installer"
           gh release upload "$RELEASE_TAG" "$installer" --clobber
 
   verify-release:
-    if: ${{ always() && needs.release.result == 'success' && needs.windows-installer.result == 'success' && (vars.ENABLE_MACOS_INSTALLER != 'true' || needs.macos-installer.result == 'success') }}
+    if: ${{ always() && needs.release.result == 'success' && needs.windows-installer.result == 'success' && needs.macos-installer.result == 'success' }}
     needs: [release, windows-installer, macos-installer]
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
-    env:
-      ENABLE_MACOS_INSTALLER: ${{ vars.ENABLE_MACOS_INSTALLER || 'false' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -496,21 +462,16 @@ jobs:
             --main-ref origin/main
             --assets-file assets.txt
           )
-          if [[ "$ENABLE_MACOS_INSTALLER" != "true" ]]; then
-            gate_args+=(--allow-missing-macos)
-          fi
           node scripts/release-gate.mjs \
             "${gate_args[@]}"
           artifacts=(
-            "evergate_${version}_windows_amd64_setup.exe"
-            "evergate_${version}_linux_amd64.tar.gz"
+            "evergate_${version}_windows_x64.exe"
+            "evergate_${version}_linux_x64.tar.gz"
+            "evergate_${version}_macos_arm64.zip"
           )
-          if [[ "$ENABLE_MACOS_INSTALLER" == "true" ]]; then
-            artifacts+=("evergate_${version}_macos_arm64_setup.dmg")
-          fi
-          (cd verify && sha256sum "${artifacts[@]}" > "evergate_${version}_checksums.txt")
-          gh release upload "$RELEASE_TAG" "verify/evergate_${version}_checksums.txt" --clobber
-          (cd verify && sha256sum -c "evergate_${version}_checksums.txt")
+          (cd verify && sha256sum "${artifacts[@]}" > checksums.txt)
+          gh release upload "$RELEASE_TAG" verify/checksums.txt --clobber
+          (cd verify && sha256sum -c checksums.txt)
 
       - name: Upgrade npm CLI for Trusted Publishing
         if: vars.NPM_TRUSTED_PUBLISHING == 'true'

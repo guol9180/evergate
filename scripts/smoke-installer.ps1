@@ -62,7 +62,7 @@ if (-not $Installer) {
   if ($LASTEXITCODE -ne 0) {
     throw "test installer compilation failed with $LASTEXITCODE"
   }
-  $Installer = Join-Path $root "evergate_${testVersion}_windows_amd64_setup.exe"
+  $Installer = Join-Path $root "evergate_${testVersion}_windows_x64.exe"
 }
 Trace-Step 'installer compiled/selected'
 

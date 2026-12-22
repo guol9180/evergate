@@ -7,7 +7,7 @@ output_dir="${3:?usage: package-linux-release.sh <version> <binary> <output-dir>
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 version="${version#v}"
-asset="evergate_${version}_linux_amd64.tar.gz"
+asset="evergate_${version}_linux_x64.tar.gz"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 

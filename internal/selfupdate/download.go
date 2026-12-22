@@ -184,7 +184,8 @@ func extractNPMAssets(tarball []byte, artifactName, checksumName string) ([]byte
 	return artifact, checksums, nil
 }
 
-// downloadReleaseAsset 精确匹配当前版本、平台和 checksums 资产；任何缺失或重名都拒绝。
+// downloadReleaseAsset accepts the short current names and, for updaters shipped before
+// the rename, the legacy names. A release must not contain duplicates of either name.
 func (m *Manager) downloadReleaseAsset(ctx context.Context, target string) ([]byte, error) {
 	if m.opt.Latest == nil {
 		return nil, errors.New("release 更新通道未配置")
@@ -199,7 +200,7 @@ func (m *Manager) downloadReleaseAsset(ctx context.Context, target string) ([]by
 	if got := strings.TrimPrefix(status.LatestVersion, "v"); got != target {
 		return nil, fmt.Errorf("release 版本 %q 与目标版本 %q 不一致", status.LatestVersion, target)
 	}
-	artifactName, checksumName, err := releaseAssetNames(m.opt.GOOS, m.opt.GOARCH, target)
+	candidates, err := releaseAssetNameCandidates(m.opt.GOOS, m.opt.GOARCH, target)
 	if err != nil {
 		return nil, err
 	}
@@ -207,36 +208,43 @@ func (m *Manager) downloadReleaseAsset(ctx context.Context, target string) ([]by
 	seen := map[string]int{}
 	for _, asset := range status.Assets {
 		seen[asset.Name]++
-		switch asset.Name {
-		case artifactName:
-			artifactURL = asset.URL
-		case checksumName:
-			checksumURL = asset.URL
+	}
+	for _, candidate := range candidates {
+		if seen[candidate.artifact] == 0 {
+			continue
 		}
-	}
-	for _, name := range []string{artifactName, checksumName} {
-		if seen[name] != 1 {
-			return nil, fmt.Errorf("release 资产 %s 必须精确出现一次（实际 %d 次）", name, seen[name])
+		if seen[candidate.artifact] != 1 || seen[candidate.checksums] != 1 {
+			return nil, fmt.Errorf("release 资产 %s / %s 必须精确出现一次", candidate.artifact, candidate.checksums)
 		}
+		artifactName, checksumName := candidate.artifact, candidate.checksums
+		for _, asset := range status.Assets {
+			if asset.Name == artifactName {
+				artifactURL = asset.URL
+			}
+			if asset.Name == checksumName {
+				checksumURL = asset.URL
+			}
+		}
+		if err := validateAssetURL(artifactURL); err != nil {
+			return nil, fmt.Errorf("%s 地址不合法: %w", artifactName, err)
+		}
+		if err := validateAssetURL(checksumURL); err != nil {
+			return nil, fmt.Errorf("%s 地址不合法: %w", checksumName, err)
+		}
+		checksums, err := httpGet(ctx, m.opt.Client, checksumURL, maxMetadataSize)
+		if err != nil {
+			return nil, fmt.Errorf("下载 %s 失败: %w", checksumName, err)
+		}
+		artifact, err := httpGet(ctx, m.opt.Client, artifactURL, maxArtifactSize)
+		if err != nil {
+			return nil, fmt.Errorf("下载 %s 失败: %w", artifactName, err)
+		}
+		if err := verifyChecksum(artifact, checksums, artifactName); err != nil {
+			return nil, err
+		}
+		return artifact, nil
 	}
-	if err := validateAssetURL(artifactURL); err != nil {
-		return nil, fmt.Errorf("%s 地址不合法: %w", artifactName, err)
-	}
-	if err := validateAssetURL(checksumURL); err != nil {
-		return nil, fmt.Errorf("%s 地址不合法: %w", checksumName, err)
-	}
-	checksums, err := httpGet(ctx, m.opt.Client, checksumURL, maxMetadataSize)
-	if err != nil {
-		return nil, fmt.Errorf("下载 %s 失败: %w", checksumName, err)
-	}
-	artifact, err := httpGet(ctx, m.opt.Client, artifactURL, maxArtifactSize)
-	if err != nil {
-		return nil, fmt.Errorf("下载 %s 失败: %w", artifactName, err)
-	}
-	if err := verifyChecksum(artifact, checksums, artifactName); err != nil {
-		return nil, err
-	}
-	return artifact, nil
+	return nil, fmt.Errorf("release 缺少 %s/%s 或兼容的旧资产", candidates[0].artifact, candidates[0].checksums)
 }
 
 func validateAssetURL(raw string) error {
@@ -254,14 +262,43 @@ func releaseAssetNames(goos, goarch, version string) (artifact, checksums string
 	prefix := "evergate_" + strings.TrimPrefix(version, "v")
 	switch goos + "-" + goarch {
 	case "windows-amd64":
-		return prefix + "_windows_amd64_setup.exe", prefix + "_checksums.txt", nil
+		return prefix + "_windows_x64.exe", "checksums.txt", nil
 	case "darwin-arm64":
-		return prefix + "_macos_arm64_setup.dmg", prefix + "_checksums.txt", nil
+		return prefix + "_macos_arm64.zip", "checksums.txt", nil
 	case "linux-amd64":
-		return prefix + "_linux_amd64.tar.gz", prefix + "_checksums.txt", nil
+		return prefix + "_linux_x64.tar.gz", "checksums.txt", nil
 	default:
 		return "", "", fmt.Errorf("当前平台 %s/%s 不支持安装包更新", goos, goarch)
 	}
+}
+
+type artifactNameCandidate struct {
+	artifact  string
+	checksums string
+}
+
+func releaseAssetNameCandidates(goos, goarch, version string) ([]artifactNameCandidate, error) {
+	artifact, checksums, err := releaseAssetNames(goos, goarch, version)
+	if err != nil {
+		return nil, err
+	}
+	candidates := []artifactNameCandidate{{artifact: artifact, checksums: checksums}}
+	legacyVersion := strings.TrimPrefix(version, "v")
+	switch goos + "-" + goarch {
+	case "windows-amd64":
+		candidates = append(candidates, artifactNameCandidate{
+			artifact: "evergate_" + legacyVersion + "_windows_amd64_setup.exe", checksums: "evergate_" + legacyVersion + "_checksums.txt",
+		})
+	case "darwin-arm64":
+		candidates = append(candidates, artifactNameCandidate{
+			artifact: "evergate_" + legacyVersion + "_macos_arm64_setup.dmg", checksums: "evergate_" + legacyVersion + "_checksums.txt",
+		})
+	case "linux-amd64":
+		candidates = append(candidates, artifactNameCandidate{
+			artifact: "evergate_" + legacyVersion + "_linux_amd64.tar.gz", checksums: "evergate_" + legacyVersion + "_checksums.txt",
+		})
+	}
+	return candidates, nil
 }
 
 func httpGet(ctx context.Context, client *http.Client, rawURL string, max int64) ([]byte, error) {

@@ -278,29 +278,29 @@ func TestReleaseAssetNamesAreVersionedAndPlatformSpecific(t *testing.T) {
 		goos, goarch string
 		artifact     string
 	}{
-		{"windows", "amd64", "evergate_0.3.0_windows_amd64_setup.exe"},
-		{"darwin", "arm64", "evergate_0.3.0_macos_arm64_setup.dmg"},
-		{"linux", "amd64", "evergate_0.3.0_linux_amd64.tar.gz"},
+		{"windows", "amd64", "evergate_0.3.0_windows_x64.exe"},
+		{"darwin", "arm64", "evergate_0.3.0_macos_arm64.zip"},
+		{"linux", "amd64", "evergate_0.3.0_linux_x64.tar.gz"},
 	}
 	for _, tt := range tests {
 		artifact, checksums, err := releaseAssetNames(tt.goos, tt.goarch, "v0.3.0")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if artifact != tt.artifact || checksums != "evergate_0.3.0_checksums.txt" {
+		if artifact != tt.artifact || checksums != "checksums.txt" {
 			t.Fatalf("%s/%s names = %q %q", tt.goos, tt.goarch, artifact, checksums)
 		}
 	}
 	artifact, _, err := releaseAssetNames("darwin", "arm64", "v0.3.0-rc.1")
-	if err != nil || artifact != "evergate_0.3.0-rc.1_macos_arm64_setup.dmg" {
+	if err != nil || artifact != "evergate_0.3.0-rc.1_macos_arm64.zip" {
 		t.Fatalf("prerelease artifact=%q err=%v", artifact, err)
 	}
 }
 
 func TestDownloadRequiresExactArtifactAndChecksum(t *testing.T) {
 	artifact := []byte("installer")
-	name := "evergate_0.3.0_windows_amd64_setup.exe"
-	checksumName := "evergate_0.3.0_checksums.txt"
+	name := "evergate_0.3.0_windows_x64.exe"
+	checksumName := "checksums.txt"
 	server, latest := releaseServer(t, name, checksumName, artifact, checksumFile(name, artifact))
 	m := New(Options{
 		CurrentVersion: "v0.2.0", Client: server.Client(), Latest: latest,
@@ -326,8 +326,8 @@ func TestDownloadRequiresExactArtifactAndChecksum(t *testing.T) {
 
 func TestDownloadRejectsLegacyAssetWrongChecksumAndVersion(t *testing.T) {
 	artifact := []byte("installer")
-	name := "evergate_0.3.0_windows_amd64_setup.exe"
-	checksumName := "evergate_0.3.0_checksums.txt"
+	name := "evergate_0.3.0_windows_x64.exe"
+	checksumName := "checksums.txt"
 	server, latest := releaseServer(t, name, checksumName, artifact,
 		[]byte("0000000000000000000000000000000000000000000000000000000000000000  "+name+"\n"))
 	m := New(Options{
@@ -339,14 +339,28 @@ func TestDownloadRejectsLegacyAssetWrongChecksumAndVersion(t *testing.T) {
 	}
 
 	legacyDefault := m.opt.Latest
+	legacyName := "evergate_0.3.0_windows_amd64_setup.exe"
+	legacyChecksum := "evergate_0.3.0_checksums.txt"
+	legacyServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/legacy-checksums" {
+			_, _ = w.Write(checksumFile(legacyName, artifact))
+			return
+		}
+		w.Write(artifact)
+	}))
+	defer legacyServer.Close()
 	m.opt.Latest = func(context.Context) (update.Status, error) {
 		return update.Status{LatestVersion: "v0.3.0", Assets: []update.Asset{
-			{Name: "evergate-windows-amd64.exe", URL: server.URL + "/artifact"},
+			{Name: legacyName, URL: legacyServer.URL + "/legacy-artifact"},
+			{Name: legacyChecksum, URL: legacyServer.URL + "/legacy-checksums"},
 		}}, nil
 	}
-	if _, _, err := m.download(context.Background(), "0.3.0", "github"); err == nil || !strings.Contains(err.Error(), name) {
-		t.Fatalf("legacy asset error = %v", err)
+	m.opt.Client = legacyServer.Client()
+	got, source, err := m.download(context.Background(), "0.3.0", "github")
+	if err != nil || source != "github" || !bytes.Equal(got, artifact) {
+		t.Fatalf("legacy download=%q source=%q err=%v", got, source, err)
 	}
+	m.opt.Client = server.Client()
 
 	m.opt.Latest = func(context.Context) (update.Status, error) {
 		status, _ := legacyDefault(context.Background())
@@ -390,38 +404,20 @@ func TestInstallWindowsAndMacReturnsInstallerLaunch(t *testing.T) {
 
 	m.opt.GOOS = "darwin"
 	m.opt.GOARCH = "arm64"
-	spec, backup, err = m.installArtifact(context.Background(), "0.3.0", []byte("dmg"))
+	spec, backup, err = m.installArtifact(context.Background(), "0.3.0", []byte("zip"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer os.Remove(spec.Args[0])
-	if backup != "" || spec.Path != "/usr/bin/open" || !strings.HasSuffix(spec.Args[0], ".dmg") {
+	if backup != "" || spec.Path != "/usr/bin/open" || !strings.HasSuffix(spec.Args[0], ".zip") {
 		t.Fatalf("darwin spec=%#v backup=%q", spec, backup)
 	}
 }
 
-func TestMacVerificationChecksNotarizationAndSignature(t *testing.T) {
-	previous := runPlatformCommand
-	var calls [][]string
-	runPlatformCommand = func(_ context.Context, name string, args ...string) ([]byte, error) {
-		calls = append(calls, append([]string{name}, args...))
-		return []byte("ok"), nil
-	}
-	t.Cleanup(func() { runPlatformCommand = previous })
+func TestMacVerificationUsesChecksumOnly(t *testing.T) {
 	m := New(Options{CurrentVersion: "v0.2.0", Logger: discardLogger(), GOOS: "darwin", GOARCH: "arm64"})
-	if err := m.verifyArtifact(context.Background(), []byte("dmg")); err != nil {
+	if err := m.verifyArtifact(context.Background(), []byte("zip")); err != nil {
 		t.Fatal(err)
-	}
-	if len(calls) != 2 || calls[0][0] != "/usr/bin/xcrun" || calls[1][0] != "/usr/sbin/spctl" {
-		t.Fatalf("verification calls = %#v", calls)
-	}
-
-	runPlatformCommand = func(_ context.Context, _ string, _ ...string) ([]byte, error) {
-		return []byte("invalid signature"), fmt.Errorf("exit status 1")
-	}
-	if err := m.verifyArtifact(context.Background(), []byte("dmg")); err == nil ||
-		!strings.Contains(err.Error(), "校验失败") {
-		t.Fatalf("signature failure error = %v", err)
 	}
 }
 
@@ -454,8 +450,8 @@ func TestStartLinuxDownloadsVerifiesReplacesAndRequestsRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	archive := buildTarball(t, map[string][]byte{"evergate": []byte("new")})
-	name := "evergate_0.3.0_linux_amd64.tar.gz"
-	checksumName := "evergate_0.3.0_checksums.txt"
+	name := "evergate_0.3.0_linux_x64.tar.gz"
+	checksumName := "checksums.txt"
 	server, latest := releaseServer(t, name, checksumName, archive, checksumFile(name, archive))
 	restarted := make(chan struct{}, 1)
 	m := New(Options{
@@ -522,11 +518,11 @@ func TestCancelStopsDownloadBeforeInstall(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer server.Close()
-	name := "evergate_0.3.0_linux_amd64.tar.gz"
+	name := "evergate_0.3.0_linux_x64.tar.gz"
 	latest := func(context.Context) (update.Status, error) {
 		return update.Status{LatestVersion: "v0.3.0", Assets: []update.Asset{
 			{Name: name, URL: server.URL + "/artifact"},
-			{Name: "evergate_0.3.0_checksums.txt", URL: server.URL + "/checksums"},
+			{Name: "checksums.txt", URL: server.URL + "/checksums"},
 		}}, nil
 	}
 	dir := t.TempDir()

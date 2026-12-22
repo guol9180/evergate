@@ -1,4 +1,4 @@
-.PHONY: build build-web build-all icon run test coverage-scheduler coverage-relay fmt gofmt-check staticcheck govulncheck audit-web vet clean
+.PHONY: build build-web build-all icon run test coverage-scheduler coverage-relay fmt gofmt-check staticcheck govulncheck audit-web project-docs vet clean
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -84,6 +84,9 @@ govulncheck:
 # 前端依赖漏洞门禁（T106）：高危及以上阻断
 audit-web:
 	npm --prefix web audit --audit-level=high
+
+project-docs:
+	node scripts/check-project-docs.mjs
 
 vet:
 	go vet ./...

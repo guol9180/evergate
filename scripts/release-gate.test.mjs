@@ -70,10 +70,10 @@ test('staged npm gate requires four matching package versions', () => {
 test('public release assets use one exact versioned name per platform', () => {
   const names = releaseAssetNames('0.3.0')
   assert.deepEqual(Object.values(names), [
-    'evergate_0.3.0_windows_amd64_setup.exe',
-    'evergate_0.3.0_macos_arm64_setup.dmg',
-    'evergate_0.3.0_linux_amd64.tar.gz',
-    'evergate_0.3.0_checksums.txt',
+    'evergate_0.3.0_windows_x64.exe',
+    'evergate_0.3.0_macos_arm64.zip',
+    'evergate_0.3.0_linux_x64.tar.gz',
+    'checksums.txt',
   ])
   assert.doesNotThrow(() => validatePublicAssets(Object.values(names), '0.3.0'))
   assert.throws(
@@ -84,17 +84,13 @@ test('public release assets use one exact versioned name per platform', () => {
     () => validatePublicAssets([...Object.values(names), names.linux], '0.3.0'),
     /exactly once/,
   )
-  assert.doesNotThrow(() =>
-    validatePublicAssets([names.windows, names.linux, names.checksums], '0.3.0', { allowMissingMacOS: true }),
-  )
-  assert.doesNotThrow(() => validatePublicAssets(Object.values(names), '0.3.0', { allowMissingMacOS: true }))
   assert.throws(
-    () => validatePublicAssets([names.windows, names.checksums], '0.3.0', { allowMissingMacOS: true }),
-    /linux.*exactly once/,
+    () => validatePublicAssets([names.windows, names.linux, names.checksums], '0.3.0'),
+    /macos.*exactly once/,
   )
   assert.throws(
-    () => validatePublicAssets([names.windows, names.macOS, names.macOS, names.linux, names.checksums], '0.3.0', { allowMissingMacOS: true }),
-    /at most once/,
+    () => validatePublicAssets([names.windows, names.macOS, names.macOS, names.linux, names.checksums], '0.3.0'),
+    /exactly once/,
   )
 })
 

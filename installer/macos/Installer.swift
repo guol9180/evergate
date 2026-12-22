@@ -182,10 +182,30 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     let staging = installDirectory.appendingPathComponent(".EverGate.app.new-\(UUID().uuidString)")
     try? FileManager.default.removeItem(at: staging)
     try FileManager.default.copyItem(at: sourceApp, to: staging)
+    let codesign = Process()
+    codesign.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+    codesign.arguments = ["--force", "--deep", "--sign", "-", staging.path]
+    try codesign.run()
+    codesign.waitUntilExit()
+    guard codesign.terminationStatus == 0 else {
+      try? FileManager.default.removeItem(at: staging)
+      throw NSError(domain: "EverGateInstaller", code: 2,
+                    userInfo: [NSLocalizedDescriptionKey: "ad-hoc 签名失败"])
+    }
+    let backup = installDirectory.appendingPathComponent(".EverGate.app.backup-\(UUID().uuidString)")
     if FileManager.default.fileExists(atPath: installedApp.path) {
-      _ = try FileManager.default.replaceItemAt(installedApp, withItemAt: staging)
-    } else {
+      try FileManager.default.moveItem(at: installedApp, to: backup)
+    }
+    do {
       try FileManager.default.moveItem(at: staging, to: installedApp)
+    } catch {
+      if FileManager.default.fileExists(atPath: backup.path) {
+        try? FileManager.default.moveItem(at: backup, to: installedApp)
+      }
+      throw error
+    }
+    if FileManager.default.fileExists(atPath: backup.path) {
+      try? FileManager.default.removeItem(at: backup)
     }
 
     if enableAutostart {

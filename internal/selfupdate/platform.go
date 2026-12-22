@@ -60,19 +60,6 @@ func installMessage(goos string) string {
 
 func (m *Manager) verifyArtifact(ctx context.Context, artifact []byte) error {
 	switch m.opt.GOOS {
-	case "darwin":
-		file, err := writeTemporaryArtifact(artifact, "evergate-update-*.dmg")
-		if err != nil {
-			return err
-		}
-		defer os.Remove(file)
-		if output, err := runPlatformCommand(ctx, "/usr/bin/xcrun", "stapler", "validate", file); err != nil {
-			return fmt.Errorf("notarization 校验失败: %w (%s)", err, strings.TrimSpace(string(output)))
-		}
-		if output, err := runPlatformCommand(ctx, "/usr/sbin/spctl", "-a", "-vv", "-t", "open",
-			"--context", "context:primary-signature", file); err != nil {
-			return fmt.Errorf("developer ID 签名校验失败: %w (%s)", err, strings.TrimSpace(string(output)))
-		}
 	case "windows":
 		if os.Getenv("EVERGATE_REQUIRE_AUTHENTICODE") != "true" {
 			return nil
@@ -87,6 +74,8 @@ func (m *Manager) verifyArtifact(ctx context.Context, artifact []byte) error {
 			"-Command", script, file); err != nil {
 			return fmt.Errorf("authenticode 校验失败: %w (%s)", err, strings.TrimSpace(string(output)))
 		}
+	case "darwin":
+		// Checksums are verified by download.go; free macOS artifacts are intentionally not notarized.
 	}
 	return nil
 }
@@ -104,7 +93,7 @@ func (m *Manager) installArtifact(ctx context.Context, target string, artifact [
 			Dir:  filepath.Dir(file),
 		}, "", nil
 	case "darwin":
-		file, err := writeTemporaryArtifact(artifact, "evergate-update-*.dmg")
+		file, err := writeTemporaryArtifact(artifact, "evergate-update-*.zip")
 		if err != nil {
 			return LaunchSpec{}, "", err
 		}

@@ -3,17 +3,12 @@ import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { releaseAssetNames } from './release-assets.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 export function updateAssetNames(version) {
-  const prefix = `evergate_${version}`
-  return {
-    windows: `${prefix}_windows_amd64_setup.exe`,
-    macOS: `${prefix}_macos_arm64_setup.dmg`,
-    linux: `${prefix}_linux_amd64.tar.gz`,
-    checksums: `${prefix}_checksums.txt`,
-  }
+  return releaseAssetNames(version)
 }
 
 export async function stageUpdatePackage(version, releaseDir, outputDir) {
@@ -24,22 +19,25 @@ export async function stageUpdatePackage(version, releaseDir, outputDir) {
   releaseDir = path.resolve(releaseDir)
   outputDir = path.resolve(outputDir)
   const names = updateAssetNames(version)
-  const required = [names.windows, names.linux, names.checksums]
+  const required = [names.windows, names.linux, names.macOS, names.checksums]
   for (const name of required) await stat(path.join(releaseDir, name))
 
   const artifacts = [...required]
-  try {
-    await stat(path.join(releaseDir, names.macOS))
-    artifacts.push(names.macOS)
-  } catch (error) {
-    if (error?.code !== 'ENOENT') throw error
-  }
 
   await rm(outputDir, { recursive: true, force: true })
   await mkdir(path.join(outputDir, 'artifacts'), { recursive: true })
   for (const name of artifacts) {
     await cp(path.join(releaseDir, name), path.join(outputDir, 'artifacts', name))
   }
+  // Old installed updaters only know the pre-short-name npm layout. Keep aliases inside
+  // the update package; the public GitHub Release stays on the four short names.
+  await cp(path.join(releaseDir, names.windows), path.join(outputDir, 'artifacts', `evergate_${version}_windows_amd64_setup.exe`))
+  await cp(path.join(releaseDir, names.linux), path.join(outputDir, 'artifacts', `evergate_${version}_linux_amd64.tar.gz`))
+  await cp(path.join(releaseDir, names.macOS), path.join(outputDir, 'artifacts', `evergate_${version}_macos_arm64_setup.dmg`))
+  await cp(
+    path.join(releaseDir, names.checksums),
+    path.join(outputDir, 'artifacts', `evergate_${version}_checksums.txt`),
+  )
   await cp(path.join(root, 'LICENSE'), path.join(outputDir, 'LICENSE'))
   await cp(path.join(root, 'npm/updates/README.md'), path.join(outputDir, 'README.md'))
   const template = JSON.parse(await readFile(path.join(root, 'npm/updates/package.json'), 'utf8'))

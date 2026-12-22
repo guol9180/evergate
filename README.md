@@ -24,13 +24,13 @@
 
 | 平台 | 方式 | 说明 |
 |---|---|---|
-| Windows x64 | [GitHub Releases](https://github.com/imhgl/evergate/releases/latest) 的 `evergate_<version>_windows_amd64_setup.exe` | 安装器含系统托盘；**未做代码签名**，首次运行 SmartScreen 会提示，见 [FAQ](./docs/agents/FAQ.md#windows-smartscreen-拦截怎么办) |
-| Linux x64 | `evergate_<version>_linux_amd64.tar.gz` | 解压即用，可放入 Docker 镜像 |
-| macOS Apple Silicon | `npm i -g @heguoliang/evergate` | **仅 CLI / npm 渠道**；图形安装器需 Apple 开发者签名与公证凭据，尚未提供，无时间承诺 |
+| Windows x64 | [GitHub Releases](https://github.com/imhgl/evergate/releases/latest) 的 `evergate_<version>_windows_x64.exe` | 安装器含系统托盘；**未做代码签名**，首次运行 SmartScreen 会提示，见 [FAQ](./docs/agents/FAQ.md#windows-smartscreen-拦截怎么办) |
+| Linux x64 | `evergate_<version>_linux_x64.tar.gz` | 解压即用，可放入 Docker 镜像 |
+| macOS Apple Silicon | `evergate_<version>_macos_arm64.zip` 或 `npm i -g @heguoliang/evergate` | 免费分发，未使用 Apple Developer ID 公证；首次启动按系统「隐私与安全性」允许，之后可在应用内更新 |
 | 任意平台 | `npm i -g @heguoliang/evergate` | 自动选择本平台子包，实际运行仍是原生单二进制 |
 | 源码 | `make build` | `web/dist` 已入库，后端构建无需 Node；三平台用 `make build-all` |
 
-请同时核对同版本 `checksums.txt`。国内网络可用 `npm i -g @heguoliang/evergate --registry=https://registry.npmmirror.com`。安装版应用内更新优先从 npmmirror / 官方 npm registry 下载完整安装资产，GitHub Release 仅作备用。
+请同时核对 `checksums.txt`。国内网络可用 `npm i -g @heguoliang/evergate --registry=https://registry.npmmirror.com`。安装版应用内更新优先从 npmmirror / 官方 npm registry 下载完整安装资产，GitHub Release 仅作备用。
 
 ## 快速开始
 
@@ -131,7 +131,7 @@ curl http://localhost:8787/v1/messages \
 - [回滚与备份](./docs/agents/回滚与备份.md)
 - [OpenAPI（下游 /v1）](./docs/agents/openapi.yaml)
 - [发版检查清单](./docs/agents/发版检查清单.md) · [风险登记](./docs/agents/RISK.md) · [文档索引](./docs/agents/README.md)
-- [开发规范](./AGENTS.md) · [开发计划](./DEVELOP_PLAN.md) · [贡献指南](./CONTRIBUTING.md) · [安全披露](./SECURITY.md)
+- [开发规范](./AGENTS.md) · [开发计划](./DEVELOP_PLAN.md) · [当前交接](./docs/ai/HANDOFF.md) · [决策账本](./docs/ai/DECISIONS.md) · [贡献指南](./CONTRIBUTING.md) · [安全披露](./SECURITY.md)
 
 ## License
 

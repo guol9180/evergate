@@ -19,3 +19,6 @@ evergate.yml
 
 # 本地 Go 构建缓存（沙箱写权限用，已与 GOPATH 分离）
 .gocache/
+
+# Local project-docs migration artifacts
+.tmp/

@@ -10,6 +10,11 @@
 6. **协议层标准优先（强制）**：网关底座只以四个官方协议为标准——OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini；上游渠道与下游入口都必须按官方 schema 实现，官方 schema 是唯一事实源。Chat 请求只使用 Chat Completions 原生渠道；Responses 先使用 Responses 原生渠道，只有无原生候选或上游明确不支持当前请求时才允许同请求回退 Chat Completions。**Anthropic Messages 与 Gemini 只做原生直连，不提供与其它协议的双向转换**；无对应原生渠道时返回稳定错误码，禁止 M/G→CC 或 CC→M/G。协议层必须具备前向兼容性：下游客户端或上游供应商新增字段 / 能力不得要求修改协议层代码——未知字段按官方扩展规则处理（无语义影响则跳过，改变语义则用稳定错误码显式拒绝），能力差异只通过显式协议绑定表达，禁止针对单一厂商做硬编码分支。
 7. **一渠道一协议、预设能力如实（强制）**：供应商预设可按官方原生协议拆成多个协议 profile；每个渠道实例只绑定一个协议、一个协议根地址和一套对应模型，同一供应商需要多协议时创建多个渠道。预设声明必须以上游官方文档或实测确认的能力为依据，不得把「兼容」写成「原生」，声明前验证最小能力集并如实标注边界；未验证协议不得出现在预设的可创建 profile 中。下游与上游同协议时（C→C / R→R / M→M / G→G）默认原生透传；Responses→Chat 回退只对当前请求 / 当前候选生效，不得做渠道级永久降级，恢复后必须回到原生。
 
+## 工作入口
+
+- 会话开始读本文件与 [当前交接](./docs/ai/HANDOFF.md)，按任务查 [决策账本](./docs/ai/DECISIONS.md) 与 [模块数据地图](./docs/ai/MODULE_DATA_MAP.md)。
+- 进度行只追加，阶段为 `计划|执行|验证|交付`；新证据不得改写旧进度。
+
 ## 目录约定（压缩版，完整版见 [docs/agents/目录约定.md](./docs/agents/目录约定.md)）
 
 - `cmd/evergate/main.go` 唯一入口；`internal/` 每包一个职责（relay 转发、router/pool/retry/affinity 调度、store/admin/health/settings/usage 数据与管理、desktop/winres/browser 桌面、update/selfupdate/npmregistry 更新发布、metrics/telemetry 可观测、config/appdir/applog/server 基础设施）
@@ -38,7 +43,7 @@
 - **单一事实源**：版本号以 git tag `vMAJOR.MINOR.PATCH[-pre.N]` 为准，必须打在 main 上；二进制注入、npm 包版本、CHANGELOG 标题全部由 tag 派生
 - **bump 语义（0.x）**：修复 → PATCH；新增功能或破坏性变更 → MINOR；**1.0 之后**破坏性变更 → MAJOR。禁止把功能发布塞进 PATCH
 - **发布通道**：默认直接发布正式版 `vMAJOR.MINOR.PATCH`；npm `latest` 与 GitHub Latest 随正式版移动，不再把 RC / beta 作为标准发布步骤
-- **发布门禁**：tag 必须有精确对应的 `## vX.Y.Z` CHANGELOG 段且在 main 历史上；发版步骤与"真实旧→新升级一次"见 [docs/agents/发版检查清单.md](./docs/agents/发版检查清单.md)；macOS 安装器只在 `ENABLE_MACOS_INSTALLER=true` 且签名/公证 Secrets 齐全时构建，永远不得发布未签名 DMG
+- **发布门禁**：tag 必须有精确对应的 `## vX.Y.Z` CHANGELOG 段且在 main 历史上；发版步骤与"真实旧→新升级一次"见 [docs/agents/发版检查清单.md](./docs/agents/发版检查清单.md)；公开发布必须包含 `evergate_<version>_windows_x64.exe`、`evergate_<version>_linux_x64.tar.gz`、`evergate_<version>_macos_arm64.zip` 与 `checksums.txt`，macOS 走零经济投入的未公证分发，不发布伪装成公证应用的 DMG
 - **开发构建**：`dev`、`-dirty`、`-N-g<sha>` 统一视为开发态，不参与更新比较
 
 ## 禁止事项

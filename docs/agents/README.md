@@ -1,6 +1,6 @@
 # 文档索引
 
-> 三件套分工：[README](../../README.md) 讲项目定位与用法；[AGENTS.md](../../AGENTS.md) 讲开发规范；[DEVELOP_PLAN.md](../../DEVELOP_PLAN.md) 管任务、状态与验收。`docs/` 根目录不放散文件；当前领域文档放在 `docs/agents/`，历史原文放在 `docs/archive/`。
+> 三件套分工：[README](../../README.md) 讲项目定位与用法；[AGENTS.md](../../AGENTS.md) 讲开发规范；[DEVELOP_PLAN.md](../../DEVELOP_PLAN.md) 管任务、状态与验收。当前热状态、决策理由与模块地图在 `docs/ai/`；领域事实留在 `docs/agents/`，历史原文在 `docs/archive/`。
 
 ## 用户与运维
 
@@ -30,15 +30,17 @@
 |---|---|
 | [P10-协议优先预设与单协议渠道.md](../design/P10-协议优先预设与单协议渠道.md) | 四协议边界、供应商 profile、单协议渠道、模型别名协议过滤与存量兼容 |
 
+## AI 记忆
+
+- [当前交接](../ai/HANDOFF.md)
+- [决策账本](../ai/DECISIONS.md)
+- [模块数据地图](../ai/MODULE_DATA_MAP.md)
+
 ## 历史归档
 
 | 文件 | 类型 / 状态 | 归档日期 | 当前结论入口 |
 |---|---|---|---|
-| [P0.md](../archive/P0.md) | 任务卡归档 | 2026-11-17 | [里程碑](../../DEVELOP_PLAN.md#里程碑) |
-| [P1.md](../archive/P1.md) | 任务卡归档 | 2026-11-17 | [里程碑](../../DEVELOP_PLAN.md#里程碑) |
-| [P2.md](../archive/P2.md) | 任务卡归档 | 2026-11-17 | [里程碑](../../DEVELOP_PLAN.md#里程碑) |
-| [P3.md](../archive/P3.md) | 任务卡归档 | 2026-11-24 | [里程碑](../../DEVELOP_PLAN.md#里程碑) |
-| [P4.md](../archive/P4.md) | 任务卡归档 | 2026-11-24 | [里程碑](../../DEVELOP_PLAN.md#里程碑) |
+| [归档索引](../archive/README.md) | 任务卡、历史里程碑与研究原文 | 2026-12-22 | [当前计划](../../DEVELOP_PLAN.md#任务清单) |
 | [research-参考项目对照评审.md](../archive/research-参考项目对照评审.md) | 调研 `concluded` | 2026-11-09 | [协议与转发约束](./约束-协议与转发.md) |
 | [research-管理台设计参考.md](../archive/research-管理台设计参考.md) | 调研 `concluded` | 2026-11-09 | [管理台约束](./约束-管理台与运维.md) |
 | [research-协议生态调研-ChatCompletions与Responses.md](../archive/research-协议生态调研-ChatCompletions与Responses.md) | 调研 `concluded` | 2026-11-10 | [协议与转发约束](./约束-协议与转发.md) |

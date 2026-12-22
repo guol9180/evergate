@@ -1,6 +1,6 @@
 # 贡献指南
 
-EverGate 是个人维护的开源项目，欢迎 issue 与 PR。开始前请读 [AGENTS.md](./AGENTS.md)（开发规范）与 [DEVELOP_PLAN.md](./DEVELOP_PLAN.md)（当前任务卡）。
+EverGate 是个人维护的开源项目，欢迎 issue 与 PR。开始前请读 [AGENTS.md](./AGENTS.md)（开发规范）、[HANDOFF.md](./docs/ai/HANDOFF.md)（当前交接）与 [DEVELOP_PLAN.md](./DEVELOP_PLAN.md)（当前任务卡）。
 
 ## 开发流程
 

@@ -8,7 +8,7 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 version="${version#v}"
 bundle_version="${version%%-*}"
-asset="evergate_${version}_macos_arm64_setup.dmg"
+asset="evergate_${version}_macos_arm64.zip"
 work="$(mktemp -d)"
 cleanup() {
   rm -rf "$work"
@@ -18,7 +18,7 @@ trap cleanup EXIT
 
 app="$work/EverGate.app"
 installer_app="$work/EverGate 安装器.app"
-dmg_root="$work/dmg"
+archive_root="$work/archive"
 
 "$repo/scripts/build-macos-app.sh" "$version" "$binary" "$app"
 
@@ -79,22 +79,10 @@ if [[ "${REQUIRE_MACOS_SIGNING:-false}" == "true" ]]; then
   spctl -a -vv "$installer_app"
 fi
 
-mkdir -p "$dmg_root"
-cp -R "$installer_app" "$dmg_root/"
+mkdir -p "$archive_root"
+cp -R "$installer_app" "$archive_root/"
 mkdir -p "$output_dir"
 rm -f "$output_dir/$asset"
-hdiutil create -quiet -volname "EverGate $version" \
-  -srcfolder "$dmg_root" -ov -format UDZO "$output_dir/$asset"
-
-if [[ -n "${MACOS_SIGN_IDENTITY:-}" ]]; then
-  /usr/bin/codesign --force --timestamp --sign "$MACOS_SIGN_IDENTITY" "$output_dir/$asset"
-fi
-
-if [[ "${REQUIRE_MACOS_SIGNING:-false}" == "true" ]]; then
-  xcrun notarytool submit "$output_dir/$asset" \
-    --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
-  xcrun stapler staple "$output_dir/$asset"
-  spctl -a -vv -t open --context context:primary-signature "$output_dir/$asset"
-fi
+ditto -c -k --keepParent "$archive_root/EverGate 安装器.app" "$output_dir/$asset"
 
 echo "$output_dir/$asset"
