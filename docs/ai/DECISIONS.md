@@ -79,3 +79,13 @@
 - 影响：后续若获得 macOS 环境，可按 [verify-macos-unsigned.sh](../../scripts/verify-macos-unsigned.sh) 补做真机验证并新建修复卡。
 - 复审：获得 macOS 真机或收到真实用户复现时。
 - 关联：T215
+
+## D-0009: 用 T215 取代 T48 的付费公证路线
+
+- 状态：ACTIVE
+- 背景：T48 原验收要求 Apple Developer ID 签名和 notarization，与个人开源维护零经济投入的新约束冲突。
+- 决策：将 T48 状态改为 canceled，归档关闭记录；由 T215 的短命名、免费 macOS `.zip` 和未公证分发方案承担后续实现。
+- 取舍：不再追求 Apple 官方信任链，接受首次启动 Gatekeeper 提示和未执行真机验证的残余风险。
+- 影响：活动计划不再保留 T48 阻塞项；T48 原卡和关闭记录均留在 `docs/archive/`。
+- 复审：用户改变付费签名策略或提供 macOS 真机环境时。
+- 关联：T48、T215

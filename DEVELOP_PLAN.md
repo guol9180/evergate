@@ -24,16 +24,6 @@
 
 ### 受阻
 
-#### T48: 统一发版产物与桌面安装体验（P3，用户指令）
-
-- 目标：统一 Windows/macOS/Linux 的公开交付形态和安装体验；Windows/macOS 各只提供一个安装器，安装后均为托盘/菜单栏桌面应用；Linux/Docker 提供一个无托盘 tar.gz；公开产物采用统一机器友好命名
-- 验收标准：Windows/macOS 安装器只含五步流程、固定路径且不覆盖已有数据；macOS 产物经 Developer ID 签名与 notarization；公开 Release 只有 Windows/macOS 安装器、Linux tar.gz 和 checksums；无签名安装器不得发布；完整原始验收见 [T48 原卡](./docs/archive/T48.md)
-- 边界：不改变业务 API/DB/schema；不回改已发布资产；不提供 Windows/macOS 便携版；macOS 首版仅 arm64；完整原始边界见 [T48 原卡](./docs/archive/T48.md)
-- 阻塞项：原卡的 Apple Developer ID/notarization 路线与用户零经济投入的新约束冲突；改以 T215 的免公证分发设计收敛；类型：技术 / 产品决策；重启条件：T215 方案确认后合并或替换 T48；复查日期：2026-12-22
-- 状态：blocked
-- 进度：
-  - 2026-12-22 执行 为符合 project-docs 状态枚举，将原 deferred 卡规范化为 blocked；原卡完整正文、已确认决策与全部进度行见 [T48 原卡](./docs/archive/T48.md)
-
 ### 最近完成 / 已取消（新在上）
 
 > 已关闭卡按批次整卡迁入 [归档目录](./docs/archive/README.md)。
@@ -43,6 +33,7 @@
 - [归档说明与已有批次](./docs/archive/README.md)
 - [P9–P12 任务卡](./docs/archive/P9-P12.md) · [P13–P16](./docs/archive/P13-P16.md) · [P17–P19](./docs/archive/P17-P19.md) · [P3 人工复验](./docs/archive/P3-retrospectives.md)
 - [P0–P19 历史里程碑原文](./docs/archive/milestones.md)
+- [T48 原卡](./docs/archive/T48.md)（由 T215 取代）
 
 ## 复核入口
 
