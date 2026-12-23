@@ -11,8 +11,6 @@ import (
 	"container/list"
 	"crypto/sha256"
 	"encoding/binary"
-	"hash"
-	"io"
 	"sync"
 	"time"
 )
@@ -163,20 +161,29 @@ func (t *Table) removeLocked(el *list.Element) {
 // fingerprint 对 token/model/session 做长度前缀编码后 SHA-256，
 // 避免拼接分隔符造成的不同三元组同键。
 func fingerprint(tokenID int64, model, session string) [sha256.Size]byte {
-	h := sha256.New()
+	// MaxSessionLen caps the session part, so the normal hot path fits in a
+	// stack buffer and hashes in one pass without hash.Hash or slice allocations.
+	const modelMax = 128
+	if len(session) <= MaxSessionLen && len(model) <= modelMax {
+		var buf [16 + modelMax + 4 + MaxSessionLen]byte
+		binary.BigEndian.PutUint64(buf[:8], uint64(tokenID))
+		binary.BigEndian.PutUint32(buf[8:12], uint32(len(model)))
+		copy(buf[12:], model)
+		off := 12 + len(model)
+		binary.BigEndian.PutUint32(buf[off:off+4], uint32(len(session)))
+		copy(buf[off+4:], session)
+		return sha256.Sum256(buf[:off+4+len(session)])
+	}
+	raw := make([]byte, 0, 16+len(model)+len(session))
 	var idBuf [8]byte
 	binary.BigEndian.PutUint64(idBuf[:], uint64(tokenID))
-	_, _ = h.Write(idBuf[:])
-	writePart(h, model)
-	writePart(h, session)
-	var out [sha256.Size]byte
-	copy(out[:], h.Sum(nil))
-	return out
-}
-
-func writePart(h hash.Hash, s string) {
+	raw = append(raw, idBuf[:]...)
 	var n [4]byte
-	binary.BigEndian.PutUint32(n[:], uint32(len(s)))
-	_, _ = h.Write(n[:])
-	_, _ = io.WriteString(h, s)
+	binary.BigEndian.PutUint32(n[:], uint32(len(model)))
+	raw = append(raw, n[:]...)
+	raw = append(raw, model...)
+	binary.BigEndian.PutUint32(n[:], uint32(len(session)))
+	raw = append(raw, n[:]...)
+	raw = append(raw, session...)
+	return sha256.Sum256(raw)
 }

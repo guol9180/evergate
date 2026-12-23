@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -421,9 +422,9 @@ type streamToolCall struct {
 }
 
 func sseData(line []byte) (string, bool) {
-	s := strings.TrimSpace(string(line))
-	if after, ok := strings.CutPrefix(s, "data:"); ok {
-		return strings.TrimSpace(after), true
+	s := bytes.TrimSpace(line)
+	if after, ok := bytes.CutPrefix(s, []byte("data:")); ok {
+		return string(bytes.TrimSpace(after)), true
 	}
 	return "", false
 }

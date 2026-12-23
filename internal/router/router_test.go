@@ -1,6 +1,7 @@
 package router
 
 import (
+	"fmt"
 	"testing"
 
 	"evergate/internal/store"
@@ -125,5 +126,24 @@ func TestPublicModelCatalog(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("catalog = %#v, want %#v", got, want)
 		}
+	}
+}
+
+func BenchmarkRoute(b *testing.B) {
+	for _, count := range []int{4, 32, 128} {
+		b.Run(fmt.Sprintf("channels-%d", count), func(b *testing.B) {
+			r := New(42)
+			channels := make([]*store.Channel, 0, count)
+			for i := 1; i <= count; i++ {
+				channels = append(channels, ch(int64(i), i%4, i%7+1, "gpt-4o-mini"))
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				if got := r.Route("gpt-4o-mini", channels); len(got) != count {
+					b.Fatalf("candidates = %d, want %d", len(got), count)
+				}
+			}
+		})
 	}
 }

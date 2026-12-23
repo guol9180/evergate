@@ -44,6 +44,39 @@ func BenchmarkSSELineReader(b *testing.B) {
 	}
 }
 
+func BenchmarkReadSSEEvent(b *testing.B) {
+	for _, tc := range []struct {
+		name    string
+		payload string
+	}{
+		{"short-event", "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"r\"}}\n\n"},
+		{"long-event", "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"" + strings.Repeat("chunk ", 500) + "\"}\n\n"},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(tc.payload)))
+			for i := 0; i < b.N; i++ {
+				reader := newSSELineReader(strings.NewReader(tc.payload))
+				event, err := readSSEEvent(reader)
+				if err != nil || len(event.raw) != len(tc.payload) {
+					b.Fatalf("event = %d err=%v", len(event.raw), err)
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkReadSSEEventBytes(b *testing.B) {
+	payload := []byte("data: {\"type\":\"response.created\",\"response\":{\"id\":\"r\"}}\n")
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		line, ok := sseData(payload)
+		if !ok || line == "" {
+			b.Fatal("no data line")
+		}
+	}
+}
+
 func TestUpstreamReadLimits(t *testing.T) {
 	t.Run("line reader", func(t *testing.T) {
 		shrink(t, func() int { return maxSSELineBytes }, func(v int) { maxSSELineBytes = v }, 64)
@@ -102,6 +135,41 @@ func TestUpstreamReadLimits(t *testing.T) {
 			t.Fatalf("body within limit: len=%d err=%v", len(data), err)
 		}
 	})
+}
+
+func TestReadSSEEventPreservesFraming(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		raw  string
+		want sseEvent
+	}{
+		{
+			name: "crlf-and-spaces",
+			raw:  "event:  response.created \r\ndata:  {\"x\":1} \r\n\r\n",
+			want: sseEvent{name: "response.created", data: []byte(`{"x":1}`)},
+		},
+		{
+			name: "multiline-data",
+			raw:  "event: delta\ndata: first\ndata: second\n\n",
+			want: sseEvent{name: "delta", data: []byte("first\nsecond")},
+		},
+		{
+			name: "comments-and-ignored-fields",
+			raw:  ": ping\nid: 9\nretry: 10\ndata: tail\n\n",
+			want: sseEvent{data: []byte("tail")},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reader := newSSELineReader(strings.NewReader(tc.raw))
+			event, err := readSSEEvent(reader)
+			if err != nil {
+				t.Fatalf("read: %v", err)
+			}
+			if string(event.raw) != tc.raw || event.name != tc.want.name || string(event.data) != string(tc.want.data) {
+				t.Fatalf("event = {%q %q %q}, want raw=%q name=%q data=%q", event.raw, event.name, event.data, tc.raw, tc.want.name, tc.want.data)
+			}
+		})
+	}
 }
 
 // 非流式响应体超限：按上游失败处理，换渠道后客户端拿到正常结果，trace 记录超限。

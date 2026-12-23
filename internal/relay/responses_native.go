@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -132,17 +133,18 @@ func readSSEEvent(br *sseLineReader) (sseEvent, error) {
 		}
 		if len(line) > 0 {
 			event.raw = append(event.raw, line...)
-			trimmed := strings.TrimRight(string(line), "\r\n")
-			if trimmed == "" {
+			trimmed := trimRightNewline(line)
+			if len(trimmed) == 0 {
 				return event, nil
 			}
-			if after, ok := strings.CutPrefix(trimmed, "event:"); ok {
-				event.name = strings.TrimSpace(after)
-			} else if after, ok := strings.CutPrefix(trimmed, "data:"); ok {
+			if after, ok := bytes.CutPrefix(trimmed, []byte("event:")); ok {
+				event.name = strings.TrimSpace(string(after))
+			} else if after, ok := bytes.CutPrefix(trimmed, []byte("data:")); ok {
+				value := bytes.TrimSpace(after)
 				if len(event.data) > 0 {
 					event.data = append(event.data, '\n')
 				}
-				event.data = append(event.data, []byte(strings.TrimSpace(after))...)
+				event.data = append(event.data, value...)
 			}
 		}
 		if err != nil {
@@ -152,6 +154,14 @@ func readSSEEvent(br *sseLineReader) (sseEvent, error) {
 			return event, err
 		}
 	}
+}
+
+func trimRightNewline(line []byte) []byte {
+	end := len(line)
+	for end > 0 && (line[end-1] == '\r' || line[end-1] == '\n') {
+		end--
+	}
+	return line[:end]
 }
 
 func parseResponsesSSEErrorEvent(event sseEvent) (retry.Classification, bool) {

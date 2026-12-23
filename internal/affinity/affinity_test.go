@@ -1,6 +1,8 @@
 package affinity
 
 import (
+	"bytes"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"sync"
@@ -152,4 +154,42 @@ func tableLen(table *Table) int {
 	table.mu.Lock()
 	defer table.mu.Unlock()
 	return table.lru.Len()
+}
+
+// 指纹编码必须与历史逐段写入版本逐字节一致，避免版本内升级丢失粘性。
+func TestFingerprintMatchesLengthPrefixedSHA256(t *testing.T) {
+	got := fingerprint(42, "gpt-4o-mini", "conversation-0123456789abcdef")
+	const wantHex = "6511eea8dd79f399eacd0fe5bf34d0073ff3efe7c5a350bb1f865f798a35e4ca"
+	want, err := hex.DecodeString(wantHex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got[:], want) {
+		t.Fatalf("fingerprint = %x, want %x", got, want)
+	}
+}
+
+func BenchmarkAffinityLookup(b *testing.B) {
+	table := New(64, time.Hour, func() time.Time { return time.Unix(1_700_000_000, 0) })
+	const model = "gpt-4o-mini"
+	const session = "conversation-0123456789abcdef"
+	table.Remember(42, model, session, 7, 9)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, ok := table.Lookup(42, model, session); !ok {
+			b.Fatal("lookup miss")
+		}
+	}
+}
+
+func BenchmarkAffinityRemember(b *testing.B) {
+	table := New(64, time.Hour, func() time.Time { return time.Unix(1_700_000_000, 0) })
+	const model = "gpt-4o-mini"
+	const session = "conversation-0123456789abcdef"
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		table.Remember(42, model, session, 7, 9)
+	}
 }
