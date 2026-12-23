@@ -37,7 +37,14 @@ import (
 	"evergate/internal/telemetry"
 )
 
-const maxRelayRequestBody = 16 << 20
+const (
+	chatProtocol = "chat"
+
+	// 请求体上限跟随各协议官方值，网关不再用更小的统一阈值提前拒绝合法请求。
+	maxOpenAIRequestBody    int64 = 512 << 20
+	maxAnthropicRequestBody int64 = 128 << 20
+	maxGeminiRequestBody    int64 = 100 << 20
+)
 
 var (
 	bearerCredentialPattern = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`)
@@ -190,7 +197,7 @@ func (h *hitRecord) billableTokens() (input, output int64) {
 func (r *Relay) HandleChatCompletions(c *gin.Context) {
 	start := r.opt.Now()
 	hit := &hitRecord{}
-	req := r.beginRequest(c, "chat")
+	req := r.beginRequest(c, chatProtocol)
 	defer req.end()
 	trace, status, errType, errMsg := r.dispatch(c, hit)
 	r.finishRequest(c, start, hit, trace, status, errType, errMsg)
@@ -211,6 +218,7 @@ type requestSpan struct {
 
 func (r *Relay) beginRequest(c *gin.Context, protocol string) *requestSpan {
 	r.opt.Metrics.ActiveRequests.Add(1)
+	c.Set("evergate.protocol", protocol)
 	ctx, span := telemetry.StartSpan(c.Request.Context(), r.opt.Tracer, "relay.request", telemetry.KindInternal)
 	c.Request = c.Request.WithContext(ctx)
 	return &requestSpan{relay: r, c: c, span: span, proto: protocol}
@@ -880,18 +888,30 @@ func noRedirect(*http.Request, []*http.Request) error {
 }
 
 func readRelayRequestBody(c *gin.Context) ([]byte, error) {
-	if c.Request.ContentLength > maxRelayRequestBody {
-		return nil, &http.MaxBytesError{Limit: maxRelayRequestBody}
+	limit := relayRequestBodyLimit(c)
+	if c.Request.ContentLength > limit {
+		return nil, &http.MaxBytesError{Limit: limit}
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxRelayRequestBody)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 	return io.ReadAll(c.Request.Body)
+}
+
+func relayRequestBodyLimit(c *gin.Context) int64 {
+	switch c.GetString("evergate.protocol") {
+	case messagesProtocol:
+		return maxAnthropicRequestBody
+	case geminiProtocol:
+		return maxGeminiRequestBody
+	default:
+		return maxOpenAIRequestBody
+	}
 }
 
 func requestBodyReadError(err error) (int, string, string) {
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
 		return http.StatusRequestEntityTooLarge, "request_too_large",
-			fmt.Sprintf("request body exceeds the %d byte limit", maxRelayRequestBody)
+			fmt.Sprintf("request body exceeds the %d byte limit", maxErr.Limit)
 	}
 	return http.StatusBadRequest, "invalid_request_error", "failed to read request body"
 }

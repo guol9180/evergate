@@ -83,11 +83,12 @@
 
 ### 执行中
 
-#### T220: 发布 v0.19.0
+#### T220: 发布 v0.19.1
 
-- 目标：把 T216 的实测优化、T217 的管理台体验与性能门禁、T218 的协议契约门禁、T219 的更新恢复闭环作为 `v0.19.0` 正式版发布
+- 目标：把 T216 的实测优化、T217 的管理台体验与性能门禁、T218 的协议契约门禁、T219 的更新恢复闭环，以及按协议绑定官方请求体上限的修复作为 `v0.19.1` 正式版发布
 - 验收标准：
-  - [x] 按 0.x 规则使用 MINOR bump，CHANGELOG 与 OpenAPI 版本同步为 0.19.0
+  - [x] 按 0.x 规则使用 PATCH bump，CHANGELOG 与 OpenAPI 版本同步为 0.19.1
+  - [x] Chat Completions / Responses 512MB、Anthropic 128MB、Gemini 100MB 请求体边界与超限错误测试通过
   - [x] 本地全量门禁通过：Go format / vet / tests / build-all、前端 lint / test / build / performance / layout、脚本测试、覆盖率和 actionlint
   - [ ] 提交并推送 main，等待 CI 全绿，取得 race 与 macOS cgo 证据
   - [ ] 打 annotated tag `v0.19.0`，Release workflow 全绿，公开资产仅为短命名的三平台安装包和 `checksums.txt`
@@ -100,6 +101,9 @@
   - 2026-12-23 验证 T219 真实旧版升级演练通过：v0.18.6 → 当前构建 v0.19.0，随机端口 `49335`，exe SHA-256 变化且配置、数据库、单实例与卸载保留数据通过；生产 PID 15088 / 8787 未变
   - 2026-12-23 执行 版本按 0.x 规则定为 MINOR `v0.19.0`（不升 1.0.0：尚未完成全部三平台真实运行稳定性承诺）；CHANGELOG、OpenAPI 与 RISK 复查日期同步
   - 2026-12-23 验证 本地发布门禁通过：`go test -p 1 ./... -count=1`、`go vet ./...`、`make gofmt-check`、`make staticcheck`、`make govulncheck`（No vulnerabilities）、`make coverage-scheduler`（93.1%，门禁 90%）、`make coverage-relay`（86.1%，门禁 81%）、脚本测试 15 项、actionlint；前端 lint、format、45 unit + 50 文件/202 UI、10 列表规模、build、性能预算（入口 JS 118.0KB、总资源 1118.3KB）与真实 Chrome 布局审计通过；`make build`、`make build-all` 与 Windows GUI 校验通过
+  - 2026-12-23 变更 用户要求在最终发布前把请求体上限按协议分别设为 OpenAI 512MB / Anthropic 128MB / Gemini 100MB；`v0.19.0` tag 已推送且四个 npm 平台包已发布，按不可移动 tag 规则改发 PATCH `v0.19.1` 收口
+  - 2026-12-23 执行 请求体上限改为协议绑定：Chat Completions / Responses 512×1024²、Anthropic Messages / count_tokens 128×1024²、Gemini 100×1024²；恰等于上限可通过、超 1 字节返回 `413 request_too_large` 并报告对应上限，恢复跨协议上限测试
+  - 2026-12-23 验证 `go test ./internal/relay -count=1`、`go test -p 1 ./... -count=1`、`make coverage-relay`（85.6%，门禁 81%）、`make staticcheck`、`make govulncheck`（No vulnerabilities）、`go vet ./internal/relay`、`make gofmt-check` 与 Windows/Linux/macOS 三平台当前源码构建通过
 
 ### 待执行（自上而下即执行顺序）
 

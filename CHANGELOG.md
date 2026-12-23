@@ -2,6 +2,14 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.19.1
+
+- 本版本为 `v0.19.1` 正式版（请求体边界修复 → PATCH），替代尚未完成最终校验的 v0.19.0，发布到 npm `latest` 与 GitHub Latest
+- **按协议使用官方请求体上限**：OpenAI Chat Completions / Responses 为 512MB、Anthropic Messages / count_tokens 为 128MB、Gemini 为 100MB；不再用统一的 16MB 限制提前拒绝官方允许的请求
+- 超限仍在上游调用前返回稳定的 `413 request_too_large` OpenAI 错误信封，并报告对应协议的实际上限
+- npm 包名保持不变：主包 `@heguoliang/evergate`、平台包 `@heguoliang/evergate-win32-x64` / `-linux-amd64` / `-darwin-arm64`、更新包 `@heguoliang/evergate-updates`
+- 开发链路：openapi 0.19.1（无下游契约变更）；公开资产继续使用短命名和零付费 macOS `.zip` 分发
+
 ## v0.19.0
 
 - 本版本为 `v0.19.0` 正式版（运行时可靠性、管理台体验、性能门禁与更新恢复闭环 → MINOR），发布到 npm `latest` 与 GitHub Latest

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1687,32 +1688,39 @@ func TestNonRetryablePassThrough(t *testing.T) {
 	}
 }
 
-func TestOversizedRelayRequestsAreRejectedBeforeDispatch(t *testing.T) {
-	env := newEnv(t)
-	up := newUpstream(t, func(auth, body string, w http.ResponseWriter, r *http.Request) {
-		t.Error("oversized request must not reach upstream")
-	})
-	env.addChannel(t, "unused", up.server.URL, 0, []string{"m"}, nil, "sk-unused")
-	_, plain := env.addToken(t, "oversized", nil)
-	gateway := env.authGateway(t)
-	body := strings.Repeat("x", maxRelayRequestBody+1)
-	cases := []string{
-		"/v1/chat/completions",
-		"/v1/responses",
-		"/v1/messages",
-		"/v1beta/models/m:generateContent",
+func TestRelayRequestBodyLimitsFollowProtocol(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	tests := []struct {
+		protocol string
+		want     int64
+	}{
+		{chatProtocol, 512 << 20},
+		{responsesProtocol, 512 << 20},
+		{messagesProtocol, 128 << 20},
+		{geminiProtocol, 100 << 20},
 	}
-	for _, path := range cases {
-		t.Run(path, func(t *testing.T) {
-			resp, responseBody := authPost(t, gateway, path, plain, body)
-			if resp.StatusCode != http.StatusRequestEntityTooLarge ||
-				!strings.Contains(responseBody, `"code":"request_too_large"`) {
-				t.Fatalf("status = %d, body = %s", resp.StatusCode, responseBody)
+	for _, tt := range tests {
+		t.Run(tt.protocol, func(t *testing.T) {
+			context := func(length int64) *gin.Context {
+				c, _ := gin.CreateTestContext(httptest.NewRecorder())
+				c.Request = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(""))
+				c.Request.ContentLength = length
+				c.Set("evergate.protocol", tt.protocol)
+				return c
+			}
+			if got := relayRequestBodyLimit(context(tt.want)); got != tt.want {
+				t.Fatalf("selected limit = %d, want %d", got, tt.want)
+			}
+			if _, err := readRelayRequestBody(context(tt.want)); err != nil {
+				t.Fatalf("exact official limit rejected: %v", err)
+			}
+			_, err := readRelayRequestBody(context(tt.want + 1))
+			status, errType, message := requestBodyReadError(err)
+			if status != http.StatusRequestEntityTooLarge || errType != "request_too_large" ||
+				!strings.Contains(message, strconv.FormatInt(tt.want, 10)) {
+				t.Fatalf("oversized error = %d %q %q", status, errType, message)
 			}
 		})
-	}
-	if hits := up.hits.Load(); hits != 0 {
-		t.Fatalf("oversized requests reached upstream %d times", hits)
 	}
 }
 
