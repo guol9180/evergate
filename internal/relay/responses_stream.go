@@ -106,14 +106,14 @@ func (r *Relay) streamResponsesResponse(c *gin.Context, resp *http.Response, key
 	state.w.header()
 	stopKeepalive := state.w.startKeepalive()
 	defer stopKeepalive()
-	if lineData, ok := sseData(firstDataLine); ok {
+	if lineData, ok := sseDataBytes(firstDataLine); ok {
 		state.consume(lineData)
 	}
 
 	for {
 		line, rerr := br.readLine()
 		if len(line) > 0 {
-			if data, ok := sseData(line); ok {
+			if data, ok := sseDataBytes(line); ok {
 				state.consume(data)
 				if state.finishRS {
 					return outcomeDone
@@ -132,15 +132,15 @@ func (r *Relay) streamResponsesResponse(c *gin.Context, resp *http.Response, key
 	}
 }
 
-func (s *responsesStream) consume(data string) {
-	if data == "[DONE]" {
+func (s *responsesStream) consume(data []byte) {
+	if bytes.Equal(data, []byte("[DONE]")) {
 		s.finish()
 		s.finishRS = true
 		return
 	}
-	if strings.Contains(data, `"error"`) {
+	if bytes.Contains(data, []byte(`"error"`)) {
 		var wire map[string]json.RawMessage
-		if json.Unmarshal([]byte(data), &wire) == nil {
+		if json.Unmarshal(data, &wire) == nil {
 			if raw, exists := wire["error"]; exists && string(raw) != "null" {
 				var errObj struct {
 					Message string `json:"message"`
@@ -168,7 +168,7 @@ func (s *responsesStream) consume(data string) {
 		} `json:"choices"`
 		Usage *usageWire `json:"usage"`
 	}
-	if err := json.Unmarshal([]byte(data), &chunk); err != nil {
+	if err := json.Unmarshal(data, &chunk); err != nil {
 		return
 	}
 	// 响应 id 在 response.created 时已定型：后续 chunk 的 id 只用于上游关联，
@@ -180,7 +180,7 @@ func (s *responsesStream) consume(data string) {
 		s.created = chunk.Created
 	}
 	if chunk.Usage != nil {
-		parseUsage([]byte(data), s.hit)
+		parseUsage(data, s.hit)
 		s.usage = responsesUsageMap(chunk.Usage.normalize())
 	}
 	if len(chunk.Choices) == 0 {
@@ -422,9 +422,18 @@ type streamToolCall struct {
 }
 
 func sseData(line []byte) (string, bool) {
+	value, ok := sseDataBytes(line)
+	if !ok {
+		return "", false
+	}
+	return string(value), true
+}
+
+// sseDataBytes 只返回 data 字段的字节视图，供逐 chunk 解析避免临时字符串。
+func sseDataBytes(line []byte) ([]byte, bool) {
 	s := bytes.TrimSpace(line)
 	if after, ok := bytes.CutPrefix(s, []byte("data:")); ok {
-		return string(bytes.TrimSpace(after)), true
+		return bytes.TrimSpace(after), true
 	}
-	return "", false
+	return nil, false
 }

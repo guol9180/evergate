@@ -1,11 +1,14 @@
 package relay
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"evergate/internal/store"
 )
@@ -73,6 +76,36 @@ func BenchmarkReadSSEEventBytes(b *testing.B) {
 		line, ok := sseData(payload)
 		if !ok || line == "" {
 			b.Fatal("no data line")
+		}
+	}
+}
+
+func BenchmarkSSEUsageChunk(b *testing.B) {
+	payload := []byte("data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":2,\"total_tokens\":3}}\n")
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		data, ok := sseDataBytes(payload)
+		if !ok {
+			b.Fatal("no data line")
+		}
+		var hit hitRecord
+		parseUsage(data, &hit)
+		if !hit.usageSeen {
+			b.Fatal("usage not parsed")
+		}
+	}
+}
+
+func TestSSEDataBytesMatchesStringForm(t *testing.T) {
+	for _, line := range [][]byte{
+		[]byte("data: {\"x\":1}\n"),
+		[]byte("  data:  [DONE] \r\n"),
+		[]byte("event: delta\r\n"),
+	} {
+		want, wantOK := sseData(line)
+		got, gotOK := sseDataBytes(line)
+		if wantOK != gotOK || string(got) != want {
+			t.Fatalf("sseData %q = %q/%v, bytes = %q/%v", line, want, wantOK, got, gotOK)
 		}
 	}
 }
@@ -169,6 +202,18 @@ func TestReadSSEEventPreservesFraming(t *testing.T) {
 				t.Fatalf("event = {%q %q %q}, want raw=%q name=%q data=%q", event.raw, event.name, event.data, tc.raw, tc.want.name, tc.want.data)
 			}
 		})
+	}
+}
+
+func BenchmarkReadAllWithFirstTokenTimeout(b *testing.B) {
+	body := []byte(`{"id":"chatcmpl-bench","choices":[{"message":{"role":"assistant","content":"ok"}}]}`)
+	ctx := context.Background()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		data, err := readAllWithFirstTokenTimeout(bytes.NewReader(body), ctx, func() {}, time.Second)
+		if err != nil || len(data) != len(body) {
+			b.Fatalf("read = %d, %v", len(data), err)
+		}
 	}
 }
 

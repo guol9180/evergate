@@ -85,8 +85,8 @@ func (r *Relay) streamResponse(c *gin.Context, resp *http.Response, key *store.C
 		line, rerr := br.readLine()
 		if len(line) > 0 {
 			w.writeFlush(line)
-			if data, ok := sseData(line); ok {
-				parseUsage([]byte(data), hit)
+			if data, ok := sseDataBytes(line); ok {
+				parseUsage(data, hit)
 			}
 			// 流中途的错误事件：透传给客户端（红线：不重试），解析语义仅用于日志
 			if cls, isErr := parseSSEErrorEvent(line); isErr {
@@ -124,12 +124,12 @@ func (r *Relay) streamResponse(c *gin.Context, resp *http.Response, key *store.C
 func readFirstSSEDataLine(br *sseLineReader) (raw, dataLine []byte, err error) {
 	for {
 		line, readErr := br.readLine()
-		if _, ok := sseData(line); !ok && len(raw)+len(line) > maxSSEPreambleBytes {
+		if _, ok := sseDataBytes(line); !ok && len(raw)+len(line) > maxSSEPreambleBytes {
 			return raw, nil, errSSEPreambleTooLarge
 		}
 		raw = append(raw, line...)
 		if len(line) > 0 {
-			if _, ok := sseData(line); ok {
+			if _, ok := sseDataBytes(line); ok {
 				return raw, line, nil
 			}
 		}

@@ -59,6 +59,7 @@
   - 2026-12-22 执行 原生 SSE 事件读取改为字节级去换行/前缀解析，保持 raw、CRLF、多行 data 与上限语义；短事件约 10–14µs/op、10 allocs，长事件约 10–15µs/op、9 allocs；补事件帧语义回归
   - 2026-12-22 执行 评估 router 具体类型排序方案：虽减少分配但延迟受噪声影响未稳定下降，已完整回滚，仅保留可复跑基线 `BenchmarkRoute`
   - 2026-12-23 执行 默认关闭 OTLP 时 telemetry `Start` 不再分配 span 句柄；禁用态 nil 句柄的 `SetAttr`/`End` 安全约定与启用态 OTLP 回归均通过，hot path 从约 54–56ns/op、176B/1 alloc 降至约 3–4ns/op、0B/0 allocs
+  - 2026-12-23 执行 将 SSE `sseData` 的字节视图下沉到逐帧 consumer（Chat/Responses 桥接流不再临时 string 化 data 行）；补 `sseDataBytes`/字符串形式等价回归与 usage chunk 基准，旧路径约 995–1237ns/op、360B/4 allocs，新路径约 873–1164ns/op、104B/2 allocs；首 token timer 改造无可测差异已回滚
   - 2026-12-22 验证 `make gofmt-check`、`go test -p 1 ./... -count=1`、`go vet ./...`、`make build`、`git diff --check` 与 `node scripts/check-project-docs.mjs` 通过；构建生成的受控 `web/dist` 非本轮改动已还原，T216 仍未达全局指标
 
 ### 待执行（自上而下即执行顺序）
