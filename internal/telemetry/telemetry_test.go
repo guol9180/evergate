@@ -56,6 +56,9 @@ func TestDisabledTracerIsNoop(t *testing.T) {
 		t.Fatal("empty endpoint must disable tracer")
 	}
 	ctx, span := tr.Start(context.Background(), "noop", KindServer, String("a", "b"))
+	if span != nil {
+		t.Fatal("disabled tracer must not allocate a span handle")
+	}
 	span.SetAttr(Int("n", 1))
 	span.End(nil)
 	if ctx == nil {
@@ -242,5 +245,17 @@ func TestTruncateAndHeaders(t *testing.T) {
 	}
 	if _, ok := headers["bad"]; ok {
 		t.Fatalf("invalid header should be skipped: %#v", headers)
+	}
+}
+
+func BenchmarkDisabledTracerHotPath(b *testing.B) {
+	tr := New(Config{}, nil)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, span := tr.Start(ctx, "relay.request", KindInternal)
+		span.SetAttr(String("model", "gpt-test"))
+		span.End(nil)
 	}
 }

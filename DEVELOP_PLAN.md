@@ -58,6 +58,7 @@
   - 2026-12-22 执行 会话亲和指纹改为定长栈缓冲单次 SHA-256；Lookup 从约 265–346ns/op、216B/6 allocs 降至约 128–225ns/op、0B/0 allocs，Remember 降至约 142–197ns/op、0B/0 allocs；固定向量证明长度前缀编码逐字节不变
   - 2026-12-22 执行 原生 SSE 事件读取改为字节级去换行/前缀解析，保持 raw、CRLF、多行 data 与上限语义；短事件约 10–14µs/op、10 allocs，长事件约 10–15µs/op、9 allocs；补事件帧语义回归
   - 2026-12-22 执行 评估 router 具体类型排序方案：虽减少分配但延迟受噪声影响未稳定下降，已完整回滚，仅保留可复跑基线 `BenchmarkRoute`
+  - 2026-12-23 执行 默认关闭 OTLP 时 telemetry `Start` 不再分配 span 句柄；禁用态 nil 句柄的 `SetAttr`/`End` 安全约定与启用态 OTLP 回归均通过，hot path 从约 54–56ns/op、176B/1 alloc 降至约 3–4ns/op、0B/0 allocs
   - 2026-12-22 验证 `make gofmt-check`、`go test -p 1 ./... -count=1`、`go vet ./...`、`make build`、`git diff --check` 与 `node scripts/check-project-docs.mjs` 通过；构建生成的受控 `web/dist` 非本轮改动已还原，T216 仍未达全局指标
 
 ### 待执行（自上而下即执行顺序）

@@ -159,10 +159,10 @@ func (t *Tracer) SetClient(client *http.Client) {
 
 // Start 创建 span；禁用态仍返回可安全调用的 Span，但不写入 context。
 func (t *Tracer) Start(ctx context.Context, name string, kind int, attrs ...Attr) (context.Context, *Span) {
-	span := &Span{tracer: t, data: spanData{name: name, kind: kind, start: time.Now(), attrs: attrs}}
 	if t == nil || !t.enabled || ctx == nil {
-		return ctx, span
+		return ctx, nil
 	}
+	span := &Span{tracer: t, data: spanData{name: name, kind: kind, start: time.Now(), attrs: attrs}}
 	if parent, ok := ctx.Value(spanKey{}).(*Span); ok && parent != nil {
 		span.data.traceID = parent.data.traceID
 		span.data.parentID = parent.data.spanID
@@ -475,8 +475,5 @@ func truthy(v string) bool {
 
 // StartSpan 是便捷入口：无 Tracer 时返回原始 ctx。
 func StartSpan(ctx context.Context, tracer *Tracer, name string, kind int, attrs ...Attr) (context.Context, *Span) {
-	if tracer == nil {
-		return ctx, &Span{}
-	}
 	return tracer.Start(ctx, name, kind, attrs...)
 }
