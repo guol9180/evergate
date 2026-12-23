@@ -138,9 +138,11 @@ func serve(b *bootstrapped, rt *runtime) error {
 	workingDir, _ := os.Getwd()
 	current := selfupdate.LaunchSpec{Path: rt.updater.Executable(), Args: append([]string(nil), os.Args[1:]...), Dir: workingDir}
 	if spec, ok := rt.updater.PendingLaunch(); ok {
-		launchOrRelaunch(logger, "new version", spec, current)
+		if err := launchOrRelaunch(logger, "new version", spec, current); err != nil {
+			rt.updater.MarkRestartFailed(err)
+		}
 	} else if manualRestartRequested {
-		launchOrRelaunch(logger, "tray restart", current, current)
+		_ = launchOrRelaunch(logger, "tray restart", current, current)
 	}
 	logger.Info("evergate stopped")
 	return nil
@@ -148,7 +150,7 @@ func serve(b *bootstrapped, rt *runtime) error {
 
 // launchOrRelaunch 拉起目标进程；失败时先重新拉起当前版本再弹窗说明；
 // 应用此时已排空退出，不兜底会让用户面对「应用消失、没有安装器、没有提示」。
-func launchOrRelaunch(logger *slog.Logger, what string, target, fallback selfupdate.LaunchSpec) {
+func launchOrRelaunch(logger *slog.Logger, what string, target, fallback selfupdate.LaunchSpec) error {
 	if err := selfupdate.Spawn(target); err != nil {
 		logger.Error("launch failed, relaunching current version", slog.String("what", what), slog.Any("error", err), slog.String("path", target.Path))
 		if fbErr := selfupdate.Spawn(fallback); fbErr != nil {
@@ -157,9 +159,10 @@ func launchOrRelaunch(logger *slog.Logger, what string, target, fallback selfupd
 			logger.Info("current version relaunched", slog.String("path", fallback.Path))
 		}
 		desktop.ShowError("EverGate 重启失败", fmt.Sprintf("%s 启动失败：%v\n\n目标：%s\n\n已尝试重新启动当前版本；若仍未启动，请手动运行上面的文件。", what, err, target.Path))
-		return
+		return err
 	}
 	logger.Info(what+" launched", slog.String("path", target.Path))
+	return nil
 }
 
 // shutdownServer 优雅排空在途请求；超过 timeout 后强制关闭残留连接（长连接客户端可能永不返回），

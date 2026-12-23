@@ -9,6 +9,7 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"evergate/internal/npmregistry"
+	"evergate/internal/store"
 	"evergate/internal/update"
 )
 
@@ -557,6 +559,236 @@ func TestCancelStopsDownloadBeforeInstall(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("job after cancel = %#v", m.Snapshot())
+}
+
+func TestCancelStopsDuringVerificationBeforeInstall(t *testing.T) {
+	t.Setenv("EVERGATE_REQUIRE_AUTHENTICODE", "true")
+	oldRun := runPlatformCommand
+	verificationStarted := make(chan struct{})
+	runPlatformCommand = func(ctx context.Context, _ string, _ ...string) ([]byte, error) {
+		close(verificationStarted)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	t.Cleanup(func() { runPlatformCommand = oldRun })
+
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "Programs", "EverGate", "evergate.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	artifact := []byte("setup")
+	name := "evergate_0.3.0_windows_x64.exe"
+	server, latest := releaseServer(t, name, "checksums.txt", artifact, checksumFile(name, artifact))
+	restarted := make(chan struct{}, 1)
+	m := New(Options{
+		CurrentVersion: "v0.2.0", Executable: exe, WorkDir: dir, Client: server.Client(),
+		Latest: latest, Logger: discardLogger(), GOOS: "windows", GOARCH: "amd64",
+		RequestRestart: func() { restarted <- struct{}{} },
+	})
+	if _, err := m.Start("0.3.0", "github"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-verificationStarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("verification did not start")
+	}
+	if err := m.Cancel(); err != nil {
+		t.Fatalf("cancel during verification: %v", err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		job := m.Snapshot()
+		if job != nil && job.Stage == StageFailed {
+			if job.FailedStage != StageVerifying {
+				t.Fatalf("failed stage = %q, want verifying", job.FailedStage)
+			}
+			select {
+			case <-restarted:
+				t.Fatal("canceled verification must not restart")
+			default:
+				return
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("job after verification cancel = %#v", m.Snapshot())
+}
+
+func TestRestartFailureCanBeRetried(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "evergate")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	archive := buildTarball(t, map[string][]byte{"evergate": []byte("new")})
+	name := "evergate_0.3.0_linux_x64.tar.gz"
+	server, latest := releaseServer(t, name, "checksums.txt", archive, checksumFile(name, archive))
+	var attempts atomic.Int32
+	_ = attempts.Add(0)
+	m := New(Options{
+		CurrentVersion: "v0.2.0", Executable: exe, WorkDir: dir, Client: server.Client(),
+		Latest: latest, Logger: discardLogger(), GOOS: "linux", GOARCH: "amd64",
+		RequestRestart: func() { attempts.Add(1) },
+	})
+	if _, err := m.Start("0.3.0", "github"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) && attempts.Load() == 0 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	job := m.Snapshot()
+	if attempts.Load() != 1 || job == nil || job.Stage != StageRestarting {
+		t.Fatalf("restart state = %#v attempts=%d", job, attempts.Load())
+	}
+
+	m.MarkRestartFailed(errors.New("spawn denied"))
+	job = m.Snapshot()
+	if job == nil || job.Stage != StageFailed || !job.RestartFailed || job.Error == "" {
+		t.Fatalf("failed restart state = %#v", job)
+	}
+	if err := m.Restart(); err != nil {
+		t.Fatalf("retry restart: %v", err)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && attempts.Load() < 2 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	job = m.Snapshot()
+	if attempts.Load() != 2 || job == nil || job.Stage != StageRestarting || job.RestartFailed {
+		t.Fatalf("retried state = %#v attempts=%d", job, attempts.Load())
+	}
+}
+
+func TestChecksumFailureKeepsInstalledBinaryAndDoesNotRestart(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "evergate")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	archive := buildTarball(t, map[string][]byte{"evergate": []byte("new")})
+	name := "evergate_0.3.0_linux_x64.tar.gz"
+	server, latest := releaseServer(t, name, "checksums.txt", archive, checksumFile(name, []byte("different")))
+	restarted := make(chan struct{}, 1)
+	m := New(Options{
+		CurrentVersion: "v0.2.0", Executable: exe, WorkDir: dir, Client: server.Client(),
+		Latest: latest, Logger: discardLogger(), GOOS: "linux", GOARCH: "amd64",
+		RequestRestart: func() { restarted <- struct{}{} },
+	})
+	if _, err := m.Start("0.3.0", "github"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		job := m.Snapshot()
+		if job != nil && job.Stage == StageFailed {
+			got, _ := os.ReadFile(exe)
+			if string(got) != "old" || job.FailedStage != StageDownloading {
+				t.Fatalf("binary=%q job=%#v", got, job)
+			}
+			select {
+			case <-restarted:
+				t.Fatal("checksum failure must not request restart")
+			default:
+				return
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("checksum failure did not fail: %#v", m.Snapshot())
+}
+
+func TestNPMIntegrityFailureIsRejectedBeforeInstall(t *testing.T) {
+	version := "0.4.0"
+	artifactName, checksumName, _ := releaseAssetNames("windows", "amd64", version)
+	artifact := []byte("setup-installer")
+	tarball := updatePackageTarball(t, map[string][]byte{
+		artifactName: artifact,
+		checksumName: checksumFile(artifactName, artifact),
+	})
+	server := npmUpdateServer(t, version, tarball, "sha512-AAAA")
+	var restarted atomic.Int32
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "Programs", "EverGate", "evergate.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m := New(Options{
+		CurrentVersion: "v0.3.1", Executable: exe, WorkDir: dir,
+		Registries: []string{server.URL}, Client: server.Client(),
+		Logger: discardLogger(), GOOS: "windows", GOARCH: "amd64",
+		RequestRestart: func() { restarted.Add(1) },
+	})
+	if _, err := m.Start(version, "npm"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		job := m.Snapshot()
+		if job != nil && job.Stage == StageFailed {
+			got, _ := os.ReadFile(exe)
+			if string(got) != "old" || job.FailedStage != StageDownloading || restarted.Load() != 0 {
+				t.Fatalf("job=%#v restarted=%d", job, restarted.Load())
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("npm integrity failure did not fail: %#v", m.Snapshot())
+}
+
+func TestRecoverySurvivesManagerRestart(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "recovery.db")
+	db, err := store.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, _ := db.DB()
+	defer sqlDB.Close()
+	requested := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	first := New(Options{
+		CurrentVersion: "v0.2.0", DB: db, Logger: discardLogger(), GOOS: "linux",
+		Now: func() time.Time { return requested },
+	})
+	first.job = &Job{
+		ID: "job-1", Stage: StageRestarting, TargetVersion: "0.3.0",
+		RestartRequestedAt: &requested,
+		launchPath:         "/tmp/evergate-update.exe",
+		launchDir:          "/tmp",
+		launchArgs:         []string{"/NORESTART"},
+	}
+	first.mu.Lock()
+	first.pending = &LaunchSpec{Path: first.job.launchPath, Dir: first.job.launchDir, Args: append([]string(nil), first.job.launchArgs...)}
+	first.persistRecoveryLocked(first.job)
+	first.mu.Unlock()
+
+	second := New(Options{CurrentVersion: "v0.2.0", DB: db, Logger: discardLogger(), GOOS: "linux"})
+	second.LoadRecovery()
+	job := second.Snapshot()
+	if job == nil || job.Stage != StageRestarting || job.TargetVersion != "0.3.0" {
+		t.Fatalf("recovered job = %#v", job)
+	}
+	spec, ok := second.PendingLaunch()
+	if !ok || spec.Path != "/tmp/evergate-update.exe" || spec.Dir != "/tmp" || len(spec.Args) != 1 || spec.Args[0] != "/NORESTART" {
+		t.Fatalf("recovered launch = %#v ok=%v", spec, ok)
+	}
+	second.MarkRecoveryConsumed()
+	third := New(Options{CurrentVersion: "v0.3.0", DB: db, Logger: discardLogger(), GOOS: "linux"})
+	third.LoadRecovery()
+	if third.Snapshot() != nil {
+		t.Fatalf("consumed recovery = %#v", third.Snapshot())
+	}
 }
 
 func TestReleaseChannelRejectsUnknownAndOlderVersions(t *testing.T) {

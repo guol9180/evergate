@@ -79,3 +79,15 @@ func (a *API) cancelSystemUpdate(c *gin.Context) {
 	}
 	ok(c, gin.H{"cancelled": true})
 }
+
+func (a *API) retrySystemUpdate(c *gin.Context) {
+	if a.opt.SelfUpdate == nil {
+		fail(c, http.StatusServiceUnavailable, "update_not_configured", "自动更新未配置")
+		return
+	}
+	if err := a.opt.SelfUpdate.Restart(); err != nil {
+		fail(c, http.StatusConflict, "conflict", err.Error())
+		return
+	}
+	ok(c, a.opt.SelfUpdate.Snapshot())
+}

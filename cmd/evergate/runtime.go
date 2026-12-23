@@ -143,6 +143,7 @@ func assemble(b *bootstrapped) (*runtime, error) {
 		CurrentVersion: version,
 		Args:           os.Args[1:],
 		Registries:     npmRegistries,
+		DB:             db,
 		Latest:         updateChecker.Check,
 		Logger:         logger,
 		Now:            time.Now,
@@ -152,6 +153,10 @@ func assemble(b *bootstrapped) (*runtime, error) {
 			alertMgr.Notify(alert.EventUpdateFailed, "self-update failed", map[string]any{"error": message})
 		},
 	})
+	updater.LoadRecovery()
+	if snapshot := updater.Snapshot(); snapshot != nil && snapshot.TargetVersion == version {
+		updater.MarkRecoveryConsumed()
+	}
 	selfupdate.CleanupBackups(updater.Executable(), 1)
 	// 自更新进程退出后没人删临时安装包，启动时清理超过一天的残留（留宽限避免删掉仍在运行的安装器）
 	selfupdate.CleanupTempArtifacts(24 * time.Hour)

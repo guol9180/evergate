@@ -42,6 +42,7 @@ var auditActions = map[string]string{
 	"PUT /admin/api/auth/password":         "admin.change_password",
 	"POST /admin/api/system/update/apply":  "system.update_apply",
 	"POST /admin/api/system/update/cancel": "system.update_cancel",
+	"POST /admin/api/system/update/retry":  "system.update_retry",
 	"GET /admin/api/config/export":         "config.export",
 	"POST /admin/api/config/import":        "config.import",
 	"POST /admin/api/backups":              "backup.create",

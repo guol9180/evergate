@@ -121,6 +121,7 @@ func (a *API) RegisterRoutes(r gin.IRouter) {
 	session.POST("/system/update/apply", a.applySystemUpdate)
 	session.GET("/system/update/progress", a.systemUpdateProgress)
 	session.POST("/system/update/cancel", a.cancelSystemUpdate)
+	session.POST("/system/update/retry", a.retrySystemUpdate)
 	session.GET("/system/settings", a.getSystemSettings)
 	session.PUT("/system/settings", a.updateSystemSettings)
 	session.GET("/system/proxy", a.getProxy)

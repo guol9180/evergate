@@ -16,6 +16,12 @@
 #ifndef SetupAppId
   #define SetupAppId "{{67AE737E-F141-45CB-A535-52DA6953F1F4}"
 #endif
+#ifndef RegistryRoot
+  #define RegistryRoot "Software\EverGate"
+#endif
+#ifndef RunValueName
+  #define RunValueName "EverGate"
+#endif
 
 [Setup]
 AppId={#SetupAppId}
@@ -64,10 +70,10 @@ Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "evergate.exe"; Flags: ignor
 Name: "{group}\EverGate"; Filename: "{app}\evergate.exe"
 
 [Registry]
-Root: HKCU; Subkey: "Software\EverGate"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\EverGate"; ValueType: string; ValueName: "ConfigPath"; ValueData: "{#AppDataRoot}\evergate.yml"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\EverGate"; ValueType: string; ValueName: "DataDir"; ValueData: "{#AppDataRoot}\data"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "EverGate"; ValueData: """{app}\evergate.exe"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "{#RegistryRoot}"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "{#RegistryRoot}"; ValueType: string; ValueName: "ConfigPath"; ValueData: "{#AppDataRoot}\evergate.yml"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "{#RegistryRoot}"; ValueType: string; ValueName: "DataDir"; ValueData: "{#AppDataRoot}\data"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#RunValueName}"; ValueData: """{app}\evergate.exe"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\evergate.exe"; Description: "立即启动 EverGate"; Flags: nowait postinstall

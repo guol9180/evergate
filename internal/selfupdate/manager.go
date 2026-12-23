@@ -4,6 +4,7 @@ package selfupdate
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,7 +18,9 @@ import (
 	"time"
 
 	"evergate/internal/npmregistry"
+	"evergate/internal/store"
 	"evergate/internal/update"
+	"gorm.io/gorm"
 )
 
 const (
@@ -47,6 +50,8 @@ type Options struct {
 	Logger         *slog.Logger
 	Now            func() time.Time
 	RequestRestart func()
+	// DB 启用后，重启前的任务状态写入 SQLite；进程退出后新进程可识别未完成更新。
+	DB *gorm.DB
 	// OnFailure 在更新任务失败时回调（用于告警），调用时已释放内部锁。
 	OnFailure func(message string)
 	GOOS      string
@@ -64,16 +69,20 @@ type Capability struct {
 
 // Job 是一次更新任务的可轮询状态。
 type Job struct {
-	ID            string    `json:"id"`
-	Stage         string    `json:"stage"`
-	Progress      int       `json:"progress"`
-	Source        string    `json:"source,omitempty"`
-	TargetVersion string    `json:"target_version"`
-	Message       string    `json:"message,omitempty"`
-	Error         string    `json:"error,omitempty"`
-	FailedStage   string    `json:"failed_stage,omitempty"`
-	BackupPath    string    `json:"backup_path,omitempty"`
-	Cancelable    bool      `json:"cancelable"`
+	ID            string `json:"id"`
+	Stage         string `json:"stage"`
+	Progress      int    `json:"progress"`
+	Source        string `json:"source,omitempty"`
+	TargetVersion string `json:"target_version"`
+	Message       string `json:"message,omitempty"`
+	Error         string `json:"error,omitempty"`
+	FailedStage   string `json:"failed_stage,omitempty"`
+	BackupPath    string `json:"backup_path,omitempty"`
+	Cancelable    bool   `json:"cancelable"`
+	// RestartRequestedAt 是重启信号发出时间；重启失败后保留，便于用户重试。
+	RestartRequestedAt *time.Time `json:"restart_requested_at,omitempty"`
+	// RestartFailed 表示重启编排失败且当前进程仍在运行；可调用 Restart 重试。
+	RestartFailed bool      `json:"restart_failed,omitempty"`
 	StartedAt     time.Time `json:"started_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 
@@ -103,6 +112,7 @@ type Manager struct {
 	job     *Job
 	pending *LaunchSpec
 	cancel  context.CancelFunc
+	restart func() error
 }
 
 // New 创建 Manager。
@@ -279,12 +289,169 @@ func (m *Manager) run(ctx context.Context, cancel context.CancelFunc, id, target
 		m.job.launchDir = spec.Dir
 	}
 	m.pending = &spec
+	m.persistRecoveryLocked(m.job)
 	m.mu.Unlock()
 
 	m.opt.Logger.Info("self-update prepared platform installer and restart",
 		slog.String("target", target), slog.String("source", usedSource), slog.String("backup", backup))
 	time.Sleep(600 * time.Millisecond)
+	m.requestRestart(id)
+}
+
+// requestRestart 发出重启请求；调用方负责在失败时保留可重试的安装参数。
+func (m *Manager) requestRestart(id string) {
 	m.opt.RequestRestart()
+	m.mu.Lock()
+	if m.job == nil || m.job.ID != id {
+		m.mu.Unlock()
+		return
+	}
+	now := m.opt.Now()
+	if m.job.RestartRequestedAt == nil {
+		m.job.RestartRequestedAt = &now
+	}
+	m.job.Stage = StageRestarting
+	m.job.RestartFailed = false
+	m.job.UpdatedAt = now
+	m.persistRecoveryLocked(m.job)
+	m.mu.Unlock()
+}
+
+// Restart 重试上一次已安装但尚未完成重启的更新。
+func (m *Manager) Restart() error {
+	m.mu.Lock()
+	if m.job == nil {
+		m.mu.Unlock()
+		return errors.New("没有可重试的更新任务")
+	}
+	if m.job.Stage != StageRestarting && !(m.job.Stage == StageFailed && m.job.RestartFailed) {
+		m.mu.Unlock()
+		return errors.New("当前更新任务没有可重试的重启")
+	}
+	if m.opt.RequestRestart == nil {
+		m.mu.Unlock()
+		return errors.New("重启编排未配置")
+	}
+	id := m.job.ID
+	m.job.RestartFailed = false
+	m.job.Error = ""
+	m.job.FailedStage = ""
+	m.job.Stage = StageRestarting
+	m.job.Message = "正在重试启动新版本…"
+	m.job.UpdatedAt = m.opt.Now()
+	m.mu.Unlock()
+	m.requestRestart(id)
+	return nil
+}
+
+// MarkRestartFailed 在当前进程内记录重启编排失败；只有成功安装后的重启阶段可标记。
+func (m *Manager) MarkRestartFailed(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.job == nil || m.job.Stage != StageRestarting || m.job.launchPath == "" {
+		return
+	}
+	m.job.RestartFailed = true
+	m.job.FailedStage = StageRestarting
+	m.job.Stage = StageFailed
+	m.job.Error = "重启编排失败：" + err.Error()
+	m.job.Message = "新版本已安装，但启动失败；可重试重启或手动运行程序"
+	m.job.Cancelable = false
+	m.job.UpdatedAt = m.opt.Now()
+	m.persistRecoveryLocked(m.job)
+}
+
+// LoadRecovery 在进程启动时恢复上一次更新任务；已到达目标版本的请求视为完成。
+func (m *Manager) LoadRecovery() {
+	if m.opt.DB == nil {
+		return
+	}
+	var row store.UpdateRecovery
+	if err := m.opt.DB.Order("updated_at DESC").First(&row).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			m.opt.Logger.Warn("load self-update recovery failed", slog.Any("error", err))
+		}
+		return
+	}
+	now := m.opt.Now()
+	stage := row.Stage
+	if stage == "" {
+		stage = StageRestarting
+	}
+	message := "更新已完成，等待新版本接管"
+	if stage == StageFailed {
+		message = "上次更新未完成重启，可重试重启或手动运行程序"
+	}
+	job := &Job{
+		ID:                 row.ID,
+		Stage:              stage,
+		Progress:           95,
+		TargetVersion:      row.TargetVersion,
+		Error:              row.Error,
+		FailedStage:        StageRestarting,
+		RestartRequestedAt: &row.RestartRequestedAt,
+		RestartFailed:      stage == StageFailed,
+		Message:            message,
+		StartedAt:          row.UpdatedAt,
+		UpdatedAt:          now,
+		launchPath:         row.LaunchPath,
+		launchDir:          row.LaunchDir,
+	}
+	if row.LaunchArgs != "" {
+		_ = json.Unmarshal([]byte(row.LaunchArgs), &job.launchArgs)
+	}
+	if m.job == nil {
+		m.mu.Lock()
+		m.job = job
+		if job.launchPath != "" {
+			spec := LaunchSpec{Path: job.launchPath, Args: append([]string(nil), job.launchArgs...), Dir: job.launchDir}
+			m.pending = &spec
+		}
+		m.mu.Unlock()
+	}
+}
+
+func (m *Manager) persistRecoveryLocked(job *Job) {
+	if m.opt.DB == nil || job == nil || job.launchPath == "" {
+		return
+	}
+	args, _ := json.Marshal(job.launchArgs)
+	requested := m.opt.Now().UTC()
+	if job.RestartRequestedAt != nil {
+		requested = job.RestartRequestedAt.UTC()
+	}
+	row := store.UpdateRecovery{
+		ID:                 job.ID,
+		TargetVersion:      job.TargetVersion,
+		Stage:              job.Stage,
+		Error:              job.Error,
+		RestartRequestedAt: requested,
+		LaunchPath:         job.launchPath,
+		LaunchDir:          job.launchDir,
+		LaunchArgs:         string(args),
+		UpdatedAt:          m.opt.Now().UTC(),
+	}
+	if err := m.opt.DB.Save(&row).Error; err != nil {
+		m.opt.Logger.Warn("persist self-update recovery failed", slog.Any("error", err))
+	}
+}
+
+// MarkRecoveryConsumed 在目标版本确认启动后清理恢复记录。
+func (m *Manager) MarkRecoveryConsumed() {
+	if m.opt.DB == nil {
+		return
+	}
+	m.mu.Lock()
+	id := ""
+	if m.job != nil {
+		id = m.job.ID
+	}
+	m.mu.Unlock()
+	if id != "" {
+		if err := m.opt.DB.Delete(&store.UpdateRecovery{}, "id = ?", id).Error; err != nil {
+			m.opt.Logger.Warn("delete self-update recovery failed", slog.Any("error", err))
+		}
+	}
 }
 
 func (m *Manager) setStage(id, stage string, progress int, message string) {

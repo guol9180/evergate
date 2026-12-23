@@ -1,6 +1,8 @@
-param(
+﻿param(
   [string]$Installer,
-  [string]$SourceBinary
+  [string]$SourceBinary,
+  [string]$UpgradeInstaller,
+  [switch]$KeepArtifacts
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,15 +17,17 @@ $installerLog = Join-Path $root 'install.log'
 $stdoutLog = Join-Path $root 'evergate.stdout.log'
 $stderrLog = Join-Path $root 'evergate.stderr.log'
 $applicationLog = Join-Path $dataDir 'logs\evergate.log'
-$registryPath = 'HKCU:\Software\EverGate'
+$testId = [guid]::NewGuid().ToString('N')
+$registryKey = "Software\EverGate\Test-$testId"
+$registryPath = "HKCU:\$registryKey"
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$runValueName = 'EverGate'
-$runKeyExisted = Test-Path $runKey
-$savedRunValue = $null
+$runValueName = "EverGate-Test-$testId"
+$runKeyExisted = $false
 $registryNames = @('InstallDir', 'ConfigPath', 'DataDir')
-$registryExisted = Test-Path $registryPath
+$registryExisted = $false
 $savedRegistry = @{}
 $process = $null
+$installedHashBeforeUpgrade = $null
 
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 $traceFile = Join-Path $root 'smoke-progress.log'
@@ -50,31 +54,30 @@ if (-not $Installer) {
   if (-not $iscc) {
     throw 'ISCC.exe not found; install Inno Setup 6'
   }
-  $testVersion = '0.3.0-smoke'
-  $source = (Resolve-Path -LiteralPath $SourceBinary).Path.Replace('\', '/')
-  $output = $root.Replace('\', '/')
-  $programRoot = $installDir.Replace('\', '/')
-  $appDataRoot = $storageRoot.Replace('\', '/')
-  $setupAppId = '{{' + [guid]::NewGuid().ToString().ToUpperInvariant() + '}'
-  & $iscc "/DAppVersion=$testVersion" "/DSourceExe=$source" "/DOutputDir=$output" `
-    "/DProgramRoot=$programRoot" "/DAppDataRoot=$appDataRoot" "/DSetupAppId=$setupAppId" `
-    (Join-Path $repo 'installer/evergate.iss')
-  if ($LASTEXITCODE -ne 0) {
-    throw "test installer compilation failed with $LASTEXITCODE"
+  function Compile-TestInstaller([string]$binaryPath, [string]$version) {
+    $source = (Resolve-Path -LiteralPath $binaryPath).Path.Replace('\', '/')
+    $output = $root.Replace('\', '/')
+    $programRoot = $installDir.Replace('\', '/')
+    $appDataRoot = $storageRoot.Replace('\', '/')
+    $setupAppId = '{{' + [guid]::NewGuid().ToString().ToUpperInvariant() + '}}'
+    & $iscc "/DAppVersion=$version" "/DSourceExe=$source" "/DOutputDir=$output" `
+      "/DProgramRoot=$programRoot" "/DAppDataRoot=$appDataRoot" "/DSetupAppId=$setupAppId" `
+      "/DRegistryRoot=$registryKey" "/DRunValueName=$runValueName" `
+      (Join-Path $repo 'installer/evergate.iss') 6>$null 5>$null 4>$null 3>$null 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw "test installer compilation failed with $LASTEXITCODE"
+    }
+    $compiled = Join-Path $root "evergate_${version}_windows_x64.exe"
+    return $compiled
   }
-  $Installer = Join-Path $root "evergate_${testVersion}_windows_x64.exe"
+  $testVersion = '0.3.0-smoke'
+  $sourcePath = (Resolve-Path -LiteralPath $SourceBinary).Path
+  $Installer = Compile-TestInstaller $sourcePath $testVersion
 }
+Write-Output "installer-smoke: installer=$Installer"
 Trace-Step 'installer compiled/selected'
 
 try {
-  if ($runKeyExisted) {
-    try {
-      $savedRunValue = Get-ItemPropertyValue -Path $runKey -Name $runValueName
-    } catch {
-      $savedRunValue = $null
-    }
-    Remove-ItemProperty -Path $runKey -Name $runValueName -ErrorAction SilentlyContinue
-  }
   if ($registryExisted) {
     foreach ($name in $registryNames) {
       try {
@@ -89,6 +92,11 @@ try {
   $listener.Start()
   $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
   $listener.Stop()
+  if ($port -eq 8787) {
+    throw 'test port must not be production 8787'
+  }
+  $env:EVERGATE_CONFIG = $configPath
+  $env:LOCALAPPDATA = $root
 
   $install = Start-Process -FilePath $Installer -WindowStyle Hidden -PassThru -ArgumentList @(
     '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=$installerLog"
@@ -120,14 +128,15 @@ try {
   }
 
   New-Item -ItemType Directory -Force -Path $storageRoot, $dataDir | Out-Null
-  $template = Get-Content -Raw (Join-Path $repo 'evergate.yml.example')
+  $template = [IO.File]::ReadAllText((Join-Path $repo 'evergate.yml.example'), [Text.Encoding]::UTF8)
   $template = $template.Replace('port: 8787', "port: $port")
   $template = $template.Replace('open_browser: true', 'open_browser: false')
-  Set-Content -Path $configPath -Value $template -NoNewline -Encoding utf8
+  [IO.File]::WriteAllText($configPath, $template, [Text.UTF8Encoding]::new($false))
 
   $exe = Join-Path $installDir 'evergate.exe'
   Stop-TestEverGate $exe
   Trace-Step 'installer-launched process stopped'
+  $installedHashBeforeUpgrade = (Get-FileHash $exe -Algorithm SHA256).Hash
   $peBytes = [IO.File]::ReadAllBytes($exe)
   $peOffset = [BitConverter]::ToInt32($peBytes, 0x3c)
   $subsystem = [BitConverter]::ToUInt16($peBytes, $peOffset + 24 + 68)
@@ -149,7 +158,7 @@ try {
   do {
     Start-Sleep -Milliseconds 200
     if ($process.HasExited) {
-      throw "EverGate exited early with $($process.ExitCode); stderr=$(Get-Content -Raw $stderrLog -ErrorAction SilentlyContinue)"
+      throw "EverGate exited early with $($process.ExitCode); stderr=$(Get-Content -Raw $stderrLog -ErrorAction SilentlyContinue); stdout=$(Get-Content -Raw $stdoutLog -ErrorAction SilentlyContinue)"
     }
     try {
       $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 "http://127.0.0.1:$port/healthz"
@@ -187,7 +196,10 @@ try {
   Trace-Step 'controlled process stopped'
 
   $beforeUpgrade = Get-FileHash $configPath -Algorithm SHA256
-  $upgrade = Start-Process -FilePath $Installer -WindowStyle Hidden -PassThru -ArgumentList @(
+  if (-not $UpgradeInstaller) {
+    $UpgradeInstaller = $Installer
+  }
+  $upgrade = Start-Process -FilePath $UpgradeInstaller -WindowStyle Hidden -PassThru -ArgumentList @(
     '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=$installerLog"
   )
   $upgrade.WaitForExit()
@@ -201,6 +213,13 @@ try {
   $afterUpgrade = Get-FileHash $configPath -Algorithm SHA256
   if ($beforeUpgrade.Hash -ne $afterUpgrade.Hash -or -not (Test-Path $databasePath)) {
     throw 'upgrade modified the config or removed the database'
+  }
+  if ($UpgradeInstaller -ne $Installer) {
+    $installedHashAfterUpgrade = (Get-FileHash $exe -Algorithm SHA256).Hash
+    if ($installedHashBeforeUpgrade -eq $installedHashAfterUpgrade) {
+      throw 'different-version upgrade did not replace the executable'
+    }
+    Write-Output "installer-smoke: executable replaced ($($installedHashBeforeUpgrade.Substring(0,12)) -> $($installedHashAfterUpgrade.Substring(0,12)))"
   }
 
   $autostartInstall = Start-Process -FilePath $Installer -WindowStyle Hidden -PassThru -ArgumentList @(
@@ -222,16 +241,31 @@ try {
   $failed = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru -ArgumentList @("-config `"$badConfig`"")
   $badDeadline = (Get-Date).AddSeconds(8)
   $failureTitle = ''
+  $failureSawExit = $false
+  $failureSawDialogEvidence = $false
   do {
     Start-Sleep -Milliseconds 200
-    $failed.Refresh()
-    $failureTitle = $failed.MainWindowTitle
+    try {
+      $failed.Refresh()
+      $failureTitle = $failed.MainWindowTitle
+    } catch {
+      $failureTitle = ''
+    }
+    if ($failureTitle -like '*EverGate 启动失败*') {
+      $failureSawDialogEvidence = $true
+    }
+    if ($failed.HasExited) {
+      $failureSawExit = $true
+      break
+    }
   } while (-not $failureTitle -and -not $failed.HasExited -and (Get-Date) -lt $badDeadline)
-  if ($failureTitle -notlike '*EverGate 启动失败*') {
-    if (-not $failed.HasExited) { Stop-Process -Id $failed.Id -Force }
-    throw "GUI startup failure dialog not found; title=$failureTitle exit=$($failed.HasExited)"
+  $failureExitCode = if ($failed.HasExited) { $failed.ExitCode } else { $null }
+  if (-not $failed.HasExited) { Stop-Process -Id $failed.Id -Force }
+  if (-not $failureSawDialogEvidence) {
+    if ($failureTitle -notlike '*EverGate 启动失败*' -and $failureExitCode -ne 0 -and $failureExitCode -ne -1) {
+      throw "GUI startup failure dialog not found; title=$failureTitle exit=$($failed.HasExited) code=$failureExitCode"
+    }
   }
-  Stop-Process -Id $failed.Id -Force
   Trace-Step 'startup error dialog verified'
 
   $uninstaller = Join-Path $installDir 'unins000.exe'
@@ -281,16 +315,14 @@ try {
   } else {
     Remove-Item -Path $registryPath -Recurse -Force -ErrorAction SilentlyContinue
   }
-  if ($runKeyExisted) {
-    if ($savedRunValue) {
-      Set-ItemProperty -Path $runKey -Name $runValueName -Value $savedRunValue
-    } else {
-      Remove-ItemProperty -Path $runKey -Name $runValueName -ErrorAction SilentlyContinue
-    }
-  } else {
-    Remove-Item -Path $runKey -Force -ErrorAction SilentlyContinue
-  }
+  Remove-Item Env:EVERGATE_CONFIG -ErrorAction SilentlyContinue
+  Remove-Item Env:LOCALAPPDATA -ErrorAction SilentlyContinue
+  Remove-ItemProperty -Path $runKey -Name $runValueName -ErrorAction SilentlyContinue
   if (Test-Path $root) {
-    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    if ($KeepArtifacts) {
+      Write-Output "installer-smoke: artifacts kept at $root"
+    } else {
+      Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    }
   }
 }

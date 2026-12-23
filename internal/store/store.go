@@ -110,6 +110,7 @@ func AllModels() []any {
 		&RuntimeSetting{},
 		&AuditLog{},
 		&SchemaMeta{},
+		&UpdateRecovery{},
 		&ModelAlias{},
 		&ModelAliasBinding{},
 		&AlertSetting{},

@@ -288,6 +288,20 @@ type SchemaMeta struct {
 	Value string `gorm:"type:text" json:"value"`
 }
 
+// UpdateRecovery 保存自更新在重启前必须跨进程保留的最小恢复信息。
+// 只允许固定键和固定结构，避免把任意用户数据塞进通用 KV 表。
+type UpdateRecovery struct {
+	ID                 string    `gorm:"primaryKey;size:64" json:"id"`
+	TargetVersion      string    `gorm:"size:64;not null" json:"target_version"`
+	Stage              string    `gorm:"size:32;not null" json:"stage"`
+	Error              string    `gorm:"type:text" json:"error"`
+	RestartRequestedAt time.Time `json:"restart_requested_at"`
+	LaunchPath         string    `gorm:"type:text" json:"launch_path"`
+	LaunchDir          string    `gorm:"type:text" json:"launch_dir"`
+	LaunchArgs         string    `gorm:"type:text" json:"launch_args"`
+	UpdatedAt          time.Time `json:"updated_at"`
+}
+
 // AlertSetting 是告警通道配置（单例行，id 固定 1）。
 type AlertSetting struct {
 	ID        int64     `gorm:"primaryKey" json:"id"`
