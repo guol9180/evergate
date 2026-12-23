@@ -2,6 +2,17 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.19.0
+
+- 本版本为 `v0.19.0` 正式版（运行时可靠性、管理台体验、性能门禁与更新恢复闭环 → MINOR），发布到 npm `latest` 与 GitHub Latest
+- **请求热路径与可观测性**：大请求体只扫描顶层并原位补丁，未知字段字节保留；按渠道 key 快照、100-key 批量统计落库、缓存 AES-GCM 解密器、无代理 Transport 复用、调度锁收敛、SSE 字节视图与禁用态 tracing 零分配均已有可复跑基准和回归测试
+- **管理台稳定性与可访问性**：查询变更会中止过期请求，配置 / 目录 / 报表 / 实时数据使用独立 staleTime；Channels / Logs 超大页面拆出表单与详情；补齐登录、首启、渠道、令牌、设置、Playground 的键盘流程、焦点归还、慢 API 与 CLS 审计
+- **桌面交互**：侧栏主题改为单击循环「浅色 → 深色 → 跟随系统」；托盘左键与键盘选择直接打开管理台，右键菜单固定为「打开管理台 / 打开数据目录 / 打开配置文件 / 重启 / 退出」
+- **协议与负载门禁**：CI 固化 Chat Completions / Responses / Anthropic Messages / Gemini 真实 HTTP 成功、4xx、5xx、超时、首帧后中断矩阵，并运行 64 并发本地负载 smoke 与精确日志计数
+- **安装与更新恢复**：Windows 安装器冒烟改用隔离 AppId / 注册表 / 数据根与非 8787 随机端口；更新任务在下载、校验、重启各阶段终态明确，重启失败可重试并把启动参数持久化到 SQLite 以跨进程恢复
+- **性能量化**：1MB 请求体改写约 0.95ms、解析约 0.74ms（387B/9 allocs）、cached 改写 27ns/0 allocs；100-key 批量落库约 5.63ms，较逐 key 快 6.05 倍且分配少 84.3%；1MB 本地 HTTP 端到端约 9.48ms。完整口径与边界见 `docs/research/T216-hotspot-review.md`
+- 开发链路：openapi 0.19.0（无下游契约变更）；公开资产继续使用短命名和零付费 macOS `.zip` 分发
+
 ## v0.18.6
 
 - 本版本为 `v0.18.6` 正式版（GitHub 账户改名迁移 → PATCH），发布到 npm `latest` 与 GitHub Latest

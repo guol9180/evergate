@@ -24,16 +24,16 @@
 
 - 目标：基于仓库现有基准和可量化指标优化请求热路径的分配、查询与重复逻辑，并重新审视包边界、依赖方向和超大模块；同步加固上下游渠道的协议兼容、输入校验与故障边界；收敛管理台与桌面托盘的关键交互（主题切换、托盘左右键分工与右键菜单），不改变既有功能，记录改造前后可复现数据
 - 验收标准：
-  - [ ] 建立并记录请求体重写、key stats 入队、channel key summary 与 SQLite 提交基线，基准可重复运行
-  - [ ] 对选定的热路径减少分配或数据库往返，并用 `go test`、`go vet`、`git diff --check` 验证行为不变
-  - [ ] 删除重复实现或冗余开销，但不删除测试、历史兼容逻辑或公开功能
-  - [ ] 复核 `relay`、`admin`、`store`、`router/pool/retry` 的职责和依赖方向，给出保留、拆分、暂不抽离的架构结论
-  - [ ] 请求体快路径与 `encoding/json` 的语法拒绝边界等价；真实客户端语料、未知字段字节保留、四协议回归全部通过；上下游渠道不新增厂商硬编码或兼容降级
-  - [ ] 侧栏主题为单击直接循环切换（浅色 → 深色 → 跟随系统），不再弹出菜单，按钮可访问名称同时说明当前值与下一项
+  - [x] 建立并记录请求体重写、key stats 入队、channel key summary 与 SQLite 提交基线，基准可重复运行
+  - [x] 对选定的热路径减少分配或数据库往返，并用 `go test`、`go vet`、`git diff --check` 验证行为不变
+  - [x] 删除重复实现或冗余开销，但不删除测试、历史兼容逻辑或公开功能
+  - [x] 复核 `relay`、`admin`、`store`、`router/pool/retry` 的职责和依赖方向，给出保留、拆分、暂不抽离的架构结论
+  - [x] 请求体快路径与 `encoding/json` 的语法拒绝边界等价；真实客户端语料、未知字段字节保留、四协议回归全部通过；上下游渠道不新增厂商硬编码或兼容降级
+  - [x] 侧栏主题为单击直接循环切换（浅色 → 深色 → 跟随系统），不再弹出菜单，按钮可访问名称同时说明当前值与下一项
   - [ ] 托盘左键与键盘选择直接打开管理台，右键才弹出菜单；菜单固定为「打开管理台 / 打开数据目录 / 打开配置文件 / 重启 / 退出」，Windows 与 macOS 语义一致
-  - [ ] 报告实际改善倍数与未达到“全局 100 倍 / 总代码减半”的原因，不把局部基准冒充全局结论
+  - [x] 报告实际改善倍数与未达到“全局 100 倍 / 总代码减半”的原因，不把局部基准冒充全局结论
 - 边界：不修改四协议语义、数据库 schema、API 契约、安装发布行为或测试断言；不通过生成物、注释、测试或功能删除凑指标；不改写已有的用户内容
-- 阻塞项：macOS 托盘 cgo 编译与真机验证本机不可用；`go test -race` 本机不可用；全局“性能 100 倍 / 代码减半”未达成，需后续专项分解与统一验收；类型：技术；重启条件：获得 macOS 与 race 验证环境，且 T217–T219 收敛后重新评估剩余高收益热点；复查日期：2026-12-24
+- 阻塞项：剩余热点复核与最终量化已完成，当前仅剩 macOS 托盘实机验证与发布 CI 的 cgo / race 证据；类型：外部验证；重启条件：发起 v0.19.0 发布并读取 CI / Release 结果；复查日期：2026-12-23
 - 状态：blocked
 - 进度：
   - 2026-12-22 计划 用户要求按速度与代码减半目标优化项目；先建立可复现基线，再逐项做不破坏功能的改造
@@ -77,28 +77,31 @@
   - 2026-12-23 执行 移除主题下拉后壳层不再引入 DropdownMenu 原语，入口 chunk 由约 404.97KB（gzip 128.98KB）降到约 375.84KB（gzip 120.69KB）
   - 2026-12-23 验证 `go test -p 1 ./... -count=1`、`go vet ./...`、`make gofmt-check`、`npm --prefix web run lint`、`npm --prefix web run test`（47 文件 / 186 测试）、`npm --prefix web run build` 通过；macOS 托盘改动需 cgo，本机无法编译验证，留待 CI macOS job 或真机
   - 2026-12-23 执行 因同一会话只能持有一张在途卡，将 T216 转为 blocked：已完成的热路径、端到端基准、主题与托盘改动均已提交；剩余全局验收依赖本机不可用的 macOS cgo / race 环境，且尚未达到全局 100 倍与代码减半，不能标记完成
+  - 2026-12-23 计划 用户要求先完成 T216 剩余高收益热点复核与最终量化结论，再进入发布；本轮只跑无生产端口依赖的基准/契约/构建门禁
+  - 2026-12-23 验证 剩余热点复核完成：固定 `GOMAXPROCS=4` 每项 3 次中位数，1MB body rewrite 0.95ms/1.06MB/16 allocs、cached 27ns/0 allocs，1MB parse 0.74ms/387B/9 allocs，100-key batch 5.63ms/207KB/1285 allocs（较逐 key 6.05 倍、分配少 84.3%），SSE usage 1.13µs/104B/2 allocs，禁用 tracing 4.83ns/0 allocs，1MB 本地 HTTP E2E 9.48ms；详细口径、限制与停止优化理由见 [T216 复核报告](./docs/research/T216-hotspot-review.md)
+  - 2026-12-23 验证 `go test ./internal/relay ./internal/affinity ./internal/telemetry ./internal/store ./internal/pool ./internal/router -count=1` 通过；四协议矩阵、超时、首帧后中断与 64 并发 smoke 再次通过；未发现能安全带来数量级端到端收益的剩余热点，不再为微基准增加协议复杂度
 
 ### 执行中
 
-### 待执行（自上而下即执行顺序）
+#### T220: 发布 v0.19.0
 
-#### T219: 安装、更新与回滚闭环
-
-- 目标：把安装、静默升级、自更新下载校验、取消、重启失败恢复与回滚做成可重复的端到端冒烟
+- 目标：把 T216 的实测优化、T217 的管理台体验与性能门禁、T218 的协议契约门禁、T219 的更新恢复闭环作为 `v0.19.0` 正式版发布
 - 验收标准：
-  - [ ] 首次安装、静默升级、卸载保留配置与数据库、单实例、健康检查全部自动验证
-  - [ ] npm/GitHub 双源与 checksum/SRI 校验失败时拒绝安装，当前版本保持可用
-  - [ ] 下载中取消、校验后取消、重启失败分别有明确终态与可恢复路径
-  - [ ] 发布前执行一次真实旧版本 → 新版本升级演练并留档
-- 边界：不改变公开产物命名与零付费 macOS 分发策略；不引入付费签名
-- 阻塞项：真实 macOS 环境不可用；类型：发布；重启条件：获得 macOS 真机或 CI 配额；复查日期：发布前
-- 状态：planned
-- 进度：
-  - 2026-12-23 执行 已补自更新重启失败终态：`RequestRestart` 失败可由 `serve` 回写 `MarkRestartFailed`，`POST /admin/api/system/update/retry` 可重试；SQLite `update_recoveries` 保存目标版本、重启请求时间和启动参数，重启后可恢复
-  - 2026-12-23 执行 已补下载中取消、校验中取消、checksum/SRI 失败保持旧二进制、重启失败重试与跨进程恢复单测；`go test ./internal/selfupdate ./internal/store ./internal/admin ./cmd/evergate -count=1` 通过
-  - 2026-12-23 执行 安装器冒烟脚本改为临时 AppId/注册表键/Run 值/数据根与随机非 8787 端口；收紧后的完整隔离 Windows 冒烟通过首次安装、GUI/manifest、healthz、单实例、同版本升级、autostart、坏配置失败和卸载保留数据
-  - 2026-12-23 验证 生产实例始终为 PID 15088，启动时间保持 2026-12-23 08:30:21，8787 监听 owner 未变；旧版→新版演练因必须继续避免触碰生产实例而中止，未计为通过
-  - 2026-12-23 验证 `go test -p 1 ./... -count=1`、`go vet ./internal/selfupdate ./internal/store ./internal/admin ./cmd/evergate ./internal/relay`、`make gofmt-check`、`npm --prefix web run lint`、`npm --prefix web run test:unit`、`npm --prefix web run test:ui`（50 文件/202 测试）与 `npm --prefix web run audit:list-scale`（10）通过；T219 仍有真实 macOS 与不同版本演练缺口，不能关闭
+  - [x] 按 0.x 规则使用 MINOR bump，CHANGELOG 与 OpenAPI 版本同步为 0.19.0
+  - [x] 本地全量门禁通过：Go format / vet / tests / build-all、前端 lint / test / build / performance / layout、脚本测试、覆盖率和 actionlint
+  - [ ] 提交并推送 main，等待 CI 全绿，取得 race 与 macOS cgo 证据
+  - [ ] 打 annotated tag `v0.19.0`，Release workflow 全绿，公开资产仅为短命名的三平台安装包和 `checksums.txt`
+  - [ ] npm 五包版本与 `latest` 指向 0.19.0，资产 SHA-256 与 `checksums.txt` 一致
+  - [ ] 把 Action URL、资产、npm 与 CI 证据回写任务卡并归档
+- 边界：不引入付费签名或公证；不停止、覆盖或探测本机生产实例的 `8787`；不绕过失败门禁移动 tag
+- 阻塞项：无；类型：发布；重启条件：不适用；复查日期：2026-12-23
+- 状态：in-progress
+  - 2026-12-23 计划 发布 `v0.19.0`：完成 T216 最终量化、同步 CHANGELOG / OpenAPI / RISK，并执行发布前门禁
+  - 2026-12-23 验证 T219 真实旧版升级演练通过：v0.18.6 → 当前构建 v0.19.0，随机端口 `49335`，exe SHA-256 变化且配置、数据库、单实例与卸载保留数据通过；生产 PID 15088 / 8787 未变
+  - 2026-12-23 执行 版本按 0.x 规则定为 MINOR `v0.19.0`（不升 1.0.0：尚未完成全部三平台真实运行稳定性承诺）；CHANGELOG、OpenAPI 与 RISK 复查日期同步
+  - 2026-12-23 验证 本地发布门禁通过：`go test -p 1 ./... -count=1`、`go vet ./...`、`make gofmt-check`、`make staticcheck`、`make govulncheck`（No vulnerabilities）、`make coverage-scheduler`（93.1%，门禁 90%）、`make coverage-relay`（86.1%，门禁 81%）、脚本测试 15 项、actionlint；前端 lint、format、45 unit + 50 文件/202 UI、10 列表规模、build、性能预算（入口 JS 118.0KB、总资源 1118.3KB）与真实 Chrome 布局审计通过；`make build`、`make build-all` 与 Windows GUI 校验通过
+
+### 待执行（自上而下即执行顺序）
 
 ### 最近完成 / 已取消（新在上）
 
