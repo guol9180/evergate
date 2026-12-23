@@ -3,6 +3,7 @@ package relay
 import (
 	"log/slog"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -139,45 +140,34 @@ func (w *keyStatsWriter) persistBatch(batch map[int64]*keyStatsDelta) error {
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 
-	var successSQL, successArgs = "CASE", make([]any, 0, len(ids)*2)
-	var failSQL = "CASE"
-	var failArgs = make([]any, 0, len(ids)*2)
-	for _, id := range ids {
-		successSQL += " WHEN id = ? THEN success_count + ?"
-		successArgs = append(successArgs, id, batch[id].success)
-		failSQL += " WHEN id = ? THEN fail_count + ?"
-		failArgs = append(failArgs, id, batch[id].fail)
-	}
-	successSQL += " ELSE success_count END"
-	failSQL += " ELSE fail_count END"
-
-	var errorSQL = "CASE"
-	var usedSQL = "CASE"
-	errorArgs := make([]any, 0, len(ids)*2)
-	usedArgs := make([]any, 0, len(ids)*2)
-	for _, id := range ids {
-		errorSQL += " WHEN id = ? THEN ?"
-		usedSQL += " WHEN id = ? THEN ?"
-		errorArgs = append(errorArgs, id, batch[id].lastError)
-		usedArgs = append(usedArgs, id, batch[id].lastUsed)
-	}
-	errorSQL += " ELSE last_error END"
-	usedSQL += " ELSE last_used_at END"
-
+	// Keep the batch as one statement while avoiding GORM rebuilding eight
+	// generic SQL expressions and their reflection-based argument maps.
+	var query strings.Builder
+	query.Grow(len(ids)*72 + 96)
+	query.WriteString("UPDATE channel_keys SET success_count = CASE")
 	args := make([]any, 0, len(ids)*8)
-	args = append(args, successArgs...)
-	args = append(args, failArgs...)
-	args = append(args, errorArgs...)
-	args = append(args, usedArgs...)
+	for _, id := range ids {
+		query.WriteString(" WHEN id = ? THEN success_count + ?")
+		args = append(args, id, batch[id].success)
+	}
+	query.WriteString(" ELSE success_count END, fail_count = CASE")
+	for _, id := range ids {
+		query.WriteString(" WHEN id = ? THEN fail_count + ?")
+		args = append(args, id, batch[id].fail)
+	}
+	query.WriteString(" ELSE fail_count END, last_error = CASE")
+	for _, id := range ids {
+		query.WriteString(" WHEN id = ? THEN ?")
+		args = append(args, id, batch[id].lastError)
+	}
+	query.WriteString(" ELSE last_error END, last_used_at = CASE")
+	for _, id := range ids {
+		query.WriteString(" WHEN id = ? THEN ?")
+		args = append(args, id, batch[id].lastUsed)
+	}
+	query.WriteString(" ELSE last_used_at END WHERE id IN ?")
 	args = append(args, ids)
-	return w.db.Model(&store.ChannelKey{}).
-		Where("id IN ?", ids).
-		UpdateColumns(map[string]any{
-			"success_count": gorm.Expr(successSQL, successArgs...),
-			"fail_count":    gorm.Expr(failSQL, failArgs...),
-			"last_error":    gorm.Expr(errorSQL, errorArgs...),
-			"last_used_at":  gorm.Expr(usedSQL, usedArgs...),
-		}).Error
+	return w.db.Exec(query.String(), args...).Error
 }
 
 // Close 停止后台协程并做最后一次刷盘（可重复调用）。

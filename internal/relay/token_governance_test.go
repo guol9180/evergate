@@ -19,7 +19,7 @@ import (
 	"evergate/internal/store"
 )
 
-func (e *testEnv) addToken(t *testing.T, name string, mutate func(*store.Token)) (*store.Token, string) {
+func (e *testEnv) addToken(t testing.TB, name string, mutate func(*store.Token)) (*store.Token, string) {
 	t.Helper()
 	plain := "eg-" + name
 	sum := sha256.Sum256([]byte(plain))
@@ -33,7 +33,7 @@ func (e *testEnv) addToken(t *testing.T, name string, mutate func(*store.Token))
 	return token, plain
 }
 
-func (e *testEnv) authGateway(t *testing.T) *httptest.Server {
+func (e *testEnv) authGateway(t testing.TB) *httptest.Server {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()

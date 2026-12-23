@@ -91,7 +91,7 @@ func newEnv(t testing.TB) *testEnv {
 }
 
 // addChannel 建一个单协议 Chat 渠道（T170 后渠道必须绑定协议）。
-func (e *testEnv) addChannel(t *testing.T, name, baseURL string, priority int, models []string, mapping map[string]string, keys ...string) {
+func (e *testEnv) addChannel(t testing.TB, name, baseURL string, priority int, models []string, mapping map[string]string, keys ...string) {
 	e.addBoundChannel(t, name, baseURL, priority, store.ProtocolChat, models, mapping, keys...)
 }
 
@@ -108,7 +108,7 @@ func (e *testEnv) addGeminiChannel(t *testing.T, name, baseURL string, priority 
 }
 
 // addBoundChannel 按单协议建渠道，type / supports_* 与协议一致。
-func (e *testEnv) addBoundChannel(t *testing.T, name, baseURL string, priority int, protocol string, models []string, mapping map[string]string, keys ...string) {
+func (e *testEnv) addBoundChannel(t testing.TB, name, baseURL string, priority int, protocol string, models []string, mapping map[string]string, keys ...string) {
 	t.Helper()
 	ch := &store.Channel{
 		Name: name, Type: protocolChannelType(protocol), Protocol: protocol, BaseURL: baseURL, Priority: priority, Weight: 1,
@@ -140,7 +140,7 @@ func (e *testEnv) addLegacyTypedChannel(t *testing.T, name, typ, baseURL string,
 	e.createChannelWithKeys(t, ch, keys...)
 }
 
-func (e *testEnv) createChannelWithKeys(t *testing.T, ch *store.Channel, keys ...string) {
+func (e *testEnv) createChannelWithKeys(t testing.TB, ch *store.Channel, keys ...string) {
 	t.Helper()
 	if err := e.db.Create(ch).Error; err != nil {
 		t.Fatalf("create channel: %v", err)
