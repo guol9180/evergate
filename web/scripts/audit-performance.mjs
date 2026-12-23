@@ -34,7 +34,9 @@ else if (entry[1].gzip > limits.entryJS) failures.push(`入口 JS gzip ${entry[1
 const css = [...sizes.entries()].find(([name]) => /^index-.*\.css$/.test(name))
 if (css && css[1].gzip > limits.entryCSS) failures.push(`入口 CSS gzip ${css[1].gzip} > ${limits.entryCSS}`)
 
-const pageChunks = [...sizes.entries()].filter(([name]) => /^(Channels|Logs|Playground|Usage|Settings|Dashboard|Tokens|ModelAliases)-.*\.js$/.test(name))
+const pageChunks = [...sizes.entries()].filter(([name]) =>
+  /^(Channels|Logs|Playground|Usage|Settings|Dashboard|Tokens|ModelAliases)-.*\.js$/.test(name),
+)
 for (const [name, size] of pageChunks) {
   if (size.gzip > limits.largestPageJS) failures.push(`${name} gzip ${size.gzip} > ${limits.largestPageJS}`)
 }
@@ -61,7 +63,9 @@ if (failures.length) {
   process.exitCode = 1
 } else {
   const sizesKB = (value) => `${(value / 1024).toFixed(1)}KB`
-  console.log(`audit-performance: passed (entry JS ${sizesKB(entry[1].gzip)}, CSS ${sizesKB(css?.[1].gzip ?? 0)}, total ${sizesKB(totalJS)})`)
+  console.log(
+    `audit-performance: passed (entry JS ${sizesKB(entry[1].gzip)}, CSS ${sizesKB(css?.[1].gzip ?? 0)}, total ${sizesKB(totalJS)})`,
+  )
   console.log(`top page chunks: ${slowPage.map(([name, size]) => `${name} ${sizesKB(size.gzip)}`).join(', ')}`)
   console.log(`page source: ${largestPage?.[0]} ${largestPage?.[1]} lines`)
 }

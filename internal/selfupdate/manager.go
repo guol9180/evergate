@@ -112,7 +112,6 @@ type Manager struct {
 	job     *Job
 	pending *LaunchSpec
 	cancel  context.CancelFunc
-	restart func() error
 }
 
 // New 创建 Manager。

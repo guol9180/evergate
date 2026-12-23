@@ -2,6 +2,7 @@
   [string]$Installer,
   [string]$SourceBinary,
   [string]$UpgradeInstaller,
+  [string]$UpgradeSourceBinary,
   [switch]$KeepArtifacts
 )
 
@@ -22,6 +23,7 @@ $registryKey = "Software\EverGate\Test-$testId"
 $registryPath = "HKCU:\$registryKey"
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $runValueName = "EverGate-Test-$testId"
+$groupName = "EverGateSmoke-$testId"
 $runKeyExisted = $false
 $registryNames = @('InstallDir', 'ConfigPath', 'DataDir')
 $registryExisted = $false
@@ -54,15 +56,15 @@ if (-not $Installer) {
   if (-not $iscc) {
     throw 'ISCC.exe not found; install Inno Setup 6'
   }
+  $setupAppId = '{{' + [guid]::NewGuid().ToString().ToUpperInvariant() + '}}'
   function Compile-TestInstaller([string]$binaryPath, [string]$version) {
     $source = (Resolve-Path -LiteralPath $binaryPath).Path.Replace('\', '/')
     $output = $root.Replace('\', '/')
     $programRoot = $installDir.Replace('\', '/')
     $appDataRoot = $storageRoot.Replace('\', '/')
-    $setupAppId = '{{' + [guid]::NewGuid().ToString().ToUpperInvariant() + '}}'
     & $iscc "/DAppVersion=$version" "/DSourceExe=$source" "/DOutputDir=$output" `
       "/DProgramRoot=$programRoot" "/DAppDataRoot=$appDataRoot" "/DSetupAppId=$setupAppId" `
-      "/DRegistryRoot=$registryKey" "/DRunValueName=$runValueName" `
+      "/DRegistryRoot=$registryKey" "/DRunValueName=$runValueName" "/DGroupName=$groupName" `
       (Join-Path $repo 'installer/evergate.iss') 6>$null 5>$null 4>$null 3>$null 2>$null | Out-Null
     if ($LASTEXITCODE -ne 0) {
       throw "test installer compilation failed with $LASTEXITCODE"
@@ -73,6 +75,10 @@ if (-not $Installer) {
   $testVersion = '0.3.0-smoke'
   $sourcePath = (Resolve-Path -LiteralPath $SourceBinary).Path
   $Installer = Compile-TestInstaller $sourcePath $testVersion
+  if ($UpgradeSourceBinary -and -not $UpgradeInstaller) {
+    $upgradeSourcePath = (Resolve-Path -LiteralPath $UpgradeSourceBinary).Path
+    $UpgradeInstaller = Compile-TestInstaller $upgradeSourcePath '0.3.1-smoke'
+  }
 }
 Write-Output "installer-smoke: installer=$Installer"
 Trace-Step 'installer compiled/selected'
@@ -222,7 +228,7 @@ try {
     Write-Output "installer-smoke: executable replaced ($($installedHashBeforeUpgrade.Substring(0,12)) -> $($installedHashAfterUpgrade.Substring(0,12)))"
   }
 
-  $autostartInstall = Start-Process -FilePath $Installer -WindowStyle Hidden -PassThru -ArgumentList @(
+  $autostartInstall = Start-Process -FilePath $UpgradeInstaller -WindowStyle Hidden -PassThru -ArgumentList @(
     '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/TASKS=autostart'
   )
   $autostartInstall.WaitForExit()

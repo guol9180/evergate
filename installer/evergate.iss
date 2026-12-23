@@ -22,6 +22,9 @@
 #ifndef RunValueName
   #define RunValueName "EverGate"
 #endif
+#ifndef GroupName
+  #define GroupName "EverGate"
+#endif
 
 [Setup]
 AppId={#SetupAppId}
@@ -33,7 +36,7 @@ AppPublisherURL=https://github.com/imhgl/evergate
 AppSupportURL=https://github.com/imhgl/evergate/issues
 AppUpdatesURL=https://github.com/imhgl/evergate/releases
 DefaultDirName={#ProgramRoot}
-DefaultGroupName=EverGate
+DefaultGroupName={#GroupName}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 UsePreviousAppDir=no
@@ -67,7 +70,7 @@ Name: "autostart"; Description: "登录 Windows 时自动启动 EverGate"; Group
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "evergate.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\EverGate"; Filename: "{app}\evergate.exe"
+Name: "{group}\{#GroupName}"; Filename: "{app}\evergate.exe"
 
 [Registry]
 Root: HKCU; Subkey: "{#RegistryRoot}"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletevalue
