@@ -239,9 +239,10 @@ try {
         await rm(profileDir, { recursive: true, force: true })
         break
       } catch (error) {
-        // Chrome 拼写词典 (.bdic) 在高负载下可能延迟释放：审计结论已出，临时目录留给系统清理，不让清理失败盖掉结果
-        if (error?.code !== 'EBUSY' || i === 9) {
-          if (error?.code === 'EBUSY') console.warn(`layout-audit: temp profile left behind (${profileDir})`)
+        // Chrome 子进程仍在延迟写入时，Linux 可能返回 ENOTEMPTY；审计结论已出，有界重试后留给系统清理。
+        const contended = error?.code === 'EBUSY' || error?.code === 'ENOTEMPTY'
+        if (!contended || i === 9) {
+          if (contended) console.warn(`layout-audit: temp profile left behind (${profileDir})`)
           else throw error
           break
         }
