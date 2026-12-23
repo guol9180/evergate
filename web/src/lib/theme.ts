@@ -5,6 +5,7 @@ export type Theme = 'light' | 'dark' | 'system'
 
 const STORAGE_KEY = 'eg-theme'
 const THEME_EVENT = 'eg-theme-change'
+const THEME_ORDER: Theme[] = ['light', 'dark', 'system']
 
 export function getTheme(): Theme {
   if (typeof window === 'undefined') return 'system'
@@ -16,6 +17,11 @@ export function setTheme(theme: Theme): Theme {
   window.localStorage.setItem(STORAGE_KEY, theme)
   applyTheme(theme)
   return theme
+}
+
+/** 单击循环的下一项：浅色 → 深色 → 跟随系统 → 浅色。 */
+export function nextTheme(theme: Theme): Theme {
+  return THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length]
 }
 
 /** 解析 system 的实际值，用于切换按钮显示当前生效模式。 */

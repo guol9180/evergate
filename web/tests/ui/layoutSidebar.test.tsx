@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Layout from '../../src/components/Layout'
 import { getLocale, setLocale } from '../../src/lib/i18n'
@@ -38,7 +38,7 @@ describe('sidebar footer (T101)', () => {
     // jsdom 没有 matchMedia，侧栏按收起态渲染：文字标签不可见，名称只能来自 aria-label
     expect(screen.getByRole('button', { name: '退出登录' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '语言：当前中文，点击切换为 English' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '主题：跟随系统' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '主题：跟随系统，点击切换为浅色' })).toBeTruthy()
   })
 
   it('shows only the username in the account block and keeps the upgrade link when available', () => {
@@ -62,16 +62,24 @@ describe('sidebar footer (T101)', () => {
     expect(screen.getByText('English')).toBeTruthy()
   })
 
-  it('picks a theme from the theme menu and shows the new current value', async () => {
+  it('cycles the theme on a single click without opening a menu', async () => {
     const user = userEvent.setup()
     renderLayout()
-    const row = screen.getByRole('button', { name: '主题：跟随系统' })
+    const row = screen.getByRole('button', { name: '主题：跟随系统，点击切换为浅色' })
     await user.click(row)
-    row.focus()
-    await user.keyboard('{ArrowDown}')
-    const light = await screen.findByRole('menuitemradio', { name: '浅色' })
-    await user.click(light)
-    await waitFor(() => expect(row.getAttribute('aria-label')).toBe('主题：浅色'))
     expect(localStorage.getItem('eg-theme')).toBe('light')
+    expect(row.getAttribute('aria-label')).toBe('主题：浅色，点击切换为深色')
+
+    await user.click(row)
+    expect(localStorage.getItem('eg-theme')).toBe('dark')
+    expect(row.getAttribute('aria-label')).toBe('主题：深色，点击切换为跟随系统')
+
+    await user.click(row)
+    expect(localStorage.getItem('eg-theme')).toBe('system')
+    expect(row.getAttribute('aria-label')).toBe('主题：跟随系统，点击切换为浅色')
+
+    // 单击直接切换：不再出现菜单或单选项
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.queryByRole('menuitemradio')).toBeNull()
   })
 })

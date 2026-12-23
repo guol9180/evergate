@@ -60,23 +60,45 @@ func TestAcquireSingleInstanceScopedByDataDir(t *testing.T) {
 }
 
 func TestTrayCommandsInvokeActions(t *testing.T) {
-	var opens, logs, restarts, exits atomic.Int32
+	var opens, datas, configs, restarts, exits atomic.Int32
 	previous := trayActions
 	trayActions = TrayActions{
-		OpenAdmin: func() { opens.Add(1) },
-		OpenLogs:  func() { logs.Add(1) },
-		Restart:   func() { restarts.Add(1) },
-		Exit:      func() { exits.Add(1) },
+		OpenAdmin:  func() { opens.Add(1) },
+		OpenData:   func() { datas.Add(1) },
+		OpenConfig: func() { configs.Add(1) },
+		Restart:    func() { restarts.Add(1) },
+		Exit:       func() { exits.Add(1) },
 	}
 	t.Cleanup(func() { trayActions = previous })
 
 	runTrayCommand(menuOpen)
-	runTrayCommand(menuLogs)
+	runTrayCommand(menuData)
+	runTrayCommand(menuConfig)
 	runTrayCommand(menuRestart)
 	runTrayCommand(menuExit)
 	time.Sleep(10 * time.Millisecond)
-	if opens.Load() != 1 || logs.Load() != 1 || restarts.Load() != 1 || exits.Load() != 1 {
-		t.Fatalf("actions opens=%d logs=%d restarts=%d exits=%d", opens.Load(), logs.Load(), restarts.Load(), exits.Load())
+	if opens.Load() != 1 || datas.Load() != 1 || configs.Load() != 1 || restarts.Load() != 1 || exits.Load() != 1 {
+		t.Fatalf("actions opens=%d data=%d config=%d restarts=%d exits=%d", opens.Load(), datas.Load(), configs.Load(), restarts.Load(), exits.Load())
+	}
+}
+
+// 左键与键盘选择直接打开管理台，右键才弹菜单：托盘事件必须在入口处就分流。
+func TestTrayEventActionKeepsLeftClickForAdminAndRightClickForMenu(t *testing.T) {
+	for name, event := range map[string]uint32{
+		"left click": wmLButtonUp,
+		"select":     ninSelect,
+		"key select": ninKeySelect,
+	} {
+		command, showMenu := trayEventAction(event)
+		if command != menuOpen || showMenu {
+			t.Fatalf("%s: command=%d showMenu=%v, want menuOpen without menu", name, command, showMenu)
+		}
+	}
+	if command, showMenu := trayEventAction(wmRButtonUp); command != 0 || !showMenu {
+		t.Fatalf("right click: command=%d showMenu=%v, want menu only", command, showMenu)
+	}
+	if command, showMenu := trayEventAction(0xFFFF); command != 0 || showMenu {
+		t.Fatalf("unknown event: command=%d showMenu=%v, want ignored", command, showMenu)
 	}
 }
 

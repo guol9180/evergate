@@ -4,20 +4,20 @@
 
 - 当前产品版本为 v0.18.6；P9–P19 已完成卡和 P0–P19 历史里程碑已归档。
 - T215 已完成并归档，T48 已由 T215 取代并关闭：短命名事实源、macOS 未公证 `.zip`、安装器回滚和旧更新通道兼容已落地；真实 macOS 环境下载验证因外部不可用未执行，未计为已验证。
-- T216 正在推进热路径优化；已完成顶层 JSON 无重编码、key 快照、批量 key 统计、解密器复用、无代理 Transport 复用、调度锁收敛与 SSE 字节化，仍需继续评估其他高收益点。
+- T216 正在推进热路径优化；已完成顶层 JSON 无重编码、key 快照、批量 key 统计、解密器复用、无代理 Transport 复用、调度锁收敛、SSE 字节化、真实 HTTP 端到端基线、主题单击循环与托盘左右键分流，仍需继续评估其他高收益点。
 - 当前执行顺序与验收见 [DEVELOP_PLAN.md](../../DEVELOP_PLAN.md)，实现约束见 [AGENTS.md](../../AGENTS.md)。
 
 ## 下一步
 
-- 继续 T216：基于 benchmark 选择下一项热点，所有改动必须前后对比并保持测试全绿；当前多轮本地实测与完整门禁已通过，尚未达到全局指标。
+- 继续 T216 收尾：确认 macOS 托盘 cgo 改动经 CI 或真机验证后关闭本卡；随后按顺序执行 T217（管理台慢请求 / 长列表 / 可访问性）、T218（四协议契约门禁与压测）、T219（安装更新回滚闭环）。
 
 ## 阻塞
 
-- T216：无阻塞；尚未达到“全局 100 倍 / 总代码减半”的全局指标，继续按可测热点推进。
+- T216：macOS 托盘左右键改动需要 cgo 编译环境，本机不可用；Windows 侧已有单测覆盖事件映射与五个菜单动作。全局 100 倍 / 代码减半仍未达成。
 
 ## 最后验证
 
-- v0.18.6 本地与 Release 证据见 [T213 归档](../archive/P17-P19.md)；T216 已通过 `go test ./internal/relay -count=1`，benchmark 结果写入任务卡。
+- v0.18.6 本地与 Release 证据见 [T213 归档](../archive/P17-P19.md)；T216 本轮通过 `go test -p 1 ./... -count=1`、`go vet ./...`、`make gofmt-check`、`npm --prefix web run lint`、`npm --prefix web run test`（186 测试）、`npm --prefix web run build`；本机 `-race` 与 macOS cgo 编译均不可用。
 
 ## 工作区
 

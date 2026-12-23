@@ -97,10 +97,16 @@ func serve(b *bootstrapped, rt *runtime) error {
 
 	stopTray, err := desktop.StartTray(desktop.TrayActions{
 		OpenAdmin: openAdmin,
-		OpenLogs: func() {
-			if err := desktop.RevealPath(activeLogPath); err != nil {
-				logger.Warn("reveal active log file failed",
-					slog.Any("error", err), slog.String("path", activeLogPath))
+		OpenData: func() {
+			if err := desktop.OpenDirectory(rt.paths.DataDir); err != nil {
+				logger.Warn("open data directory failed",
+					slog.Any("error", err), slog.String("path", rt.paths.DataDir))
+			}
+		},
+		OpenConfig: func() {
+			if err := desktop.RevealPath(rt.paths.ConfigPath); err != nil {
+				logger.Warn("reveal config file failed",
+					slog.Any("error", err), slog.String("path", rt.paths.ConfigPath))
 			}
 		},
 		Restart: rt.signals.requestRestart,

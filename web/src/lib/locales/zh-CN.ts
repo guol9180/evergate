@@ -25,6 +25,7 @@ const zhCN = {
   'theme.dark': '深色',
   'theme.system': '跟随系统',
   'theme.title': '主题：{current}',
+  'theme.next': '主题：{current}，点击切换为{next}',
   'locale.switch': 'Switch to English',
   'locale.label': '语言',
   'locale.zh': '中文',

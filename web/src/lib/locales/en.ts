@@ -26,6 +26,7 @@ const en: Record<MessageKey, string> = {
   'theme.dark': 'Dark',
   'theme.system': 'System',
   'theme.title': 'Theme: {current}',
+  'theme.next': 'Theme: {current}, click to switch to {next}',
   'locale.switch': '切换到中文',
   'locale.label': 'Language',
   'locale.zh': '中文',

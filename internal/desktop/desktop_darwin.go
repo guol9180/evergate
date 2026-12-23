@@ -12,14 +12,26 @@ package desktop
 extern void evergateTrayCommand(int command);
 extern void evergateShowError(const char *title, const char *text);
 
+static NSMenu *evergateMenu = nil;
+
 @interface EverGateMenuTarget : NSObject
 @end
 
 @implementation EverGateMenuTarget
 - (void)openAdmin:(id)sender { evergateTrayCommand(1); }
-- (void)openLogs:(id)sender { evergateTrayCommand(2); }
+- (void)openData:(id)sender { evergateTrayCommand(2); }
 - (void)restart:(id)sender { evergateTrayCommand(3); }
 - (void)quit:(id)sender { evergateTrayCommand(4); }
+- (void)openConfig:(id)sender { evergateTrayCommand(5); }
+// 左键与键盘触发执行默认动作（打开管理台），右键才弹菜单；与 Windows 托盘语义一致。
+- (void)statusItemClicked:(id)sender {
+	NSEvent *event = [NSApp currentEvent];
+	if (event != nil && (event.type == NSEventTypeRightMouseDown || event.type == NSEventTypeRightMouseUp)) {
+		[evergateMenu popUpMenuPositioningItem:nil atLocation:[NSEvent mouseLocation] inView:nil];
+		return;
+	}
+	evergateTrayCommand(1);
+}
 @end
 
 static EverGateMenuTarget *evergateMenuTarget = nil;
@@ -44,12 +56,19 @@ static int EverGateRunTray(void) {
 		button.title = @"EG";
 		button.toolTip = @"EverGate";
 		button.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
+		button.target = evergateMenuTarget;
+		button.action = @selector(statusItemClicked:);
+		[button sendActionOn:(NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp)];
 
-		NSMenu *menu = [[NSMenu alloc] initWithTitle:@"EverGate"];
+		evergateMenu = [[NSMenu alloc] initWithTitle:@"EverGate"];
+		NSMenu *menu = evergateMenu;
 		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"打开管理台" action:@selector(openAdmin:) keyEquivalent:@""];
 		item.target = evergateMenuTarget;
 		[menu addItem:item];
-		item = [[NSMenuItem alloc] initWithTitle:@"打开日志目录" action:@selector(openLogs:) keyEquivalent:@""];
+		item = [[NSMenuItem alloc] initWithTitle:@"打开数据目录" action:@selector(openData:) keyEquivalent:@""];
+		item.target = evergateMenuTarget;
+		[menu addItem:item];
+		item = [[NSMenuItem alloc] initWithTitle:@"打开配置文件" action:@selector(openConfig:) keyEquivalent:@""];
 		item.target = evergateMenuTarget;
 		[menu addItem:item];
 		[menu addItem:[NSMenuItem separatorItem]];
@@ -59,12 +78,12 @@ static int EverGateRunTray(void) {
 		item = [[NSMenuItem alloc] initWithTitle:@"退出" action:@selector(quit:) keyEquivalent:@""];
 		item.target = evergateMenuTarget;
 		[menu addItem:item];
-		evergateStatusItem.menu = menu;
 
 		[NSApp run];
 		[[NSStatusBar systemStatusBar] removeStatusItem:evergateStatusItem];
 		evergateStatusItem = nil;
 		evergateMenuTarget = nil;
+		evergateMenu = nil;
 		return 0;
 	}
 }
@@ -156,6 +175,21 @@ func RevealPath(path string) error {
 	return startDetachedCommand("open", "-R", path)
 }
 
+// OpenDirectory 在 Finder 中打开目录本身（数据目录 / 配置目录等）。
+func OpenDirectory(path string) error {
+	if path == "" {
+		return errors.New("path is empty")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("directory is unavailable: %w", err)
+	}
+	if !info.IsDir() {
+		return errors.New("path is not a directory")
+	}
+	return startDetachedCommand("open", path)
+}
+
 // StartTray runs the AppKit event loop on the main goroutine and returns after
 // restart or exit has been requested from the menu.
 func StartTray(actions TrayActions) (func(), error) {
@@ -177,8 +211,8 @@ func evergateTrayCommand(command C.int) {
 			go trayActions.OpenAdmin()
 		}
 	case 2:
-		if trayActions.OpenLogs != nil {
-			go trayActions.OpenLogs()
+		if trayActions.OpenData != nil {
+			go trayActions.OpenData()
 		}
 	case 3:
 		if trayActions.Restart != nil {
@@ -190,5 +224,9 @@ func evergateTrayCommand(command C.int) {
 			go trayActions.Exit()
 		}
 		C.EverGateStopApplication()
+	case 5:
+		if trayActions.OpenConfig != nil {
+			go trayActions.OpenConfig()
+		}
 	}
 }

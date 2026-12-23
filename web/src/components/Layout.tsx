@@ -37,12 +37,11 @@ import { ApiError } from '../api/client'
 // 壳层不碰 barrel（会把整套 Radix 原语带进入口 chunk）：只从 ui/shell 与具体实现文件取
 import { Alert, PageSkeleton } from './ui/shell'
 import { Button } from './ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Spinner } from './ui/spinner'
 import { ErrorBoundary } from './ErrorBoundary'
 import { withBasePath } from '../lib/runtime'
 import { loginUrl } from '../lib/session'
-import { getTheme, resolvedTheme, setTheme, type Theme } from '../lib/theme'
+import { getTheme, nextTheme, resolvedTheme, setTheme, type Theme } from '../lib/theme'
 import { getLocale, setLocale, t, tf, useLocale, type MessageKey } from '../lib/i18n'
 import { errorMessage } from '../lib/errors'
 import { UnsavedChangesProvider } from '../lib/useUnsavedGuard'
@@ -63,7 +62,6 @@ const themeIcon = (theme: Theme, dark: boolean) => {
   return dark ? Moon : Sun
 }
 const themeLabelKey: Record<Theme, MessageKey> = { light: 'theme.light', dark: 'theme.dark', system: 'theme.system' }
-const themeOrder: Theme[] = ['light', 'dark', 'system']
 /** 侧栏折叠状态由 shadcn 写 cookie 持久化；首次访问按视口决定：≥1200px 展开（与原响应式规则一致），否则图标条 */
 function initialSidebarOpen() {
   const saved = document.cookie.split('; ').find((item) => item.startsWith('sidebar_state='))
@@ -118,7 +116,7 @@ export default function Layout() {
     'h-9 gap-2.5 px-3 text-sm text-muted-foreground hover:bg-surface-soft hover:text-foreground-soft data-active:bg-brand-subtle data-active:text-brand-text [&_svg]:size-4'
   // 图标态下文字一律隐藏，由 SidebarMenuButton 的 tooltip 代替
   const labelClass = 'group-data-[collapsible=icon]:hidden'
-  const themeLabel = tf('theme.title', { current: t(themeLabelKey[theme]) })
+  const themeLabel = tf('theme.next', { current: t(themeLabelKey[theme]), next: t(themeLabelKey[nextTheme(theme)]) })
 
   return (
     <SidebarProvider defaultOpen={defaultOpen} className="eg-shell h-full">
@@ -182,31 +180,18 @@ export default function Layout() {
                 <span className={`ml-auto text-subtle ${labelClass}`}>{t(localeName)}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            {/* 主题三态用菜单直接选，不再点一次换一个地循环 */}
             <SidebarMenuItem>
-              <DropdownMenu>
-                <SidebarMenuButton asChild tooltip={themeLabel} className={menuItemClass}>
-                  <DropdownMenuTrigger aria-label={themeLabel}>
-                    <ThemeIcon aria-hidden="true" />
-                    <span>{t('nav.theme')}</span>
-                    <span className={`ml-auto text-subtle ${labelClass}`}>{t(themeLabelKey[theme])}</span>
-                  </DropdownMenuTrigger>
-                </SidebarMenuButton>
-                <DropdownMenuContent
-                  side="right"
-                  align="start"
-                  sideOffset={8}
-                  className="z-[60] min-w-36 border border-line bg-surface shadow-lg"
-                >
-                  <DropdownMenuRadioGroup value={theme} onValueChange={(next) => setThemeState(setTheme(next as Theme))}>
-                    {themeOrder.map((item) => (
-                      <DropdownMenuRadioItem key={item} value={item} className="text-sm">
-                        {t(themeLabelKey[item])}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {/* 单击直接循环 浅色 → 深色 → 跟随系统，不弹菜单 */}
+              <SidebarMenuButton
+                tooltip={themeLabel}
+                aria-label={themeLabel}
+                onClick={() => setThemeState(setTheme(nextTheme(theme)))}
+                className={menuItemClass}
+              >
+                <ThemeIcon aria-hidden="true" />
+                <span>{t('nav.theme')}</span>
+                <span className={`ml-auto text-subtle ${labelClass}`}>{t(themeLabelKey[theme])}</span>
+              </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton

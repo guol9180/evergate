@@ -32,13 +32,15 @@ const (
 	nifMessage        = 0x00000001
 	nifIcon           = 0x00000002
 	nifTip            = 0x00000004
+	mfSeparator       = 0x00000800
 	notifyIconVer4    = 4
 	tpmRightButton    = 0x0002
 	tpmReturnCmd      = 0x0100
 	menuOpen          = 1001
-	menuLogs          = 1002
+	menuData          = 1002
 	menuRestart       = 1003
 	menuExit          = 1004
+	menuConfig        = 1005
 	errorAlreadyExist = 183
 )
 
@@ -182,6 +184,21 @@ func RevealPath(path string) error {
 	return startDetachedCommand("explorer.exe", "/select,"+path)
 }
 
+// OpenDirectory 在资源管理器中打开目录本身（数据目录 / 配置目录等）。
+func OpenDirectory(path string) error {
+	if path == "" {
+		return errors.New("path is empty")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("directory is unavailable: %w", err)
+	}
+	if !info.IsDir() {
+		return errors.New("path is not a directory")
+	}
+	return startDetachedCommand("explorer.exe", path)
+}
+
 // StartTray 启动消息循环和系统托盘；仅 GUI 产物生效。
 func StartTray(actions TrayActions) (func(), error) {
 	if !IsGUI() {
@@ -316,9 +333,12 @@ func removeTrayIcon(hwnd windows.Handle) {
 func trayWindowProc(hwnd windows.Handle, msg uint32, wParam, lParam uintptr) uintptr {
 	switch msg {
 	case trayCallbackMsg:
-		event := uint32(lParam) & 0xffff
-		if event == wmLButtonUp || event == wmRButtonUp || event == ninSelect || event == ninKeySelect {
+		// 左键与键盘选择是「执行默认动作」，只有右键才弹菜单。
+		command, showMenu := trayEventAction(uint32(lParam) & 0xffff)
+		if showMenu {
 			showTrayMenu(hwnd)
+		} else if command != 0 {
+			runTrayCommand(command)
 		}
 		return 0
 	case wmCommand:
@@ -342,6 +362,19 @@ func trayWindowProc(hwnd windows.Handle, msg uint32, wParam, lParam uintptr) uin
 	}
 }
 
+// trayEventAction 把托盘回调事件映射为动作：左键 / NIN_SELECT / NIN_KEYSELECT 执行默认动作
+// （打开管理台），右键才弹菜单；其余事件忽略。
+func trayEventAction(event uint32) (command uint32, showMenu bool) {
+	switch event {
+	case wmLButtonUp, ninSelect, ninKeySelect:
+		return menuOpen, false
+	case wmRButtonUp:
+		return 0, true
+	default:
+		return 0, false
+	}
+}
+
 func showTrayMenu(hwnd windows.Handle) {
 	menu, _, _ := procCreatePopupMenu.Call()
 	if menu == 0 {
@@ -350,7 +383,9 @@ func showTrayMenu(hwnd windows.Handle) {
 	defer procDestroyMenu.Call(menu)
 
 	appendMenu(menu, menuOpen, "打开管理台")
-	appendMenu(menu, menuLogs, "打开日志目录")
+	appendMenu(menu, menuData, "打开数据目录")
+	appendMenu(menu, menuConfig, "打开配置文件")
+	appendMenuSeparator(menu)
 	appendMenu(menu, menuRestart, "重启")
 	appendMenu(menu, menuExit, "退出")
 
@@ -369,15 +404,23 @@ func appendMenu(menu uintptr, id uint32, label string) {
 	_, _, _ = procAppendMenuW.Call(menu, 0, uintptr(id), uintptr(unsafe.Pointer(text)))
 }
 
+func appendMenuSeparator(menu uintptr) {
+	_, _, _ = procAppendMenuW.Call(menu, mfSeparator, 0, 0)
+}
+
 func runTrayCommand(command uint32) {
 	switch command {
 	case menuOpen:
 		if trayActions.OpenAdmin != nil {
 			go trayActions.OpenAdmin()
 		}
-	case menuLogs:
-		if trayActions.OpenLogs != nil {
-			go trayActions.OpenLogs()
+	case menuData:
+		if trayActions.OpenData != nil {
+			go trayActions.OpenData()
+		}
+	case menuConfig:
+		if trayActions.OpenConfig != nil {
+			go trayActions.OpenConfig()
 		}
 	case menuRestart:
 		if trayActions.Restart != nil {
