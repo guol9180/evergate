@@ -38,6 +38,8 @@ func (m *Manager) UpdateCooldownConfig(failThreshold int, schedule []time.Durati
 func (m *Manager) Acquire(channelID int64, keys []*store.ChannelKey) *store.ChannelKey {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.sm.mu.Lock()
+	defer m.sm.mu.Unlock()
 	return m.acquireLocked(channelID, keys)
 }
 
@@ -46,16 +48,18 @@ func (m *Manager) Acquire(channelID int64, keys []*store.ChannelKey) *store.Chan
 func (m *Manager) Candidates(keys []*store.ChannelKey) (cands []*store.ChannelKey, release func()) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.sm.mu.Lock()
 	probes := make([]int64, 0, 2)
 	for _, k := range keys {
-		if eligible, probe := m.keyEligible(k); eligible {
+		if eligible, probe := m.keyEligibleLocked(k); eligible {
 			cands = append(cands, k)
 			if probe {
-				m.sm.beginProbe(k.ID)
+				m.sm.beginProbeLocked(k.ID)
 				probes = append(probes, k.ID)
 			}
 		}
 	}
+	m.sm.mu.Unlock()
 	sort.SliceStable(cands, func(i, j int) bool {
 		if cands[i].Weight != cands[j].Weight {
 			return cands[i].Weight > cands[j].Weight
@@ -63,9 +67,7 @@ func (m *Manager) Candidates(keys []*store.ChannelKey) (cands []*store.ChannelKe
 		return cands[i].ID < cands[j].ID
 	})
 	return cands, func() {
-		for _, id := range probes {
-			m.sm.ReleaseProbe(id)
-		}
+		m.sm.releaseProbes(probes)
 	}
 }
 
@@ -74,14 +76,16 @@ func (m *Manager) Candidates(keys []*store.ChannelKey) (cands []*store.ChannelKe
 func (m *Manager) AcquirePreferred(channelID int64, keys []*store.ChannelKey, preferredKeyID int64) *store.ChannelKey {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.sm.mu.Lock()
+	defer m.sm.mu.Unlock()
 	if preferredKeyID != 0 {
 		for _, k := range keys {
 			if k.ID != preferredKeyID {
 				continue
 			}
-			if eligible, probe := m.keyEligible(k); eligible {
+			if eligible, probe := m.keyEligibleLocked(k); eligible {
 				if probe {
-					m.sm.beginProbe(k.ID)
+					m.sm.beginProbeLocked(k.ID)
 				}
 				return k
 			}
@@ -91,15 +95,15 @@ func (m *Manager) AcquirePreferred(channelID int64, keys []*store.ChannelKey, pr
 	return m.acquireLocked(channelID, keys)
 }
 
-// acquireLocked 是 Acquire 的无锁实现，调用方必须持有 m.mu。
+// acquireLocked 是 Acquire 的无锁实现，调用方必须同时持有 m.mu 与 m.sm.mu。
 func (m *Manager) acquireLocked(channelID int64, keys []*store.ChannelKey) *store.ChannelKey {
 	eligible := make([]*store.ChannelKey, 0, len(keys))
-	probeCandidates := make(map[int64]bool)
+	probes := make([]int64, 0, len(keys))
 	for _, k := range keys {
-		if ok, probe := m.keyEligible(k); ok {
+		if ok, probe := m.keyEligibleLocked(k); ok {
 			eligible = append(eligible, k)
 			if probe {
-				probeCandidates[k.ID] = true
+				probes = append(probes, k.ID)
 			}
 		}
 	}
@@ -112,28 +116,34 @@ func (m *Manager) acquireLocked(channelID int64, keys []*store.ChannelKey) *stor
 		m.rr[channelID] = picker
 	}
 	picked := picker.pick(eligible)
-	if picked != nil && probeCandidates[picked.ID] {
-		m.sm.beginProbe(picked.ID)
+	if picked != nil {
+		for _, id := range probes {
+			if id == picked.ID {
+				m.sm.beginProbeLocked(picked.ID)
+				break
+			}
+		}
 	}
 	return picked
 }
 
-// keyEligible 判定 key 是否可参与调度；probe 表示本次会占用 half_open 探测名额。
-// 调用方必须持有 m.mu。
-func (m *Manager) keyEligible(k *store.ChannelKey) (eligible, probe bool) {
+// keyEligibleLocked 判定 key 是否可参与调度；probe 表示本次会占用 half_open 探测名额。
+// 调用方必须持有 m.mu 与 m.sm.mu，批量判定时只获取一次状态机锁。
+func (m *Manager) keyEligibleLocked(k *store.ChannelKey) (eligible, probe bool) {
 	if !k.Enabled {
 		return false, false
 	}
-	switch m.sm.State(k.ID) {
+	s := m.sm.get(k.ID)
+	switch s.state {
 	case store.KeyStateActive:
 		return true, false
 	case store.KeyStateCooldown:
 		// 到期且探测名额未被占用 → 可作为探测候选
-		if m.sm.cooldownExpiredByID(k.ID) && !m.sm.probeOccupied(k.ID) {
+		if !s.cooldownUntil.IsZero() && !m.sm.now().Before(s.cooldownUntil) && !s.probeInFlight {
 			return true, true
 		}
 	case store.KeyStateHalfOpen:
-		if !m.sm.probeOccupied(k.ID) {
+		if !s.probeInFlight {
 			return true, true
 		}
 	}

@@ -22,6 +22,28 @@ func shrink[T int | int64](t *testing.T, get func() T, set func(T), value T) {
 	t.Cleanup(func() { set(original) })
 }
 
+func BenchmarkSSELineReader(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		line []byte
+	}{
+		{"short", []byte("data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n")},
+		{"long", append([]byte("data: {\"choices\":[{\"delta\":{\"content\":\""), []byte(strings.Repeat("hello ", 2000)+"\"}}]}\n")...)},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(tc.line)))
+			payload := string(tc.line)
+			for i := 0; i < b.N; i++ {
+				reader := newSSELineReader(strings.NewReader(payload))
+				if line, err := reader.readLine(); err != nil || len(line) != len(tc.line) {
+					b.Fatalf("read = %d, %v", len(line), err)
+				}
+			}
+		})
+	}
+}
+
 func TestUpstreamReadLimits(t *testing.T) {
 	t.Run("line reader", func(t *testing.T) {
 		shrink(t, func() int { return maxSSELineBytes }, func(v int) { maxSSELineBytes = v }, 64)

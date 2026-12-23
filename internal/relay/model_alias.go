@@ -24,6 +24,11 @@ func (r *Relay) loadAliases() (router.AliasRegistry, error) {
 	if r.opt.DB == nil {
 		return router.NewAliasRegistry(nil), nil
 	}
+	r.cfgMu.Lock()
+	defer r.cfgMu.Unlock()
+	if r.aliases.loaded {
+		return r.aliases.registry, nil
+	}
 	var aliases []*store.ModelAlias
 	if err := r.opt.DB.Where("enabled = ?", true).Order("name asc").Find(&aliases).Error; err != nil {
 		return nil, err
@@ -44,11 +49,8 @@ func (r *Relay) loadAliases() (router.AliasRegistry, error) {
 			byName[alias.Name] = byAlias[alias.ID]
 		}
 	}
-	registry = router.NewAliasRegistry(byName)
-	r.cfgMu.Lock()
-	r.aliases.registry, r.aliases.loaded = registry, true
-	r.cfgMu.Unlock()
-	return registry, nil
+	r.aliases.registry, r.aliases.loaded = router.NewAliasRegistry(byName), true
+	return r.aliases.registry, nil
 }
 
 // resolveAliasCandidates 命中启用别名时返回绑定候选（先按请求协议过滤）；未命中返回 nil（调用方回落到渠道路由）。

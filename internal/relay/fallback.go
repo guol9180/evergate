@@ -313,8 +313,13 @@ loop:
 		}
 		done, stop, result := func() (bool, bool, modelDispatchResult) {
 			defer release()
-			var keys []*store.ChannelKey
-			if err := r.opt.DB.Where("channel_id = ? AND enabled = ?", cand.Channel.ID, true).Find(&keys).Error; err != nil {
+			keysByChannel, err := r.enabledKeys()
+			if err != nil {
+				r.logInternalError("load enabled channel keys failed", err)
+				return false, false, modelDispatchResult{}
+			}
+			keys := keysByChannel[cand.Channel.ID]
+			if len(keys) == 0 {
 				return false, false, modelDispatchResult{}
 			}
 			usedKeys := make(map[int64]bool)

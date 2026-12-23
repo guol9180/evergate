@@ -74,12 +74,21 @@ type Relay struct {
 	opt Options
 
 	// cfgMu 保护低频配置快照；写操作由 InvalidateConfig 整体失效。
-	cfgMu        sync.RWMutex
-	channels     []*store.Channel
-	channelsRead bool
-	fallbacks    []store.ModelFallback
-	fallbackRead bool
-	aliases      aliasSnapshot
+	cfgMu         sync.RWMutex
+	channels      []*store.Channel
+	channelsRead  bool
+	fallbacks     []store.ModelFallback
+	fallbackRead  bool
+	aliases       aliasSnapshot
+	keysByChannel map[int64][]*store.ChannelKey
+	keysRead      bool
+
+	// decryptor 复用 master key 派生的 AES-GCM；自变量为 master key 本身，启动后不变。
+	decryptor *store.Decryptor
+
+	// directTransports 缓存无代理注册表时的直连连接池，按连接超时分桶复用。
+	transportMu      sync.Mutex
+	directTransports map[time.Duration]*http.Transport
 
 	// keyStats 异步合并 key 成功 / 失败统计，避免首 token 路径同步写库。
 	keyStats *keyStatsWriter
@@ -110,7 +119,10 @@ func New(opt Options) *Relay {
 			breaker.DefaultFailThreshold, breaker.DefaultBaseCooldown, breaker.DefaultMaxCooldown, opt.Now,
 		)
 	}
-	rel := &Relay{opt: opt}
+	rel := &Relay{
+		opt: opt, directTransports: make(map[time.Duration]*http.Transport),
+		decryptor: store.NewDecryptor(opt.MasterKey),
+	}
 	if opt.DB != nil {
 		rel.keyStats = newKeyStatsWriter(opt.DB, opt.Logger, opt.Now)
 	}
@@ -660,7 +672,7 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 		r.metricAttempt(ch.ID, cand.UpstreamModel, errType)
 	}
 
-	plainKey, err := store.Decrypt(key.KeyCipher, r.opt.MasterKey)
+	plainKey, err := r.decryptor.Decrypt(key.KeyCipher)
 	if err != nil {
 		r.reportAttemptFailure(cand, key.ID, retry.Classification{Kind: retry.KindAuth}, "上游 key 解密失败（master_key 不匹配或数据损坏）")
 		start := r.opt.Now()
@@ -1009,13 +1021,20 @@ func (r *Relay) transport(connect time.Duration) *http.Transport {
 		}
 		r.opt.Logger.Warn("proxy transport unavailable, falling back to direct", slog.Any("error", err))
 	}
-	return &http.Transport{
+	r.transportMu.Lock()
+	defer r.transportMu.Unlock()
+	if t := r.directTransports[key]; t != nil {
+		return t
+	}
+	t := &http.Transport{
 		DialContext:         (&net.Dialer{Timeout: key}).DialContext,
 		ForceAttemptHTTP2:   true,
 		MaxIdleConns:        32,
 		MaxIdleConnsPerHost: 8,
 		IdleConnTimeout:     90 * time.Second,
 	}
+	r.directTransports[key] = t
+	return t
 }
 
 // resolveTimeouts 渠道级覆盖 > 全局默认。

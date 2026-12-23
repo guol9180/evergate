@@ -21,7 +21,7 @@ func TestTransportBucketSharesNearbyTimeouts(t *testing.T) {
 	}
 }
 
-// 未注入注册表时退回直连 Transport：桶语义仍在，但不缓存（每次新建，调用方按 connect 自行管理）。
+// 未注入注册表时也按桶复用直连 Transport，保证独立部署能复用 TCP/TLS 连接。
 func TestTransportWithoutRegistryFallsBackToDirect(t *testing.T) {
 	r := New(Options{})
 	a, b := r.transport(3*time.Second), r.transport(7*time.Second)
@@ -30,5 +30,8 @@ func TestTransportWithoutRegistryFallsBackToDirect(t *testing.T) {
 	}
 	if a == b {
 		t.Fatal("different buckets must not share a transport")
+	}
+	if again := r.transport(4 * time.Second); again != a {
+		t.Fatal("same bucket must reuse the direct transport")
 	}
 }

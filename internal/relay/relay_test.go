@@ -49,7 +49,7 @@ func (f *fakeClock) Now() time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f
 
 func (f *fakeClock) Advance(d time.Duration) { f.mu.Lock(); defer f.mu.Unlock(); f.t = f.t.Add(d) }
 
-func newEnv(t *testing.T) *testEnv {
+func newEnv(t testing.TB) *testEnv {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -226,7 +226,7 @@ type countingUpstream struct {
 	handler func(auth string, body string, w http.ResponseWriter, r *http.Request)
 }
 
-func newUpstream(t *testing.T, handler func(auth string, body string, w http.ResponseWriter, r *http.Request)) *countingUpstream {
+func newUpstream(t testing.TB, handler func(auth string, body string, w http.ResponseWriter, r *http.Request)) *countingUpstream {
 	t.Helper()
 	u := &countingUpstream{handler: handler}
 	u.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

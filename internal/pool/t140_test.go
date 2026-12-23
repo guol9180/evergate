@@ -1,6 +1,8 @@
 package pool
 
 import (
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -97,4 +99,56 @@ func ids(keys []*store.ChannelKey) []int64 {
 		out = append(out, k.ID)
 	}
 	return out
+}
+
+func TestManagerConcurrentAcquireAndReport(t *testing.T) {
+	clock := &fakeClock{t: time.Unix(0, 0)}
+	mgr := NewManager(3, DefaultCooldownSchedule, clock.Now)
+	keys := make([]*store.ChannelKey, 0, 64)
+	for i := 1; i <= 64; i++ {
+		keys = append(keys, &store.ChannelKey{ID: int64(i), ChannelID: 1, Enabled: true, Weight: i%7 + 1})
+	}
+	var wg sync.WaitGroup
+	for worker := 0; worker < 12; worker++ {
+		wg.Add(1)
+		go func(worker int) {
+			defer wg.Done()
+			for i := 0; i < 2000; i++ {
+				key := mgr.AcquirePreferred(1, keys, int64((worker+i)%64+1))
+				if key != nil {
+					if i%13 == 0 {
+						mgr.ReportFailure(key.ID, retry.Classification{Kind: retry.KindTransient})
+					} else {
+						mgr.ReportSuccess(key.ID)
+					}
+				}
+			}
+		}(worker)
+	}
+	wg.Wait()
+	for _, key := range keys {
+		if state := mgr.StateMachine().State(key.ID); state == "" {
+			t.Fatal("concurrent scheduling left an empty key state")
+		}
+	}
+}
+
+func BenchmarkPoolAcquirePreferred(b *testing.B) {
+	for _, count := range []int{4, 64} {
+		b.Run(fmt.Sprintf("keys-%d", count), func(b *testing.B) {
+			clock := &fakeClock{t: time.Unix(0, 0)}
+			mgr := NewManager(3, DefaultCooldownSchedule, clock.Now)
+			keys := make([]*store.ChannelKey, 0, count)
+			for i := 1; i <= count; i++ {
+				keys = append(keys, &store.ChannelKey{ID: int64(i), ChannelID: 1, Enabled: true, Weight: 1})
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				if mgr.AcquirePreferred(1, keys, 0) == nil {
+					b.Fatal("no key picked")
+				}
+			}
+		})
+	}
 }

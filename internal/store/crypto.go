@@ -33,12 +33,40 @@ func Encrypt(plaintext, masterKey string) (string, error) {
 	return base64.StdEncoding.EncodeToString(sealed), nil
 }
 
+// Decryptor 缓存已解析的主密钥对应的 AES-GCM 实例。构造后只读，可并发复用；
+// 只保存派生后的 cipher 状态，不保存明文凭据，供请求热路径避免每次尝试重复解析 key。
+type Decryptor struct {
+	aead cipher.AEAD
+	err  error
+}
+
+// NewDecryptor 解析一次 masterKey 并构造 AES-GCM；失败原因保留到 Decrypt 返回。
+func NewDecryptor(masterKey string) *Decryptor {
+	aead, err := newAEAD(masterKey)
+	return &Decryptor{aead: aead, err: err}
+}
+
+// Decrypt 使用预构造的 AEAD 解密 cipherB64。
+func (d *Decryptor) Decrypt(cipherB64 string) (string, error) {
+	if d == nil {
+		return "", fmt.Errorf("decryptor is nil")
+	}
+	if d.err != nil {
+		return "", d.err
+	}
+	return decryptWithAEAD(d.aead, cipherB64)
+}
+
 // Decrypt 还原 Encrypt 的输出。密钥不符或密文被篡改时返回错误（GCM 认证失败）。
 func Decrypt(cipherB64, masterKey string) (string, error) {
 	aead, err := newAEAD(masterKey)
 	if err != nil {
 		return "", err
 	}
+	return decryptWithAEAD(aead, cipherB64)
+}
+
+func decryptWithAEAD(aead cipher.AEAD, cipherB64 string) (string, error) {
 	raw, err := base64.StdEncoding.DecodeString(cipherB64)
 	if err != nil {
 		return "", fmt.Errorf("decode ciphertext: %w", err)

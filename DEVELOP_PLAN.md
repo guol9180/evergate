@@ -48,6 +48,12 @@
   - 2026-12-22 执行 将 Gemini dispatch model/stream 注入和 Ktor ZAI thinking 注入收敛到严格顶层字段补丁器，禁止只为少量字段重编码大载荷；修复多字段插入解析边界并补回归
   - 2026-12-22 执行 为长普通 JSON 字符串增加标准库 fast path，避免小字段补丁拖慢大消息；8MB body rewrite 三次中位约 5.36ms/op，8MB parse 三次中位约 4.37ms/op；完整 `go test ./internal/relay` 通过
   - 2026-12-22 执行 为流式每 chunk 的 usage 解析增加 `"usage"` 快速跳过路径；普通内容 chunk 约 38ns/op、0 allocs，usage 帧约 1.15µs/op、104B/op；usage 相关协议回归通过
+  - 2026-12-22 执行 为 relay 增加按渠道分组的启用 key 快照；热路径不再逐请求查 `channel_keys`，20 把 key 查询从约 328–365µs/op、30KB/897 allocs 降至约 31–43ns/op、0B/0 allocs；补快照失效与热路径零查询回归
+  - 2026-12-22 执行 key stats 批写收敛为单条带 `CASE` 的批量 UPDATE（单 key 保留直接 UPDATE 快路径）；100 key flush 实测约 79–90ms/op 降到约 12.7–15.9ms/op，分配从约 8.2k 降至约 1.75k/op；补多 key 计数、最后错误和使用时间回归
+  - 2026-12-22 执行 为 Relay 生命周期缓存 master key 派生的 AES-GCM 解密器；解密从约 1.15–1.30µs/op、1408B/6 allocs 降至约 217–282ns/op、80B/3 allocs，错误密钥语义保持不变
+  - 2026-12-22 执行 无代理注册表时按连接超时分桶复用直连 Transport，并补同桶复用/异桶隔离测试；pool 调度把批量 key 状态判定收敛为一次状态机锁，补并发 acquire/report 回归
+  - 2026-12-22 执行 别名快照改为锁内单飞加载，避免冷启动并发请求重复读别名/绑定；SSE 行读取增加有界预分配，保持 1MB 行上限与短帧语义
+  - 2026-12-22 验证 `go test -p 1 ./... -count=1`、`go vet ./...`、`git diff --check` 与 `node scripts/check-project-docs.mjs` 通过；全局 100 倍/代码减半未达成，T216 保持 in-progress
 
 ### 待执行（自上而下即执行顺序）
 

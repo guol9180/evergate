@@ -34,19 +34,24 @@ func newSSELineReader(r io.Reader) *sseLineReader {
 
 // readLine 读到下一个 '\n'（含换行）；EOF 时返回剩余字节与 io.EOF，语义同 bufio.Reader.ReadBytes。
 func (l *sseLineReader) readLine() ([]byte, error) {
-	var line []byte
+	line := make([]byte, 0, 1024)
 	for {
 		chunk, err := l.br.ReadSlice('\n')
 		if len(line)+len(chunk) > maxSSELineBytes {
 			return nil, errSSELineTooLarge
 		}
-		line = append(line, chunk...)
 		switch {
 		case err == nil:
+			if len(line) == 0 {
+				return chunk, nil
+			}
+			line = append(line, chunk...)
 			return line, nil
 		case errors.Is(err, bufio.ErrBufferFull):
+			line = append(line, chunk...)
 			continue
 		default:
+			line = append(line, chunk...)
 			return line, err
 		}
 	}

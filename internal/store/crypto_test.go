@@ -101,3 +101,53 @@ func TestDecryptInvalidInputs(t *testing.T) {
 		t.Fatal("non-32-byte master key should fail")
 	}
 }
+
+func TestDecryptorReusesKeyAndPreservesErrors(t *testing.T) {
+	master, err := GenerateRandomKey()
+	if err != nil {
+		t.Fatalf("GenerateRandomKey: %v", err)
+	}
+	cipherB64, err := Encrypt("sk-fast", master)
+	if err != nil {
+		t.Fatalf("Encrypt: %v", err)
+	}
+	d := NewDecryptor(master)
+	for i := 0; i < 2; i++ {
+		got, err := d.Decrypt(cipherB64)
+		if err != nil || got != "sk-fast" {
+			t.Fatalf("Decryptor.Decrypt = %q, %v", got, err)
+		}
+	}
+	bad := NewDecryptor("invalid")
+	if _, err := bad.Decrypt(cipherB64); err == nil {
+		t.Fatal("invalid cached key must still fail")
+	}
+}
+
+func BenchmarkDecryptKey(b *testing.B) {
+	master, err := GenerateRandomKey()
+	if err != nil {
+		b.Fatalf("GenerateRandomKey: %v", err)
+	}
+	cipherB64, err := Encrypt("sk-benchmark", master)
+	if err != nil {
+		b.Fatalf("Encrypt: %v", err)
+	}
+	b.Run("parse-every-call", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			if _, err := Decrypt(cipherB64, master); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("cached-decryptor", func(b *testing.B) {
+		d := NewDecryptor(master)
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			if _, err := d.Decrypt(cipherB64); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}

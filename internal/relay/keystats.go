@@ -2,6 +2,7 @@ package relay
 
 import (
 	"log/slog"
+	"sort"
 	"sync"
 	"time"
 
@@ -111,23 +112,72 @@ func (w *keyStatsWriter) Flush() {
 	if len(batch) == 0 || w.db == nil {
 		return
 	}
-	for keyID, delta := range batch {
-		updates := map[string]any{
-			"last_used_at": delta.lastUsed,
-			"last_error":   delta.lastError,
-		}
-		if delta.success > 0 {
-			updates["success_count"] = gorm.Expr("success_count + ?", delta.success)
-		}
-		if delta.fail > 0 {
-			updates["fail_count"] = gorm.Expr("fail_count + ?", delta.fail)
-		}
-		if err := w.db.Model(&store.ChannelKey{}).Where("id = ?", keyID).Updates(updates).Error; err != nil {
-			if w.logger != nil {
-				w.logger.Warn("persist key stats failed", slog.Int64("key_id", keyID), slog.Any("error", err))
+	if err := w.persistBatch(batch); err != nil && w.logger != nil {
+		w.logger.Warn("persist key stats batch failed", slog.Int("count", len(batch)), slog.Any("error", err))
+	}
+}
+
+func (w *keyStatsWriter) persistBatch(batch map[int64]*keyStatsDelta) error {
+	if len(batch) == 1 {
+		for keyID, delta := range batch {
+			updates := map[string]any{
+				"last_used_at": delta.lastUsed,
+				"last_error":   delta.lastError,
 			}
+			if delta.success > 0 {
+				updates["success_count"] = gorm.Expr("success_count + ?", delta.success)
+			}
+			if delta.fail > 0 {
+				updates["fail_count"] = gorm.Expr("fail_count + ?", delta.fail)
+			}
+			return w.db.Model(&store.ChannelKey{}).Where("id = ?", keyID).Updates(updates).Error
 		}
 	}
+	ids := make([]int64, 0, len(batch))
+	for keyID := range batch {
+		ids = append(ids, keyID)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+
+	var successSQL, successArgs = "CASE", make([]any, 0, len(ids)*2)
+	var failSQL = "CASE"
+	var failArgs = make([]any, 0, len(ids)*2)
+	for _, id := range ids {
+		successSQL += " WHEN id = ? THEN success_count + ?"
+		successArgs = append(successArgs, id, batch[id].success)
+		failSQL += " WHEN id = ? THEN fail_count + ?"
+		failArgs = append(failArgs, id, batch[id].fail)
+	}
+	successSQL += " ELSE success_count END"
+	failSQL += " ELSE fail_count END"
+
+	var errorSQL = "CASE"
+	var usedSQL = "CASE"
+	errorArgs := make([]any, 0, len(ids)*2)
+	usedArgs := make([]any, 0, len(ids)*2)
+	for _, id := range ids {
+		errorSQL += " WHEN id = ? THEN ?"
+		usedSQL += " WHEN id = ? THEN ?"
+		errorArgs = append(errorArgs, id, batch[id].lastError)
+		usedArgs = append(usedArgs, id, batch[id].lastUsed)
+	}
+	errorSQL += " ELSE last_error END"
+	usedSQL += " ELSE last_used_at END"
+
+	args := make([]any, 0, len(ids)*8)
+	args = append(args, successArgs...)
+	args = append(args, failArgs...)
+	args = append(args, errorArgs...)
+	args = append(args, usedArgs...)
+	args = append(args, ids)
+	return w.db.Model(&store.ChannelKey{}).
+		Where("id IN ?", ids).
+		UpdateColumns(map[string]any{
+			"success_count": gorm.Expr(successSQL, successArgs...),
+			"fail_count":    gorm.Expr(failSQL, failArgs...),
+			"last_error":    gorm.Expr(errorSQL, errorArgs...),
+			"last_used_at":  gorm.Expr(usedSQL, usedArgs...),
+		}).Error
 }
 
 // Close 停止后台协程并做最后一次刷盘（可重复调用）。

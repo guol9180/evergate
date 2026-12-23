@@ -234,6 +234,10 @@ func (sm *StateMachine) probeOccupied(keyID int64) bool {
 func (sm *StateMachine) beginProbe(keyID int64) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
+	sm.beginProbeLocked(keyID)
+}
+
+func (sm *StateMachine) beginProbeLocked(keyID int64) {
 	s := sm.get(keyID)
 	s.state = store.KeyStateHalfOpen
 	s.probeInFlight = true
@@ -247,6 +251,17 @@ func (sm *StateMachine) ReleaseProbe(keyID int64) {
 	defer sm.mu.Unlock()
 	s := sm.get(keyID)
 	s.probeInFlight = false
+}
+
+func (sm *StateMachine) releaseProbes(keyIDs []int64) {
+	if len(keyIDs) == 0 {
+		return
+	}
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	for _, keyID := range keyIDs {
+		sm.get(keyID).probeInFlight = false
+	}
 }
 
 // Snapshot 导出全部 key 状态快照（定期持久化到 DB 用）。
