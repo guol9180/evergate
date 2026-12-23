@@ -1,4 +1,4 @@
-# 自动发布：推 v* tag 即构建三平台并挂到 Release（T7b）
+# 自动发布：推 v* tag 发布 Windows/Linux 安装资产与三平台 npm 包（T7b）
 name: Release
 
 on:
@@ -167,8 +167,21 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Refresh release tooling for dispatched rebuild
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git fetch --no-tags origin main
+          git checkout origin/main -- \
+            scripts/release-assets.mjs \
+            scripts/release-assets.test.mjs \
+            scripts/release-gate.mjs \
+            scripts/release-gate.test.mjs \
+            scripts/stage-update-npm.mjs \
+            scripts/stage-update-npm.test.mjs \
+            npm/wrapper/README.md
+
       - name: Test release gate
-        run: node --test scripts/release-gate.test.mjs scripts/stage-update-npm.test.mjs scripts/check-scheduler-coverage.test.mjs
+        run: node --test scripts/release-assets.test.mjs scripts/release-gate.test.mjs scripts/stage-update-npm.test.mjs scripts/check-scheduler-coverage.test.mjs
 
       - name: Validate release tag and changelog
         id: gate
@@ -373,13 +386,13 @@ jobs:
           if (-not (Test-Path $installer)) { throw "installer asset missing: $installer" }
           gh release upload $env:RELEASE_TAG $installer --clobber
 
-  macos-installer:
-    needs: create-release
-    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
-    runs-on: macos-15
-    env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-      REQUIRE_MACOS_SIGNING: "false"
+  verify-release:
+    if: ${{ always() && needs.release.result == 'success' && needs.windows-installer.result == 'success' }}
+    needs: [release, windows-installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -390,56 +403,12 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: |
           git fetch --no-tags origin main
-          git checkout origin/main -- scripts/build-macos-app.sh scripts/build-macos-installer.sh installer/macos
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build macOS app and installer
-        env:
-          CGO_ENABLED: "1"
-          GOOS: darwin
-          GOARCH: arm64
-          CC: clang
-          CGO_CFLAGS: -arch arm64
-          CGO_LDFLAGS: -arch arm64
-          MACOS_SWIFT_TARGET: arm64-apple-macos11
-        run: |
-          npm --prefix web ci
-          npm --prefix web run build
-          mkdir -p build-bin release-macos
-          go build -ldflags "-s -w -X main.version=$RELEASE_TAG" -o build-bin/evergate-darwin-arm64 ./cmd/evergate
-          bash scripts/build-macos-installer.sh "$RELEASE_TAG" build-bin/evergate-darwin-arm64 release-macos
-
-      - name: Attach macOS installer
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${RELEASE_TAG#v}"
-          installer="release-macos/evergate_${version}_macos_arm64.zip"
-          test -f "$installer"
-          gh release upload "$RELEASE_TAG" "$installer" --clobber
-
-  verify-release:
-    if: ${{ always() && needs.release.result == 'success' && needs.windows-installer.result == 'success' && needs.macos-installer.result == 'success' }}
-    needs: [release, windows-installer, macos-installer]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.RELEASE_TAG }}
-          fetch-depth: 0
+          git checkout origin/main -- \
+            scripts/release-assets.mjs \
+            scripts/release-gate.mjs \
+            scripts/stage-update-npm.mjs \
+            npm/updates/README.md \
+            npm/updates/package.json
 
       - uses: actions/setup-node@v6
         with:
@@ -467,7 +436,6 @@ jobs:
           artifacts=(
             "evergate_${version}_windows_x64.exe"
             "evergate_${version}_linux_x64.tar.gz"
-            "evergate_${version}_macos_arm64.zip"
           )
           (cd verify && sha256sum "${artifacts[@]}" > checksums.txt)
           gh release upload "$RELEASE_TAG" verify/checksums.txt --clobber

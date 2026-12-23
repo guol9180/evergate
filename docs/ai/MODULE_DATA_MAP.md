@@ -39,4 +39,4 @@
 
 | ID | 级别 | 状态 | 说明 |
 |---|---|---|---|
-| T48 | 外部阻塞 | blocked | macOS 签名/公证凭据未就绪；不影响 Windows/Linux 已发布产物 |
+| D-0011 | 发布边界 | ACTIVE | macOS 只保留 npm 平台包；GitHub Release 与 updates npm 包不包含 macOS 系统产物 |

@@ -90,11 +90,11 @@
   - [x] 按 0.x 规则使用 PATCH bump，CHANGELOG 与 OpenAPI 版本同步为 0.19.1
   - [x] Chat Completions / Responses 512MB、Anthropic 128MB、Gemini 100MB 请求体边界与超限错误测试通过
   - [x] 本地全量门禁通过：Go format / vet / tests / build-all、前端 lint / test / build / performance / layout、脚本测试、覆盖率和 actionlint
-  - [ ] 提交并推送 main，等待 CI 全绿，取得 race 与 macOS cgo 证据
-  - [ ] 打 annotated tag `v0.19.0`，Release workflow 全绿，公开资产仅为短命名的三平台安装包和 `checksums.txt`
-  - [ ] npm 五包版本与 `latest` 指向 0.19.0，资产 SHA-256 与 `checksums.txt` 一致
+  - [x] 提交并推送 main，等待 CI 全绿，取得 race 证据
+  - [ ] annotated tag `v0.19.1` 的 Release workflow 全绿，公开资产仅为 Windows/Linux 安装包和 `checksums.txt`；macOS 只通过 npm 分发
+  - [ ] npm 五包版本与 `latest` 指向 0.19.1，资产 SHA-256 与 `checksums.txt` 一致
   - [ ] 把 Action URL、资产、npm 与 CI 证据回写任务卡并归档
-- 边界：不引入付费签名或公证；不停止、覆盖或探测本机生产实例的 `8787`；不绕过失败门禁移动 tag
+- 边界：不引入付费签名、公证或 macOS runner；macOS 不发布系统安装产物，只保留 `@heguoliang/evergate-darwin-arm64` npm 产物；不停止、覆盖或探测本机生产实例的 `8787`；不绕过失败门禁移动 tag
 - 阻塞项：无；类型：发布；重启条件：不适用；复查日期：2026-12-23
 - 状态：in-progress
   - 2026-12-23 计划 发布 `v0.19.0`：完成 T216 最终量化、同步 CHANGELOG / OpenAPI / RISK，并执行发布前门禁
@@ -104,6 +104,9 @@
   - 2026-12-23 变更 用户要求在最终发布前把请求体上限按协议分别设为 OpenAI 512MB / Anthropic 128MB / Gemini 100MB；`v0.19.0` tag 已推送且四个 npm 平台包已发布，按不可移动 tag 规则改发 PATCH `v0.19.1` 收口
   - 2026-12-23 执行 请求体上限改为协议绑定：Chat Completions / Responses 512×1024²、Anthropic Messages / count_tokens 128×1024²、Gemini 100×1024²；恰等于上限可通过、超 1 字节返回 `413 request_too_large` 并报告对应上限，恢复跨协议上限测试
   - 2026-12-23 验证 `go test ./internal/relay -count=1`、`go test -p 1 ./... -count=1`、`make coverage-relay`（85.6%，门禁 81%）、`make staticcheck`、`make govulncheck`（No vulnerabilities）、`go vet ./internal/relay`、`make gofmt-check` 与 Windows/Linux/macOS 三平台当前源码构建通过
+  - 2026-12-23 变更 `v0.19.1` 的 `macos-installer` 排队约 15 分钟后被 GitHub 取消，导致 `verify-release` 跳过；用户决定后续不再发布 macOS 系统产物、不再为该系统维护安装器，只保留对应的 npm 平台包
+  - 2026-12-23 执行 Release 改为 Windows/Linux 系统资产白名单：删除 `macos-installer`，最终门禁只依赖 release 与 windows-installer；公开 Release 和更新 npm 包均拒绝 macOS 系统包，Darwin 二进制只进入 npm 平台包
+  - 2026-12-23 验证 `node --test scripts/*.test.mjs`（16/16）、actionlint（ci.yml + release.yml）与 `node scripts/check-project-docs.mjs` 通过
 
 ### 待执行（自上而下即执行顺序）
 

@@ -4,7 +4,12 @@ import path from 'node:path'
 import process from 'node:process'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { assetNames, CHECKSUM_FILE, releaseAssetNames } from './release-assets.mjs'
+import {
+  assetNames,
+  CHECKSUM_FILE,
+  publicReleaseAssetNames,
+  releaseAssetNames,
+} from './release-assets.mjs'
 
 const RELEASE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(rc|beta)\.([1-9]\d*))?$/
 
@@ -16,11 +21,10 @@ export const PLATFORM_PACKAGES = [
 
 export const WRAPPER_PACKAGE = ['evergate', '@heguoliang/evergate']
 
-export { assetNames, CHECKSUM_FILE, releaseAssetNames }
+export { assetNames, CHECKSUM_FILE, publicReleaseAssetNames, releaseAssetNames }
 
-export function validatePublicAssets(names, version, options = {}) {
-  const all = releaseAssetNames(version)
-  const required = [all.windows, all.linux, all.macOS, CHECKSUM_FILE]
+export function validatePublicAssets(names, version) {
+  const required = Object.values(publicReleaseAssetNames(version))
   const expected = required
   const counts = new Map()
   for (const name of names) counts.set(name, (counts.get(name) || 0) + 1)
@@ -144,11 +148,9 @@ export function runCli(argv = process.argv.slice(2), env = process.env, cwd = pr
     mainRef: 'origin/main',
     stagedDir: '',
     assetsFile: '',
-    allowMissingMacOS: false,
   }
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
-    if (arg === '--allow-missing-macos') throw new Error('macOS is required in every public release')
     if (arg === '--tag' || arg === '--changelog' || arg === '--main-ref' || arg === '--staged-dir' || arg === '--assets-file') {
       const value = argv[++index]
       if (!value) throw new Error(`${arg} requires a value`)
@@ -169,7 +171,7 @@ export function runCli(argv = process.argv.slice(2), env = process.env, cwd = pr
   if (options.stagedDir) validateStagedPackages(options.stagedDir, release.version)
   if (options.assetsFile) {
     const names = readFileSync(options.assetsFile, 'utf8').split(/\r?\n/).map((name) => name.trim()).filter(Boolean)
-    validatePublicAssets(names, release.version, { allowMissingMacOS: options.allowMissingMacOS })
+    validatePublicAssets(names, release.version)
   }
   writeGithubOutputs(env.GITHUB_OUTPUT, release, body, options.mainRef)
   console.log(`release gate passed: ${release.tag} (${release.version}, npm --tag ${release.npmTag})`)

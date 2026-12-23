@@ -13,6 +13,6 @@
 | 7 | 密钥泄漏史（T2 曾把含真实密钥的配置推到远程，已轮换并重写历史） | 低 | 高 | gitleaks 进 CI 扫全历史；`evergate.yml` 永不入库 | 持续 |
 | 8 | AGENTS.md 膨胀到 122 行导致 AI 执行偏差（规范在、代码漂移） | 高→已缓解 | 中 | 瘦身到 ≤150 行，功能专属约束迁入 `docs/agents/`，每次改码只读相关一篇 | 2026-12-23 |
 | 9 | Windows 安装器未签名，SmartScreen 拦截导致非技术用户流失 | 确定 | 中 | 文档说明绕过方式与 checksums 校验；代码签名需购买证书（有支出，待决策） | 待决策 |
-| 10 | macOS 未公证应用会触发 Gatekeeper，且本地 ad-hoc 签名不能替代 Apple 信任链 | 确定 | 中 | 0.19.0 起发布 `.zip` 并明确说明首次启动确认；保留项目 SHA-256 校验与本地 ad-hoc 签名，React/托盘 cgo 变体由发布 CI 验证，真机体验仍按用户条件复验 | 2027-01-15 |
+| 10 | macOS 系统安装器依赖 GitHub hosted runner，无法在发布时稳定获得执行环境 | 中→已消除 | 中 | 不再构建或发布 macOS 系统包；GitHub Release 只保留 Windows/Linux，macOS 只通过 npm 平台包分发并由用户手动升级，Release 不再等待 macOS runner | 2026-12-23 |
 | 11 | 无真实复现环境下连发补丁（v0.5.0–v0.5.3 三个 JetBrains 相关补丁均无真实复现手段） | 高 | 中 | 缺陷卡要求先写复现脚本或 mock SSE 用例再修；本轮协议、超时、首帧中断与压力问题均由可执行矩阵覆盖；T61 真实 IDEA 复测由用户豁免，记录在案 | 2026-12-23 |
 | 12 | ESLint 9.x 整条线已被 npm 标为 deprecated（`maintenance` dist-tag），升级 ESLint 10 受 `eslint-plugin-jsx-a11y@6.10.2` peer `^3..^9` 阻塞（2026-12-05 实测 `ERESOLVE`；上游 2024-10 后未发版、无 ESLint 10 PR） | 中→已缓解 | 低 | 2026-12-07 T199 以 `package.json` `overrides` 定点覆盖 jsx-a11y 的 peer 范围升到 ESLint 10.16（不用 legacy-peer-deps；lint / tsc / 177 个 UI 用例全过）；jsx-a11y 声明 `^10` 后删除 overrides 并升级插件（开发环境.md 有删除条件） | 2027-01-15 |

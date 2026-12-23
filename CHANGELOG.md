@@ -8,7 +8,7 @@
 - **按协议使用官方请求体上限**：OpenAI Chat Completions / Responses 为 512MB、Anthropic Messages / count_tokens 为 128MB、Gemini 为 100MB；不再用统一的 16MB 限制提前拒绝官方允许的请求
 - 超限仍在上游调用前返回稳定的 `413 request_too_large` OpenAI 错误信封，并报告对应协议的实际上限
 - npm 包名保持不变：主包 `@heguoliang/evergate`、平台包 `@heguoliang/evergate-win32-x64` / `-linux-amd64` / `-darwin-arm64`、更新包 `@heguoliang/evergate-updates`
-- 开发链路：openapi 0.19.1（无下游契约变更）；公开资产继续使用短命名和零付费 macOS `.zip` 分发
+- 开发链路：openapi 0.19.1（无下游契约变更）；公开资产使用短命名，只发布 Windows/Linux 安装资产；macOS 只保留 npm 平台包
 
 ## v0.19.0
 

@@ -42,7 +42,7 @@
 
 ## D-0005: 发布方案优先零经济投入
 
-- 状态：ACTIVE
+- 状态：SUPERSEDED
 - 背景：项目由个人维护，用户明确不会为 Apple Developer Program、证书或签名服务付费，但 macOS 仍需要可安装、可升级的发布路径。
 - 决策：以不依赖付费 Apple notarization 的 macOS 分发路线为前提重新设计发布产物；先统一命名与校验，再做免签名安装与自更新验证。
 - 取舍：不购买 Apple 信任链，接受首次启动需要用户确认或按项目流程安装；项目通过可复现构建、SHA-256、签名形态与可读安全说明提供可核验证据。
@@ -62,7 +62,7 @@
 
 ## D-0007: 保留旧更新通道兼容别名
 
-- 状态：ACTIVE
+- 状态：SUPERSEDED
 - 背景：已在 v0.18.6 及更早版本安装的用户只识别旧长资产名，新发布只保留短命名公开资产。
 - 决策：selfupdate 新代码先匹配短名、找不到再匹配旧长名；`@heguoliang/evergate-updates` 包内部放旧名别名副本兼容旧更新器，GitHub Release 只保留四个公开短名资产。
 - 取舍：npm 更新包体积略增、打包流程多复制三份文件，换取已安装旧用户不被命名迁移卡死。
@@ -82,7 +82,7 @@
 
 ## D-0009: 用 T215 取代 T48 的付费公证路线
 
-- 状态：ACTIVE
+- 状态：SUPERSEDED
 - 背景：T48 原验收要求 Apple Developer ID 签名和 notarization，与个人开源维护零经济投入的新约束冲突。
 - 决策：将 T48 状态改为 canceled，归档关闭记录；由 T215 的短命名、免费 macOS `.zip` 和未公证分发方案承担后续实现。
 - 取舍：不再追求 Apple 官方信任链，接受首次启动 Gatekeeper 提示和未执行真机验证的残余风险。
@@ -99,3 +99,13 @@
 - 影响：架构优化优先收敛协议/调度/存储边界和真实热路径，不以堆配置页面或删功能凑指标。
 - 复审：产品定位或主要用户画像改变时。
 - 关联：T216
+
+## D-0011: macOS 只保留 npm 分发
+
+- 状态：ACTIVE
+- 背景：`v0.19.1` 的 `macos-installer` 等待 GitHub hosted runner 约 15 分钟后被取消，导致已经完成 Windows/Linux 资产与四个 npm 包的 Release 整体失败；用户明确不再发布 macOS 系统产物，后续也不再维护该系统的安装器，只提供对应的 npm 产物。
+- 决策：公开 GitHub Release 只要求 `evergate_<version>_windows_x64.exe`、`evergate_<version>_linux_x64.tar.gz` 与 `checksums.txt`；删除 macOS installer job 和全部 macOS 系统资产门禁；保留 `@heguoliang/evergate` 与 `@heguoliang/evergate-darwin-arm64` npm 分发；`@heguoliang/evergate-updates` 只打包 Windows/Linux 公开资产。
+- 取舍：macOS 用户失去 `.app` 安装器、桌面托盘与安装器式应用内更新，需要自行通过 npm 安装和手动升级；换来 Release 不再依赖 GitHub macOS runner，也不再把无法稳定生成的系统资产作为全量发布门禁。
+- 影响：Release workflow、资产校验、更新 npm 包、发布清单与安装文档同步调整；历史 tag、历史资产与旧更新兼容命名不重写。
+- 复审：项目愿意承担 macOS 系统构建和安装器维护成本，或能够提供受验证的免费构建环境时。
+- 关联：T220、T216；取代 D-0005、D-0007、D-0009 中与 macOS 系统发行相关的决策部分。

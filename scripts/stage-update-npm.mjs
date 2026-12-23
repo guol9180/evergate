@@ -3,12 +3,12 @@ import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { releaseAssetNames } from './release-assets.mjs'
+import { publicReleaseAssetNames } from './release-assets.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 export function updateAssetNames(version) {
-  return releaseAssetNames(version)
+  return publicReleaseAssetNames(version)
 }
 
 export async function stageUpdatePackage(version, releaseDir, outputDir) {
@@ -19,7 +19,7 @@ export async function stageUpdatePackage(version, releaseDir, outputDir) {
   releaseDir = path.resolve(releaseDir)
   outputDir = path.resolve(outputDir)
   const names = updateAssetNames(version)
-  const required = [names.windows, names.linux, names.macOS, names.checksums]
+  const required = Object.values(names)
   for (const name of required) await stat(path.join(releaseDir, name))
 
   const artifacts = [...required]
@@ -30,10 +30,9 @@ export async function stageUpdatePackage(version, releaseDir, outputDir) {
     await cp(path.join(releaseDir, name), path.join(outputDir, 'artifacts', name))
   }
   // Old installed updaters only know the pre-short-name npm layout. Keep aliases inside
-  // the update package; the public GitHub Release stays on the four short names.
+  // the update package; public installers remain limited to Windows and Linux.
   await cp(path.join(releaseDir, names.windows), path.join(outputDir, 'artifacts', `evergate_${version}_windows_amd64_setup.exe`))
   await cp(path.join(releaseDir, names.linux), path.join(outputDir, 'artifacts', `evergate_${version}_linux_amd64.tar.gz`))
-  await cp(path.join(releaseDir, names.macOS), path.join(outputDir, 'artifacts', `evergate_${version}_macos_arm64_setup.dmg`))
   await cp(
     path.join(releaseDir, names.checksums),
     path.join(outputDir, 'artifacts', `evergate_${version}_checksums.txt`),

@@ -9,6 +9,7 @@ import {
   WRAPPER_PACKAGE,
   extractChangelogSection,
   parseReleaseTag,
+  publicReleaseAssetNames,
   releaseAssetNames,
   runCli,
   validatePublicAssets,
@@ -67,29 +68,25 @@ test('staged npm gate requires four matching package versions', () => {
   }
 })
 
-test('public release assets use one exact versioned name per platform', () => {
-  const names = releaseAssetNames('0.3.0')
+test('public release assets contain only Windows, Linux, and checksums', () => {
+  const names = publicReleaseAssetNames('0.3.0')
+  const allNames = releaseAssetNames('0.3.0')
   assert.deepEqual(Object.values(names), [
     'evergate_0.3.0_windows_x64.exe',
-    'evergate_0.3.0_macos_arm64.zip',
     'evergate_0.3.0_linux_x64.tar.gz',
     'checksums.txt',
   ])
   assert.doesNotThrow(() => validatePublicAssets(Object.values(names), '0.3.0'))
   assert.throws(
-    () => validatePublicAssets([...Object.values(names).slice(0, 3), 'evergate-windows-amd64.exe'], '0.3.0'),
-    /checksums.*exactly once|unexpected public release asset/,
+    () => validatePublicAssets([names.windows, names.linux, allNames.macOS, names.checksums], '0.3.0'),
+    /unexpected public release asset/,
   )
   assert.throws(
-    () => validatePublicAssets([...Object.values(names), names.linux], '0.3.0'),
+    () => validatePublicAssets([names.windows, names.linux, names.linux, names.checksums], '0.3.0'),
     /exactly once/,
   )
   assert.throws(
-    () => validatePublicAssets([names.windows, names.linux, names.checksums], '0.3.0'),
-    /macos.*exactly once/,
-  )
-  assert.throws(
-    () => validatePublicAssets([names.windows, names.macOS, names.macOS, names.linux, names.checksums], '0.3.0'),
+    () => validatePublicAssets([names.windows, names.checksums], '0.3.0'),
     /exactly once/,
   )
 })

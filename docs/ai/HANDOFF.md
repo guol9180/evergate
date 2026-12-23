@@ -2,31 +2,34 @@
 
 ## 当前摘要
 
-- 当前产品版本为 v0.18.6；P9–P19 已完成卡和 P0–P19 历史里程碑已归档。
-- T215 已完成并归档，T48 已由 T215 取代并关闭：短命名事实源、macOS 未公证 `.zip`、安装器回滚和旧更新通道兼容已落地；真实 macOS 环境下载验证因外部不可用未执行，未计为已验证。
-- T216 已转 blocked：顶层 JSON 无重编码、key 快照、批量 key 统计、可靠注解复用、无代理 Transport 复用、调度锁收敛、SSE 字节化、真实 HTTP 端到端基线、主题单击循环与托盘左右键分流均已提交；macOS cgo / race 环境不可用，且全局 100 倍与代码减半未达成。
-- T217 已完成并关闭：查询策略、页面拆分、页面级取消集成、6 条键盘流程、四类列表规模门禁、性能预算、真实 Chrome 慢接口/CLS 审计均已落地；当前工作区改动尚未提交。
-- T218 已完成并关闭：四协议真实 HTTP 成功/4xx/5xx/首 token 超时/首帧后中断矩阵、64 并发负载 smoke 与持久日志精确计数已落地，CI 已加入 runtime-contract 与 load-smoke。
+- 当前版本为 `v0.19.1`；CI run `51293313784` 全绿，T216–T219 的代码与性能、UI、协议契约、更新恢复证据均已进入该版本。
+- `v0.19.1` Release run `51294675392` 因 `macos-installer` 等待 runner 约 15 分钟后取消而失败；Windows/Linux 资产与主包、win32、linux、darwin 四个 npm 包已发布，`@heguoliang/evergate-updates` 尚未发布。
+- D-0011 已生效：macOS 只保留 npm 分发，GitHub Release 不再发布或要求 macOS 系统包，更新 npm 包也只含 Windows/Linux 资产。
+- T220 仍在执行：新发布门禁、workflow、测试与现行文档已在 `fix/release-macos-npm-only` 完成本地验证，待提交、合并、重放 `v0.19.1` 并回写发布证据。
 - 当前执行顺序与验收见 [DEVELOP_PLAN.md](../../DEVELOP_PLAN.md)，实现约束见 [AGENTS.md](../../AGENTS.md)。
 
 ## 下一步
 
-- 按顺序执行 T219（安装更新回滚闭环）；当前 T217/T218 变更先完成代码审查与提交。
+- 提交并推送 macOS npm-only 发布改造，等待 main CI 全绿。
+- 用 `workflow_dispatch` 在 main 上重放既有 tag `v0.19.1`，禁止移动 tag；确认 Release 只含 Windows/Linux/checksums、npm 五包均为 0.19.1。
+- 回写 T220 的 Action、资产 SHA-256 与 npm 证据，更新最终交接后归档 T220。
 
 ## 阻塞
 
-- T216：macOS 托盘左右键改动需要 cgo 编译环境，本机不可用；Windows 侧已有单测覆盖事件映射与五个菜单动作。`go test -race` 本机不可用，全局 100 倍 / 代码减半仍未达成。
+- 无；T220 等本地改造提交与 GitHub 重放结果。
 
 ## 最后验证
 
-- v0.18.6 本地与 Release 证据见 [T213 归档](../archive/P17-P19.md)；T217 通过 `npm --prefix web run lint`、`npm --prefix web run test`（45 单元 + 50 文件/202 UI）、`npm --prefix web run audit:list-scale`（10）、`npm --prefix web run build`、`npm --prefix web run audit:performance`、`npm --prefix web run audit:layout:ci`；T218 通过 `make runtime-contract`、`make load-smoke`、`go test ./internal/relay -count=1`、`go test -p 1 ./... -count=1`、`go vet ./...`、`make gofmt-check`；本机 `-race` 与 macOS cgo 编译仍不可用。
+- `node --test scripts/*.test.mjs`：16/16；actionlint：`ci.yml` 与 `release.yml` 通过；`node scripts/check-project-docs.mjs` 通过。
+- 公开资产单测验证 macOS ZIP 必须被拒绝，更新 npm 包单测验证只含 Windows、Linux、checksums。
 
 ## 工作区
 
-- 分支 `codex/project-docs-refresh`；T217 与 T218 的源码、测试、CI、`web/dist` 重建产物尚未提交；尚未推送或发布。
+- 分支 `fix/release-macos-npm-only`，基于 `main` `e314e76`；发布 workflow、门禁脚本、测试与文档改动尚未提交。
 
 ## 最近日志
 
+- 2026-12-23 决策 macOS 只保留 npm；公开 Release 系统产物收敛为 Windows/Linux。
 - 2026-12-22 交付 完成并归档 T214：71 张历史关闭卡与 T214 归档、team/full 记忆建立、状态头与文档索引同步。
 - 2026-12-22 交付 T215：短命名事实源、macOS 未公证 zip、旧更新兼容与安装器回滚归档，任务状态 done。
 - 2026-12-22 交付 关闭 T48：由 T215 取代并归档关闭记录，原付费公证卡面保留供追溯。

@@ -15,7 +15,7 @@ The platform binary is installed automatically through optional dependencies:
 
 After startup, open `http://localhost:8787/` for the admin console. Config and data use platform user directories by default; run `evergate -config <path>` for a portable config.
 
-npm is an independent installation channel. Update it with `npm i -g @heguoliang/evergate@latest`; the standard Windows/macOS installer updater does not replace npm-installed files.
+npm is an independent installation channel. Update it with `npm i -g @heguoliang/evergate@latest`; the Windows installer updater does not replace npm-installed files. macOS is distributed only through npm.
 
 Documentation: https://github.com/imhgl/evergate
 

@@ -31,3 +31,12 @@ export function releaseAssetNames(version) {
     checksums: CHECKSUM_FILE,
   }
 }
+
+export function publicReleaseAssetNames(version) {
+  const names = releaseAssetNames(version)
+  return {
+    windows: names.windows,
+    linux: names.linux,
+    checksums: names.checksums,
+  }
+}

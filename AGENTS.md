@@ -43,7 +43,7 @@
 - **单一事实源**：版本号以 git tag `vMAJOR.MINOR.PATCH[-pre.N]` 为准，必须打在 main 上；二进制注入、npm 包版本、CHANGELOG 标题全部由 tag 派生
 - **bump 语义（0.x）**：修复 → PATCH；新增功能或破坏性变更 → MINOR；**1.0 之后**破坏性变更 → MAJOR。禁止把功能发布塞进 PATCH
 - **发布通道**：默认直接发布正式版 `vMAJOR.MINOR.PATCH`；npm `latest` 与 GitHub Latest 随正式版移动，不再把 RC / beta 作为标准发布步骤
-- **发布门禁**：tag 必须有精确对应的 `## vX.Y.Z` CHANGELOG 段且在 main 历史上；发版步骤与"真实旧→新升级一次"见 [docs/agents/发版检查清单.md](./docs/agents/发版检查清单.md)；公开发布必须包含 `evergate_<version>_windows_x64.exe`、`evergate_<version>_linux_x64.tar.gz`、`evergate_<version>_macos_arm64.zip` 与 `checksums.txt`，macOS 走零经济投入的未公证分发，不发布伪装成公证应用的 DMG
+- **发布门禁**：tag 必须有精确对应的 `## vX.Y.Z` CHANGELOG 段且在 main 历史上；发版步骤与"真实旧→新升级一次"见 [docs/agents/发版检查清单.md](./docs/agents/发版检查清单.md)；GitHub Release 只能包含 `evergate_<version>_windows_x64.exe`、`evergate_<version>_linux_x64.tar.gz` 与 `checksums.txt`；macOS 只发布 `@heguoliang/evergate-darwin-arm64` npm 产物，不构建、不发布也不维护 macOS 系统安装器
 - **开发构建**：`dev`、`-dirty`、`-N-g<sha>` 统一视为开发态，不参与更新比较
 
 ## 禁止事项
