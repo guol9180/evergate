@@ -12,6 +12,17 @@ import { t } from './i18n'
 export function useUnsavedGuard(dirty: boolean) {
   const [open, setOpen] = useState(false)
   const pending = useRef<(() => void) | null>(null)
+  const returnFocus = useRef<HTMLElement | null>(null)
+  const openPrompt = (close: () => void) => {
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    pending.current = close
+    setOpen(true)
+  }
+  const cancel = () => {
+    setOpen(false)
+    pending.current = null
+    returnFocus.current?.focus()
+  }
   const confirm = () => {
     setOpen(false)
     const close = pending.current
@@ -24,8 +35,7 @@ export function useUnsavedGuard(dirty: boolean) {
         close()
         return
       }
-      pending.current = close
-      setOpen(true)
+      openPrompt(close)
     },
     dialog: (
       <ConfirmDialog
@@ -36,7 +46,7 @@ export function useUnsavedGuard(dirty: boolean) {
         confirmText={t('unsaved.discard')}
         cancelText={t('common.cancel')}
         onConfirm={confirm}
-        onCancel={() => setOpen(false)}
+        onCancel={cancel}
       />
     ) as ReactNode,
   }

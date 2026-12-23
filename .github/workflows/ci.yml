@@ -41,6 +41,9 @@ jobs:
       - name: Test frontend
         run: npm --prefix web test
 
+      - name: Audit frontend list scale
+        run: npm --prefix web run audit:list-scale
+
       - name: Lint frontend
         run: npm --prefix web run lint
 
@@ -49,6 +52,23 @@ jobs:
 
       - name: Build frontend (also refreshes embedded dist check)
         run: npm --prefix web run build
+
+      - name: Enforce frontend performance budget
+        run: npm --prefix web run audit:performance
+
+      - name: Install Chrome for layout audit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chromium-browser || {
+            sudo apt-get install -y wget gnupg
+            wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+            echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main' | sudo tee /etc/apt/sources.list.d/google-chrome.list
+            sudo apt-get update
+            sudo apt-get install -y google-chrome-stable
+          }
+
+      - name: Audit real browser layout and slow API stability
+        run: npm --prefix web run audit:layout:ci
 
       - name: Vet backend
         run: go vet ./...
@@ -65,6 +85,12 @@ jobs:
       # -race 需要 cgo；ubuntu runner 自带 gcc。SQLite 文件锁要求 -p 1。
       - name: Test backend with race detector
         run: go test -race -p 1 ./... -count=1
+
+      - name: Enforce runtime protocol contract
+        run: make runtime-contract
+
+      - name: Run local HTTP load smoke
+        run: make load-smoke
 
       - name: Enforce scheduler coverage
         run: make coverage-scheduler

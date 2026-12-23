@@ -12,6 +12,7 @@ import { createMutationCache } from './lib/mutationCache'
 import { initTheme } from './lib/theme'
 import { t } from './lib/i18n'
 import { setUnauthorizedHandler } from './api/client'
+import { queryClientDefaults } from './api/queryPolicy'
 import Layout from './components/Layout'
 import { PageSkeleton, TooltipProvider } from './components/ui/shell'
 import { Toaster } from './components/Toaster'
@@ -39,9 +40,7 @@ setUnauthorizedHandler(() => window.location.assign(loginHref(currentRoute())))
 
 const queryClient = new QueryClient({
   mutationCache: createMutationCache(),
-  defaultOptions: {
-    queries: { retry: 1, refetchOnWindowFocus: false },
-  },
+  defaultOptions: { queries: queryClientDefaults },
 })
 
 // data router（而不是 BrowserRouter + Routes）：useBlocker 只在 data router 内可用，未保存保护要拦路由切换

@@ -18,7 +18,7 @@
 
 ## 任务清单
 
-### 执行中
+### 受阻
 
 #### T216: 实测热点优化与架构级收敛
 
@@ -33,8 +33,8 @@
   - [ ] 托盘左键与键盘选择直接打开管理台，右键才弹出菜单；菜单固定为「打开管理台 / 打开数据目录 / 打开配置文件 / 重启 / 退出」，Windows 与 macOS 语义一致
   - [ ] 报告实际改善倍数与未达到“全局 100 倍 / 总代码减半”的原因，不把局部基准冒充全局结论
 - 边界：不修改四协议语义、数据库 schema、API 契约、安装发布行为或测试断言；不通过生成物、注释、测试或功能删除凑指标；不改写已有的用户内容
-- 阻塞项：无；类型：技术；重启条件：不适用；复查日期：—
-- 状态：in-progress
+- 阻塞项：macOS 托盘 cgo 编译与真机验证本机不可用；`go test -race` 本机不可用；全局“性能 100 倍 / 代码减半”未达成，需后续专项分解与统一验收；类型：技术；重启条件：获得 macOS 与 race 验证环境，且 T217–T219 收敛后重新评估剩余高收益热点；复查日期：2026-12-24
+- 状态：blocked
 - 进度：
   - 2026-12-22 计划 用户要求按速度与代码减半目标优化项目；先建立可复现基线，再逐项做不破坏功能的改造
   - 2026-12-22 执行 已测得 `BenchmarkBodyRewrite` 1MB cached 约 31.8ns/op、1MB first-attempt 约 2.04ms/op，`BenchmarkKeyStatsPersistence` async-enqueue 约 16.6ns/op，`BenchmarkChannelKeySummary` grouped 约 4.69ms/op，`BenchmarkInsertCommitSyncModes` normal 约 149µs/op
@@ -76,33 +76,11 @@
   - 2026-12-23 验证 主题单击循环三态无菜单，UI 测试断言 localStorage 与可访问名称同步变化；Windows 托盘事件映射单测覆盖左键 / NIN_SELECT / NIN_KEYSELECT / 右键 / 未知事件，菜单五个动作分别回调
   - 2026-12-23 执行 移除主题下拉后壳层不再引入 DropdownMenu 原语，入口 chunk 由约 404.97KB（gzip 128.98KB）降到约 375.84KB（gzip 120.69KB）
   - 2026-12-23 验证 `go test -p 1 ./... -count=1`、`go vet ./...`、`make gofmt-check`、`npm --prefix web run lint`、`npm --prefix web run test`（47 文件 / 186 测试）、`npm --prefix web run build` 通过；macOS 托盘改动需 cgo，本机无法编译验证，留待 CI macOS job 或真机
+  - 2026-12-23 执行 因同一会话只能持有一张在途卡，将 T216 转为 blocked：已完成的热路径、端到端基准、主题与托盘改动均已提交；剩余全局验收依赖本机不可用的 macOS cgo / race 环境，且尚未达到全局 100 倍与代码减半，不能标记完成
+
+### 执行中
 
 ### 待执行（自上而下即执行顺序）
-
-#### T217: 管理台慢请求、长列表与可访问性收敛
-
-- 目标：消除筛选/翻页/轮询下的旧响应覆盖与重复请求，拆解 Channels 与 Logs 超大页面，把键盘路径、焦点归还和错误恢复变成可执行检查
-- 验收标准：
-  - [ ] 查询类请求在筛选变化、翻页与离开页面时取消旧请求，旧响应不得覆盖新状态
-  - [ ] 静态配置、实时状态、日志、统计使用各自 staleTime，轮询不重置缓存、不重复拉全量
-  - [ ] Logs / Channels / Tokens / Aliases 在 100/1000/10000 行下交互与首屏时间有基线、有阈值
-  - [ ] 主要流程（登录、首启、渠道与 key、令牌、设置、Playground）可纯键盘完成，Dialog 关闭后焦点归位
-  - [ ] 入口与单页 chunk、关键页面首屏、慢 API 下的布局稳定纳入 layout audit 或 CI 门禁
-- 边界：不改 API 契约与协议语义；不引入新状态管理库；视觉改版需先有截图基线
-- 阻塞项：无；类型：体验+性能；重启条件：不适用；复查日期：—
-- 状态：planned
-
-#### T218: 四协议契约门禁与端到端压测
-
-- 目标：把 C→C / R→R / R→CC / M→M / G→G 的请求与响应契约、未知字段保留、SSE 首帧与错误码固化为 CI 门禁，并建立可复跑的本地 HTTP 压测
-- 验收标准：
-  - [ ] 四协议端到端矩阵覆盖成功、上游 4xx/5xx、超时、首帧后中断、无原生渠道
-  - [ ] 未知字段与客户端语料在网关前后逐字节或语义等价校验通过
-  - [ ] 并发压测记录吞吐、P50/P95/P99、错误率、goroutine 与连接数，且无重复请求/重复日志
-  - [ ] CI 增加 runtime contract 与 load smoke，失败可定位到具体协议与用例
-- 边界：不改协议语义与厂商能力声明；压测只打本地可控上游
-- 阻塞项：无；类型：质量门禁；重启条件：不适用；复查日期：—
-- 状态：planned
 
 #### T219: 安装、更新与回滚闭环
 
@@ -115,8 +93,12 @@
 - 边界：不改变公开产物命名与零付费 macOS 分发策略；不引入付费签名
 - 阻塞项：真实 macOS 环境不可用；类型：发布；重启条件：获得 macOS 真机或 CI 配额；复查日期：发布前
 - 状态：planned
-
-### 受阻
+- 进度：
+  - 2026-12-23 执行 已补自更新重启失败终态：`RequestRestart` 失败可由 `serve` 回写 `MarkRestartFailed`，`POST /admin/api/system/update/retry` 可重试；SQLite `update_recoveries` 保存目标版本、重启请求时间和启动参数，重启后可恢复
+  - 2026-12-23 执行 已补下载中取消、校验中取消、checksum/SRI 失败保持旧二进制、重启失败重试与跨进程恢复单测；`go test ./internal/selfupdate ./internal/store ./internal/admin ./cmd/evergate -count=1` 通过
+  - 2026-12-23 执行 安装器冒烟脚本改为临时 AppId/注册表键/Run 值/数据根与随机非 8787 端口；收紧后的完整隔离 Windows 冒烟通过首次安装、GUI/manifest、healthz、单实例、同版本升级、autostart、坏配置失败和卸载保留数据
+  - 2026-12-23 验证 生产实例始终为 PID 15088，启动时间保持 2026-12-23 08:30:21，8787 监听 owner 未变；旧版→新版演练因必须继续避免触碰生产实例而中止，未计为通过
+  - 2026-12-23 验证 `go test -p 1 ./... -count=1`、`go vet ./internal/selfupdate ./internal/store ./internal/admin ./cmd/evergate ./internal/relay`、`make gofmt-check`、`npm --prefix web run lint`、`npm --prefix web run test:unit`、`npm --prefix web run test:ui`（50 文件/202 测试）与 `npm --prefix web run audit:list-scale`（10）通过；T219 仍有真实 macOS 与不同版本演练缺口，不能关闭
 
 ### 最近完成 / 已取消（新在上）
 

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, jsonBody } from './client'
 import { withBasePath } from '../lib/runtime'
+import { queryPolicy } from './queryPolicy'
 import type {
   AdminInfo,
   AlertRecord,
@@ -42,9 +43,9 @@ import type {
 export function useMe() {
   return useQuery({
     queryKey: ['me'],
-    queryFn: () => api<AdminInfo>('/admin/api/auth/me'),
+    queryFn: ({ signal }) => api<AdminInfo>('/admin/api/auth/me', { signal }),
     retry: false,
-    staleTime: 60_000,
+    staleTime: queryPolicy.staleTime.session,
   })
 }
 
@@ -60,7 +61,7 @@ export function useLogin() {
 export function useSetupStatus(enabled = true) {
   return useQuery({
     queryKey: ['setup-status'],
-    queryFn: () => api<SetupStatus>('/admin/api/auth/setup-status'),
+    queryFn: ({ signal }) => api<SetupStatus>('/admin/api/auth/setup-status', { signal }),
     retry: false,
     staleTime: 0,
     enabled,
@@ -86,7 +87,7 @@ export function useLogout() {
 export function useUpdateStatus(enabled = true) {
   return useQuery({
     queryKey: ['system-update'],
-    queryFn: () => api<UpdateStatus>('/admin/api/system/update'),
+    queryFn: ({ signal }) => api<UpdateStatus>('/admin/api/system/update', { signal }),
     enabled,
     retry: false,
     staleTime: 5 * 60_000,
@@ -97,7 +98,7 @@ export function useUpdateStatus(enabled = true) {
 export function useUpdateProgress(enabled: boolean) {
   return useQuery({
     queryKey: ['system-update-progress'],
-    queryFn: () => api<UpdateProgress>('/admin/api/system/update/progress'),
+    queryFn: ({ signal }) => api<UpdateProgress>('/admin/api/system/update/progress', { signal }),
     enabled,
     retry: false,
     staleTime: 0,
@@ -127,7 +128,8 @@ export function useCancelUpdate() {
 export function useAlerts() {
   return useQuery({
     queryKey: ['alerts'],
-    queryFn: () => api<AlertsPayload>('/admin/api/alerts'),
+    queryFn: ({ signal }) => api<AlertsPayload>('/admin/api/alerts', { signal }),
+    staleTime: queryPolicy.staleTime.settings,
   })
 }
 
@@ -135,7 +137,7 @@ export function useAlerts() {
 export function useBackups() {
   return useQuery({
     queryKey: ['backups'],
-    queryFn: () => api<BackupsPayload>('/admin/api/backups'),
+    queryFn: ({ signal }) => api<BackupsPayload>('/admin/api/backups', { signal }),
   })
 }
 
@@ -200,7 +202,8 @@ export function useTestAlert() {
 export function useSystemSettings() {
   return useQuery({
     queryKey: ['system-settings'],
-    queryFn: () => api<SystemSettingsResponse>('/admin/api/system/settings'),
+    queryFn: ({ signal }) => api<SystemSettingsResponse>('/admin/api/system/settings', { signal }),
+    staleTime: queryPolicy.staleTime.settings,
   })
 }
 
@@ -222,7 +225,7 @@ export function useUpdateSystemSettings() {
 export function useModelFallbacks() {
   return useQuery({
     queryKey: ['model-fallbacks'],
-    queryFn: () => api<{ items: ModelFallback[] }>('/admin/api/model-fallbacks'),
+    queryFn: ({ signal }) => api<{ items: ModelFallback[] }>('/admin/api/model-fallbacks', { signal }),
   })
 }
 
@@ -237,7 +240,7 @@ export interface ProxySettingsInput extends ProxySettings {
 export function useProxySettings() {
   return useQuery({
     queryKey: ['proxy-settings'],
-    queryFn: () => api<ProxySettings>('/admin/api/system/proxy'),
+    queryFn: ({ signal }) => api<ProxySettings>('/admin/api/system/proxy', { signal }),
   })
 }
 
@@ -281,7 +284,7 @@ export interface ModelAliasInput {
 export function useModelAliases() {
   return useQuery({
     queryKey: ['model-aliases'],
-    queryFn: () => api<{ items: ModelAlias[] }>('/admin/api/model-aliases'),
+    queryFn: ({ signal }) => api<{ items: ModelAlias[] }>('/admin/api/model-aliases', { signal }),
   })
 }
 
@@ -329,14 +332,15 @@ export function useChangePassword() {
 export function useChannels() {
   return useQuery({
     queryKey: ['channels'],
-    queryFn: () => api<{ items: Channel[] }>('/admin/api/channels'),
+    queryFn: ({ signal }) => api<{ items: Channel[] }>('/admin/api/channels', { signal }),
+    staleTime: queryPolicy.staleTime.catalog,
   })
 }
 
 export function useChannel(id: number | null) {
   return useQuery({
     queryKey: ['channel', id],
-    queryFn: () => api<ChannelDetail>(`/admin/api/channels/${id}`),
+    queryFn: ({ signal }) => api<ChannelDetail>(`/admin/api/channels/${id}`, { signal }),
     enabled: id != null,
   })
 }
@@ -431,8 +435,8 @@ export function usePreviewChannelModels() {
 export function useModelCatalog() {
   return useQuery({
     queryKey: ['model-catalog'],
-    queryFn: () => api<{ items: ModelCatalogItem[] }>('/admin/api/model-catalog'),
-    staleTime: 30_000,
+    queryFn: ({ signal }) => api<{ items: ModelCatalogItem[] }>('/admin/api/model-catalog', { signal }),
+    staleTime: queryPolicy.staleTime.catalog,
   })
 }
 
@@ -488,7 +492,7 @@ export function useDeleteKey() {
 export function useTokens() {
   return useQuery({
     queryKey: ['tokens'],
-    queryFn: () => api<{ items: Token[] }>('/admin/api/tokens'),
+    queryFn: ({ signal }) => api<{ items: Token[] }>('/admin/api/tokens', { signal }),
   })
 }
 
@@ -569,8 +573,9 @@ export function buildLogQuery(filters: LogFilters): string {
 export function useLogs(filters: LogFilters, refetchInterval: number | false = false) {
   return useQuery({
     queryKey: ['logs', filters],
-    queryFn: () => api<LogsPage>(`/admin/api/logs?${buildLogQuery(filters)}`),
+    queryFn: ({ signal }) => api<LogsPage>(`/admin/api/logs?${buildLogQuery(filters)}`, { signal }),
     placeholderData: (prev) => prev,
+    staleTime: queryPolicy.staleTime.live,
     refetchInterval,
   })
 }
@@ -579,8 +584,8 @@ export function useLogs(filters: LogFilters, refetchInterval: number | false = f
 export function useLogModels(filters: Omit<LogFilters, 'model' | 'page' | 'page_size'>) {
   return useQuery({
     queryKey: ['log-models', filters],
-    queryFn: () => api<{ items: LogModelFacet[] }>(`/admin/api/logs/models?${buildLogQuery(filters)}`),
-    staleTime: 60_000,
+    queryFn: ({ signal }) => api<{ items: LogModelFacet[] }>(`/admin/api/logs/models?${buildLogQuery(filters)}`, { signal }),
+    staleTime: queryPolicy.staleTime.catalog,
     placeholderData: (prev) => prev,
   })
 }
@@ -589,7 +594,8 @@ export function useLogModels(filters: Omit<LogFilters, 'model' | 'page' | 'page_
 export function useLogsStats(filters: Omit<LogFilters, 'page' | 'page_size'>) {
   return useQuery({
     queryKey: ['logs-stats', filters],
-    queryFn: () => api<{ stats: LogStats }>(`/admin/api/logs/stats?${buildLogQuery(filters)}`),
+    queryFn: ({ signal }) => api<{ stats: LogStats }>(`/admin/api/logs/stats?${buildLogQuery(filters)}`, { signal }),
+    staleTime: queryPolicy.staleTime.stats,
     placeholderData: (prev) => prev,
   })
 }
@@ -609,7 +615,8 @@ export function useAuditLogs(page: number, pageSize: number, action?: string) {
   if (action) params.set('action', action)
   return useQuery({
     queryKey: ['audit-logs', page, pageSize, action],
-    queryFn: () => api<{ items: AuditLog[]; total: number }>(`/admin/api/audit-logs?${params.toString()}`),
+    queryFn: ({ signal }) => api<{ items: AuditLog[]; total: number }>(`/admin/api/audit-logs?${params.toString()}`, { signal }),
+    staleTime: queryPolicy.staleTime.report,
     placeholderData: (prev) => prev,
   })
 }
@@ -675,6 +682,7 @@ export function useUsageReport(filters: UsageFilters) {
   params.set('tz_offset', String(-new Date().getTimezoneOffset()))
   return useQuery({
     queryKey: ['usage-report', filters],
-    queryFn: () => api<UsageReport>(`/admin/api/usage/report?${params.toString()}`),
+    queryFn: ({ signal }) => api<UsageReport>(`/admin/api/usage/report?${params.toString()}`, { signal }),
+    staleTime: queryPolicy.staleTime.report,
   })
 }

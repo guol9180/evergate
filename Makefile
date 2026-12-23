@@ -1,4 +1,4 @@
-.PHONY: build build-web build-all icon run test coverage-scheduler coverage-relay fmt gofmt-check staticcheck govulncheck audit-web project-docs vet clean
+.PHONY: build build-web build-all icon run test runtime-contract load-smoke coverage-scheduler coverage-relay fmt gofmt-check staticcheck govulncheck audit-web project-docs vet clean
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -52,6 +52,14 @@ run:
 
 test:
 	go test ./...
+
+runtime-contract:
+	go test ./internal/relay -run TestT218_FourProtocolHTTPContractMatrix -count=1
+	go test ./internal/relay -run TestT218_ProtocolTimeoutMatrix -count=1
+	go test ./internal/relay -run TestT218_StreamInterruptedAfterFirstFrameNeverRetries -count=1
+
+load-smoke:
+	go test ./internal/relay -run TestT218_LocalHTTPLoadSmoke -count=1 -v
 
 coverage-scheduler:
 	node -e "require('node:fs').mkdirSync('.gocache',{recursive:true})"

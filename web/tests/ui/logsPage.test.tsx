@@ -407,3 +407,14 @@ describe('日志筛选写入 URL', () => {
     third.unmount()
   })
 })
+
+describe('日志分页边界', () => {
+  it('normalizes invalid size values before requesting and computing pages', async () => {
+    window.history.replaceState(null, '', '/logs?size=1000')
+    state.logs = []
+    renderLogs()
+    await waitFor(() => expect(state.lastFilters).toMatchObject({ page_size: 20 }))
+    expect(screen.getByRole('combobox', { name: '每页条数' }).textContent).toContain('20')
+    window.history.replaceState(null, '', '/')
+  })
+})

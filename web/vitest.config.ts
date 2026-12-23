@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/ui/**/*.test.tsx'],
+    exclude: ['tests/ui/pageListScale.test.tsx'],
     setupFiles: ['./tests/ui/setup.ts'],
     // 12 核机器上默认满核并行，每个 worker 都是完整 Node + jsdom，CPU 争用会把重交互用例推过预算；
     // 对齐 CI runner 的 4 核，让本地与 CI 的时序表现一致（6 核时仍有约 1/5 概率偶发超时）。

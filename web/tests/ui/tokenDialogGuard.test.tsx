@@ -37,6 +37,7 @@ describe('Token dialog dirty guard (T110 ②)', () => {
     await user.click(screen.getByRole('button', { name: '取消' }))
     // 取消放弃：表单还在，输入没丢
     expect(screen.getByLabelText('名称')).toHaveProperty('value', 'cli-token')
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
     screen.getByRole('dialog').focus()
     await user.keyboard('{Escape}')
     await user.click(await screen.findByRole('button', { name: '放弃更改' }, { timeout: 4000 }))

@@ -6,6 +6,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { accessSync, constants } from 'node:fs'
 
 const args = new Map()
 for (let i = 2; i < process.argv.length;) {
@@ -20,12 +21,14 @@ for (let i = 2; i < process.argv.length;) {
 }
 
 const baseURL = (args.get('--url') || 'http://127.0.0.1:8787').replace(/\/$/, '')
-const chrome = args.get('--chrome') || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+const chrome = args.get('--chrome') || findChrome()
 const screenshotDir = args.get('--screenshots')
 const seed = args.has('--seed')
 const widthArg = args.get('--widths')
 const themeArg = args.get('--theme') || 'system'
 const localeArg = args.get('--locale') || 'zh'
+const slowApiArg = args.get('--slow-api-ms')
+const slowApiMs = slowApiArg == null ? 0 : Number(slowApiArg)
 const username = process.env.EG_AUDIT_USER || 'admin'
 // 初始密码自 T75 起为随机生成：审计前请以 EVERGATE_INITIAL_ADMIN_PASSWORD 启动被测服务，或在此处指定 EG_AUDIT_PASSWORD。
 let password = process.env.EG_AUDIT_PASSWORD || 'admin123'
@@ -38,11 +41,43 @@ const widths = widthArg
   : [360, 390, 768, 1024, 1280, 1440, 1600, 1920, 2560]
 const screenshotWidths = new Set([390, 768, 907, 1280, 1440, 1920])
 const pages = ['/', '/channels', '/tokens', '/logs', '/playground', '/usage', '/settings']
+if (args.has('--routes')) {
+  const requested = new Set(
+    (args.get('--routes') || '')
+      .split(',')
+      .map((route) => route.trim())
+      .filter(Boolean),
+  )
+  pages.splice(0, pages.length, ...pages.filter((route) => requested.has(route)))
+}
 
 let mockServer
 let chromeProcess
 let profileDir
 let cdp
+
+function findChrome() {
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+        ]
+      : process.platform === 'darwin'
+        ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium']
+        : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
+  const found = candidates.find((candidate) => {
+    try {
+      accessSync(candidate, constants.X_OK)
+      return true
+    } catch {
+      return false
+    }
+  })
+  if (!found) throw new Error(`layout-audit: no Chrome/Chromium found; pass --chrome <path>`)
+  return found
+}
 
 try {
   const sessionCookie = await login()
@@ -72,6 +107,16 @@ try {
   await cdp.send('Page.enable')
   await cdp.send('Runtime.enable')
   await cdp.send('Network.enable')
+  if (Number.isFinite(slowApiMs) && slowApiMs > 0) {
+    await cdp.send('Fetch.enable', {
+      patterns: [{ urlPattern: '*/admin/api/*', requestStage: 'Request' }],
+    })
+    cdp.on('Fetch.requestPaused', (event) => {
+      setTimeout(() => {
+        void cdp.send('Fetch.continueRequest', { requestId: event.requestId }).catch(() => {})
+      }, slowApiMs)
+    })
+  }
   await cdp.send('Network.setCookie', {
     name: 'evergate_session',
     value: sessionCookie.split('=').slice(1).join('='),
@@ -80,7 +125,13 @@ try {
   })
   // 主题 / 语言存在 localStorage：在文档脚本执行前写入，保证首帧就是目标变体
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `try { localStorage.setItem('eg-theme', ${JSON.stringify(themeArg)}); localStorage.setItem('eg-locale', ${JSON.stringify(localeArg === 'en' ? 'en' : 'zh-CN')}) } catch (error) {}`,
+    source: `try { localStorage.setItem('eg-theme', ${JSON.stringify(themeArg)}); localStorage.setItem('eg-locale', ${JSON.stringify(localeArg === 'en' ? 'en' : 'zh-CN')}) } catch (error) {}
+window.__egCLS = 0;
+try {
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__egCLS += entry.value;
+  }).observe({ type: 'layout-shift', buffered: true });
+} catch (error) {}`,
   })
 
   if (screenshotDir) await mkdir(screenshotDir, { recursive: true })
@@ -136,10 +187,15 @@ try {
           cjk,
           cjkSamples,
           tables,
+          cls: Math.round(window.__egCLS * 10000) / 10000,
         };
       })()`)
       const row = { width, route, ...metrics }
       results.push(row)
+      const clsBudget = slowApiMs > 0 ? 0.25 : 0.15
+      if (row.cls > clsBudget) {
+        failures.push(`${width}px ${route}: cumulative layout shift ${row.cls} > ${clsBudget}`)
+      }
       if (row.docScrollWidth > row.docClientWidth + 1 || row.bodyScrollWidth > row.docClientWidth + 1) {
         failures.push(`${width}px ${route}: page horizontal overflow ${row.docScrollWidth}/${row.docClientWidth}`)
       }
@@ -297,6 +353,7 @@ async function connectCDP(wsURL) {
   const socket = new WebSocket(wsURL)
   const pending = new Map()
   const waiters = new Map()
+  const listeners = new Map()
   let nextId = 1
   await new Promise((resolve, reject) => {
     socket.addEventListener('open', resolve, { once: true })
@@ -312,6 +369,8 @@ async function connectCDP(wsURL) {
       else waiter.resolve(message.result)
       return
     }
+    const handlers = listeners.get(message.method)
+    if (handlers) handlers.forEach((handler) => handler(message.params))
     const queue = waiters.get(message.method)
     if (queue?.length) queue.shift()(message.params)
   })
@@ -327,6 +386,12 @@ async function connectCDP(wsURL) {
         queue.push(resolve)
         waiters.set(method, queue)
       })
+    },
+    on(method, handler) {
+      const handlers = listeners.get(method) || new Set()
+      handlers.add(handler)
+      listeners.set(method, handlers)
+      return () => handlers.delete(handler)
     },
     close() {
       socket.close()

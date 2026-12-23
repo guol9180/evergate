@@ -26,6 +26,19 @@ const rowOrder = () =>
     .map((row) => (row.textContent?.startsWith('beta') ? 'beta' : 'alpha'))
 
 describe('DataTable (TanStack Table)', () => {
+  it.each([100, 1000, 10000])('renders %i rows and exposes every row without errors', (count) => {
+    const largeRows = Array.from({ length: count }, (_, i) => ({
+      id: i,
+      name: `row-${i}`,
+      ms: count - i,
+    }))
+    const { unmount } = render(<DataTable columns={columns} rows={largeRows} rowKey={(row) => row.id} />)
+    expect(screen.getAllByRole('row')).toHaveLength(count + 1)
+    // jsdom 只验证规模下的正确性；真实布局与浏览器耗时由 layout-audit 单独测量，不用脆弱的墙钟阈值。
+    expect(screen.getByRole('columnheader', { name: '名称' })).toBeTruthy()
+    unmount()
+  })
+
   it('表头点击排序：降 / 升 / 取消，th 带 aria-sort', async () => {
     const user = userEvent.setup()
     render(<DataTable columns={columns} rows={rows} rowKey={(row) => row.id} />)
