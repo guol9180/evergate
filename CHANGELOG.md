@@ -2,6 +2,14 @@
 
 发版描述自动取自本文件：工作流按 `## <tag>` 提取对应段落作为 GitHub Release 正文（T7b 约定）。
 
+## v0.19.2
+
+- 本版本为 `v0.19.2` 正式版（CommandCode 会话头修复 → PATCH），发布到 npm `latest` 与 GitHub Latest
+- **修复 CommandCode `Missing session ID`**：CommandCode 预设的 Chat Completions / Responses / Anthropic Messages 推理请求现在自动携带 `CommandCode-Session-Id`；优先复用 Claude Code、Codex、OpenCode 等客户端已发送的会话头，缺失时生成只在当前下游请求内稳定的回退值，换 key、换渠道及 Responses→Chat 同请求回退时保持不变
+- 会话值只允许可打印 ASCII、最多 256 字节，不写入请求日志；非 CommandCode 渠道不会收到该头；客户端显式发送 `x-cmd-zdr: 1` 时原样转发
+- **CommandCode Responses 兼容边界**：OpenAI 与开放模型支持原生 `/responses`，Claude 模型继续使用 Messages profile；工具数组原生透传，远程 MCP 工具由上游拒绝；仅无状态请求遇 `unsupported_input_item` 时对当前请求回退 Chat，有状态请求保留上游错误
+- 开发链路：openapi 0.19.2（无下游契约变更）；公开资产继续只发布 Windows/Linux 安装包与 `checksums.txt`，macOS 只保留 npm 平台包
+
 ## v0.19.1
 
 - 本版本为 `v0.19.1` 正式版（请求体边界修复 → PATCH），替代尚未完成最终校验的 v0.19.0，发布到 npm `latest` 与 GitHub Latest
