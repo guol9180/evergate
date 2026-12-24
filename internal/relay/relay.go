@@ -756,9 +756,7 @@ func (r *Relay) attemptOne(c *gin.Context, cand router.Candidate, key *store.Cha
 	if stream {
 		req.Header.Set("Accept", "text/event-stream")
 	}
-	if session := openCodeSessionForAttempt(c, ch.BaseURL); session != "" {
-		req.Header.Set(openCodeSessionHeader, session)
-	}
+	applyProviderRequestHeaders(req, c, ch)
 
 	client := &http.Client{Transport: r.transport(connect), CheckRedirect: noRedirect}
 	start := r.opt.Now()

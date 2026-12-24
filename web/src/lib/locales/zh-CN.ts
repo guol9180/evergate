@@ -369,10 +369,10 @@ const zhCN = {
   'preset.gemini.gemini.desc': '官方 Gemini 端点 https://generativelanguage.googleapis.com：x-goog-api-key 鉴权，模型位于 URL 路径。',
   'preset.command-code-goat.label': 'Command Code（GOAT 套餐）',
   'preset.command-code-goat.desc':
-    'GOAT 订阅套餐的 Provider API：同一 key 支持 Chat Completions / Responses / Anthropic Messages，按协议分别创建渠道。模型名带厂商前缀，建议保存后从上游拉取。',
+    'GOAT 订阅套餐的 Provider API：同一 key 支持 Chat Completions / Responses / Anthropic Messages，按协议分别创建渠道；网关自动携带 CommandCode-Session-Id。模型名带厂商前缀，建议保存后从上游拉取。',
   'preset.command-code-goat.chat.desc': 'GOAT Chat Completions 端点：Base URL + /chat/completions。',
   'preset.command-code-goat.responses.desc':
-    'GOAT Responses 端点：基础实现且按模型开放；上游拒绝复杂历史项（如 custom_tool_call / local_shell_call）时网关对当前请求改走 Chat 桥接。',
+    'GOAT Responses 端点：面向 OpenAI 与开放模型，Claude 模型请使用 Messages profile。工具数组原生透传（远程 MCP 由上游拒绝）；无状态请求遇 unsupported_input_item 时，网关只对当前请求回退 Chat 桥接。',
   'preset.command-code-goat.anthropic.desc': 'GOAT Anthropic 端点：Messages 挂在非标准路径 /messages，网关同时携带 x-api-key 与 Bearer。',
   'common.blankPlaceholder': '留空',
   'table.name': '名称',

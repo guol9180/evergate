@@ -387,10 +387,10 @@ const en: Record<MessageKey, string> = {
     'Official Gemini endpoint https://generativelanguage.googleapis.com: x-goog-api-key auth, model in the URL path.',
   'preset.command-code-goat.label': 'Command Code (GOAT plan)',
   'preset.command-code-goat.desc':
-    'GOAT subscription Provider API: the same key serves Chat Completions / Responses / Anthropic Messages; create one channel per protocol. Model names carry a vendor prefix; fetch the catalog after saving.',
+    'GOAT subscription Provider API: the same key serves Chat Completions / Responses / Anthropic Messages; create one channel per protocol. EverGate sends CommandCode-Session-Id automatically. Model names carry a vendor prefix; fetch the catalog after saving.',
   'preset.command-code-goat.chat.desc': 'GOAT Chat Completions endpoint: Base URL + /chat/completions.',
   'preset.command-code-goat.responses.desc':
-    'GOAT Responses endpoint: a basic implementation opened per model; when the upstream rejects complex history items (custom_tool_call / local_shell_call) the gateway retries the current request through the Chat bridge.',
+    'GOAT Responses endpoint: available for OpenAI and open models; use the Messages profile for Claude models. Tool arrays pass through natively (remote MCP tools are rejected upstream); on unsupported_input_item, only the current stateless request falls back to the Chat bridge.',
   'preset.command-code-goat.anthropic.desc':
     'GOAT Anthropic endpoint: Messages live under the non-standard path /messages; the gateway sends both x-api-key and Bearer.',
   'common.blankPlaceholder': 'Leave blank',

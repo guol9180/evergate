@@ -6,11 +6,12 @@
 - D-0011 已生效：macOS 用 `npm i -g @heguoliang/evergate` 安装、用 `npm i -g @heguoliang/evergate@latest` 升级；GitHub Release 不发布 macOS 系统包，`evergate-updates` 也只含 Windows/Linux 资产。
 - 新 Release run [51301645617](https://github.com/imhgl/evergate/actions/runs/51301645617) 全绿，且不再包含 `macos-installer`；原 `v0.19.1` tag 仍指向 `e314e76`，发布逻辑提交为 main `83ccf0c`。
 - GitHub Release 只有 Windows 安装器、Linux tar.gz 与 checksums；五个 npm 包均为 `0.19.1`/`latest`，含 `@heguoliang/evergate-darwin-arm64` 与 `@heguoliang/evergate-updates`。
+- T221 正在收口 CommandCode：三种协议自动携带 `CommandCode-Session-Id`，Responses 兼容边界与 `x-cmd-zdr: 1` 已按官方文档核对；本地门禁通过，待提交、CI 与归档。
 - 当前执行顺序与验收见 [DEVELOP_PLAN.md](../../DEVELOP_PLAN.md)，实现约束见 [AGENTS.md](../../AGENTS.md)。
 
 ## 下一步
 
-- 当前无在途任务；后续工作先按 AGENTS 建卡。macOS 用户升级只执行 npm 命令，不再等待系统安装包。
+- 提交并推送 T221，等待 main CI 全绿后归档；macOS 用户升级只执行 npm 命令，不再等待系统安装包。
 
 ## 阻塞
 
@@ -22,10 +23,11 @@
 - `node --test scripts/*.test.mjs` 16/16、actionlint、`node scripts/check-project-docs.mjs` 通过；Release 资产 SHA-256 与 checksums 一致。
 - 五 npm 包均为 `0.19.1`/`latest`；更新包 tarball 重算 integrity 与发布日志一致，清单无 macOS 文件。
 - `v0.19.1` tag 未移动；本轮没有停止、重启或覆盖生产进程。最终只读观察 `8787` 监听 PID 为 `28120`，与任务开始时的 `15088` 不同，该变化发生在本轮命令之外。
+- T221 本地验证：`go test -p 1 ./... -count=1`、`go vet ./...`、`make gofmt-check`、`make staticcheck`、`make govulncheck`（No vulnerabilities）、`make build`、前端 lint、45 unit + 50 文件/202 UI、format、build、`make audit-web`（0 vulnerabilities）通过；调度语句覆盖率 93.1%，relay 语句覆盖率 85.7%。
 
 ## 工作区
 
-- 分支 `main`，工作区 clean；T216/T220 已归档，无活动卡。
+- 分支 `fix/commandcode-session-header`；T221 代码、测试、前端产物与文档改动待提交。
 
 ## 最近日志
 
