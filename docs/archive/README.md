@@ -9,6 +9,7 @@
 - [T218 四协议契约门禁与端到端压测关闭卡](./T218.md)
 - [T219 安装、更新与回滚闭环关闭卡](./T219.md)
 - [T220 发布 v0.19.1 关闭卡](./T220.md)
+- [T221 CommandCode 会话头与 Responses 兼容关闭卡](./T221.md)
 - 历史需求：[原任务书](./historical-AI网关项目-开发任务书.md)；已结题研究见 [文档索引](../agents/README.md)。
 
 本目录的正文只用于追溯，不作为当前实现规范；当前事实以 [README](../../README.md)、[AGENTS](../../AGENTS.md)、[开发约束](../agents/README.md) 和 [开发计划](../../DEVELOP_PLAN.md) 为准。
