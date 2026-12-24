@@ -102,6 +102,20 @@ func TestTrayEventActionKeepsLeftClickForAdminAndRightClickForMenu(t *testing.T)
 	}
 }
 
+func TestTrayClickGateDebouncesDuplicateCallbacks(t *testing.T) {
+	var gate trayClickGate
+	base := time.Unix(1_700_000_000, 0)
+	if !gate.allow(base) {
+		t.Fatal("first click must be allowed")
+	}
+	if gate.allow(base.Add(10 * time.Millisecond)) {
+		t.Fatal("duplicate callback inside debounce window must be ignored")
+	}
+	if !gate.allow(base.Add(trayOpenDebounce)) {
+		t.Fatal("click after debounce window must be allowed")
+	}
+}
+
 func TestRevealPathSelectsExistingLog(t *testing.T) {
 	logPath := filepath.Join(t.TempDir(), "evergate.log")
 	if err := os.WriteFile(logPath, []byte("log"), 0o600); err != nil {

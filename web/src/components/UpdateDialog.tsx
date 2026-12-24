@@ -4,6 +4,7 @@ import { useApplyUpdate, useCancelUpdate, useUpdateProgress } from '../api/hooks
 import type { UpdateJob, UpdateStatus } from '../api/types'
 import { Alert, Badge, Button, Dialog, Field, Progress, Select } from './ui'
 import { t, tf, type MessageKey } from '../lib/i18n'
+import { shouldReloadAfterUpdate } from './updateReload'
 
 const stageKey: Record<string, MessageKey> = {
   downloading: 'update.stage.downloading',
@@ -47,8 +48,7 @@ export function UpdateDialog({ open, onClose, status }: { open: boolean; onClose
   }, [liveJob])
 
   useEffect(() => {
-    if (!started || !normalizedTarget) return
-    if (normalizedCurrent === normalizedTarget) window.location.reload()
+    if (shouldReloadAfterUpdate(started, normalizedCurrent, normalizedTarget)) window.location.reload()
   }, [started, normalizedCurrent, normalizedTarget])
 
   useEffect(() => {

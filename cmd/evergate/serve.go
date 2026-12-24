@@ -69,7 +69,7 @@ func serve(b *bootstrapped, rt *runtime) error {
 	)
 	adminURL := browser.AdminURL(cfg.Server.Port, cfg.Server.BasePath)
 	openAdmin := func() {
-		if err := browser.WaitUntilReady(adminURL, browser.Open, 100*time.Millisecond); err != nil {
+		if err := browser.WaitUntilReady(adminURL, browser.OpenOrFocus, 100*time.Millisecond); err != nil {
 			logger.Warn("open admin UI failed", slog.Any("error", err), slog.String("url", adminURL))
 		}
 	}

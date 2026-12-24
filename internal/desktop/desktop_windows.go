@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -126,6 +127,25 @@ type notifyIconData struct {
 var trayActions TrayActions
 var trayStopMu sync.Mutex
 var trayStop func()
+
+const trayOpenDebounce = 500 * time.Millisecond
+
+type trayClickGate struct {
+	mu   sync.Mutex
+	last time.Time
+}
+
+func (g *trayClickGate) allow(now time.Time) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.last.IsZero() && now.Sub(g.last) < trayOpenDebounce {
+		return false
+	}
+	g.last = now
+	return true
+}
+
+var trayOpenGate trayClickGate
 
 var startDetachedCommand = func(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
@@ -338,6 +358,9 @@ func trayWindowProc(hwnd windows.Handle, msg uint32, wParam, lParam uintptr) uin
 		if showMenu {
 			showTrayMenu(hwnd)
 		} else if command != 0 {
+			if command == menuOpen && !trayOpenGate.allow(time.Now()) {
+				return 0
+			}
 			runTrayCommand(command)
 		}
 		return 0

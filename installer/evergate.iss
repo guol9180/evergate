@@ -79,11 +79,19 @@ Root: HKCU; Subkey: "{#RegistryRoot}"; ValueType: string; ValueName: "DataDir"; 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#RunValueName}"; ValueData: """{app}\evergate.exe"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\evergate.exe"; Description: "立即启动 EverGate"; Flags: nowait postinstall
+Filename: "{app}\evergate.exe"; Description: "立即启动 EverGate"; Flags: nowait postinstall; Check: IsFreshInstall
+Filename: "{app}\evergate.exe"; Parameters: "--autostart"; Description: "立即启动 EverGate"; Flags: nowait postinstall skipifsilent; Check: IsUpgrade
 
 [Code]
 var
   InstallStatePage: TOutputMsgWizardPage;
+  UpgradeInstall: Boolean;
+
+function InitializeSetup(): Boolean;
+begin
+  UpgradeInstall := FileExists(ExpandConstant('{#ProgramRoot}\evergate.exe'));
+  Result := True;
+end;
 
 function ConfigPath: String;
 begin
@@ -97,7 +105,12 @@ end;
 
 function IsUpgrade: Boolean;
 begin
-  Result := FileExists(ExpandConstant('{#ProgramRoot}\evergate.exe'));
+  Result := UpgradeInstall;
+end;
+
+function IsFreshInstall: Boolean;
+begin
+  Result := not UpgradeInstall;
 end;
 
 procedure InitializeWizard;

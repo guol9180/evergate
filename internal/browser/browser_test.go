@@ -75,3 +75,22 @@ func TestWaitUntilReadyOpensAfterHealthz(t *testing.T) {
 		t.Fatalf("opened = %q", opened)
 	}
 }
+
+func TestBrowserAdminTitle(t *testing.T) {
+	tests := map[string]bool{
+		"EverGate":                      true,
+		"EverGate - Google Chrome":      true,
+		"EverGate - Microsoft Edge":     true,
+		"EverGate — Mozilla Firefox":    true,
+		"EverGate - Brave":              true,
+		"EverGate - Visual Studio Code": false,
+		"EverGate Repository - Chrome":  false,
+		"Settings - Google Chrome":      false,
+		"":                              false,
+	}
+	for title, want := range tests {
+		if got := isBrowserAdminTitle(title); got != want {
+			t.Fatalf("isBrowserAdminTitle(%q) = %v, want %v", title, got, want)
+		}
+	}
+}

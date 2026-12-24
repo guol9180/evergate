@@ -101,7 +101,7 @@ func bootstrap(f bootstrapFlags) (*bootstrapped, error) {
 		logger.Info("another EverGate instance is running", slog.Bool("autostart", f.autostart))
 		if !f.autostart {
 			adminURL := browser.AdminURL(cfg.Server.Port, cfg.Server.BasePath)
-			if openErr := browser.WaitUntilReady(adminURL, browser.Open, 100*time.Millisecond); openErr != nil {
+			if openErr := browser.WaitUntilReady(adminURL, browser.OpenOrFocus, 100*time.Millisecond); openErr != nil {
 				logger.Warn("open existing admin UI failed", slog.Any("error", openErr), slog.String("url", adminURL))
 			}
 		}

@@ -57,6 +57,15 @@ func Open(url string) error {
 	return cmd.Run()
 }
 
+// OpenOrFocus focuses an existing EverGate browser window when the platform
+// exposes a safe way to do so, and otherwise opens a new default-browser tab.
+func OpenOrFocus(url string) error {
+	if focusExistingAdminWindow() {
+		return nil
+	}
+	return Open(url)
+}
+
 func openCommand(goos, url string) commandSpec {
 	switch goos {
 	case "windows":
